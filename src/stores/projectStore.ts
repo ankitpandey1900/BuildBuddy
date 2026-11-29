@@ -10,12 +10,14 @@ import {
   readFileContent,
   removeProject,
   selectAndOpenProject,
+  setProjectSettings,
   startScan,
 } from "@/lib/tauri";
 
 export function useProjectState() {
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [recentProjects, setRecentProjects] = useState<Project[]>([]);
+  const [recentError, setRecentError] = useState<string | null>(null);
   const [files, setFiles] = useState<FileRecord[]>([]);
   const [selectedFile, setSelectedFile] = useState<FileRecord | null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState<SymbolRecord | null>(null);
@@ -110,6 +112,7 @@ export function useProjectState() {
   }, [refreshRecent, refreshFiles]);
 
   const removeRecentProject = useCallback(async (projectId: number) => {
+    setRecentError(null);
     try {
       await removeProject(projectId);
       setRecentProjects((prev) => prev.filter((p) => p.id !== projectId));
@@ -129,6 +132,7 @@ export function useProjectState() {
       }
     } catch (e) {
       console.error("Failed to remove recent project", e);
+      setRecentError(e instanceof Error ? e.message : String(e));
     }
   }, []);
 
@@ -152,6 +156,21 @@ export function useProjectState() {
       console.error("Failed to cancel scan", e);
     }
   }, []);
+
+  const updateSettings = useCallback(async (settingsJson: string) => {
+    if (!currentProject) return;
+    await setProjectSettings(currentProject.id, settingsJson);
+    setCurrentProject((prev) =>
+      prev && prev.id === currentProject.id
+        ? { ...prev, settings_json: settingsJson }
+        : prev
+    );
+    setRecentProjects((prev) =>
+      prev.map((p) =>
+        p.id === currentProject.id ? { ...p, settings_json: settingsJson } : p
+      )
+    );
+  }, [currentProject]);
 
   const loadFileContent = useCallback(async (file: FileRecord, lineOverride?: number | null) => {
     if (lineOverride !== undefined) {
@@ -212,11 +231,10 @@ export function useProjectState() {
     onScanComplete((payload) => {
       if (isCancelled) return;
       const { currentProject: proj, searchQuery: sq, languageFilter: lf, statusFilter: sf } = latestRef.current;
+      if (!proj || payload.project_id !== proj.id) return;
       setIsScanning(false);
       setScanSummary(payload);
-      if (proj && payload.project_id === proj.id) {
-        refreshFiles(proj.id, sq, lf, sf);
-      }
+      refreshFiles(proj.id, sq, lf, sf);
     }).then((unlisten) => {
       if (isCancelled) {
         unlisten();
@@ -264,6 +282,7 @@ export function useProjectState() {
   return {
     currentProject,
     recentProjects,
+    recentError,
     files,
     selectedFile,
     selectedSymbol,
@@ -288,6 +307,7 @@ export function useProjectState() {
     removeRecentProject,
     triggerScan,
     abortScan,
+    updateSettings,
     selectFile,
     refreshFiles,
   };

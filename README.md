@@ -16,9 +16,9 @@ BuildBuddy is a professional offline engineering intelligence workbench for soft
 ## Tech Stack
 
 - **Desktop Framework**: Tauri 2 + Rust
-- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS
-- **Visualization**: React Flow, ELK.js, Mermaid.js
-- **Database**: SQLite (rusqlite) + FTS5
+- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui (Radix UI), Framer Motion, TanStack Table/Virtual
+- **Visualization**: Mermaid.js (SVG + dark/light theme support)
+- **Database**: SQLite (`rusqlite`) + FTS5
 - **Parsers**: Tree-sitter
 
 ## Getting Started
@@ -38,9 +38,16 @@ npm install
 npm run tauri dev
 ```
 
-### Build
+### Verification & Build
 
 ```bash
+# Run frontend unit tests & typecheck
+npx tsc --noEmit
+npm test
+
+# Run core Rust analyzer tests
+cargo test -p buildbuddy-core
+
 # Build desktop application
 npm run build
 npm run tauri build

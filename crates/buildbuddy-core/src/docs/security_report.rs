@@ -58,21 +58,21 @@ impl SecurityReportGenerator {
         let mut evidence = Vec::new();
 
         let total_security: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM findings
+            "SELECT COUNT(*) FROM active_findings
              WHERE project_id = ?1 AND category = 'security'",
             params![project_id],
             |r| r.get(0),
         ).unwrap_or(0);
 
         let high_count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM findings
+            "SELECT COUNT(*) FROM active_findings
              WHERE project_id = ?1 AND severity IN ('critical', 'high') AND category = 'security'",
             params![project_id],
             |r| r.get(0),
         ).unwrap_or(0);
 
         let med_count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM findings
+            "SELECT COUNT(*) FROM active_findings
              WHERE project_id = ?1 AND severity = 'medium' AND category = 'security'",
             params![project_id],
             |r| r.get(0),
@@ -103,7 +103,7 @@ impl SecurityReportGenerator {
         let mut stmt = conn.prepare(
             "SELECT f.category, f.title, f.description, f.severity, f.confidence,
                     COALESCE(se.file_path, 'unknown'), COALESCE(se.start_line, 0)
-             FROM findings f
+             FROM active_findings f
              LEFT JOIN source_evidence se ON f.source_evidence_id = se.id
              WHERE f.project_id = ?1 AND f.category = 'security'
              ORDER BY CASE f.severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END, f.id ASC",

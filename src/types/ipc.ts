@@ -216,14 +216,6 @@ export interface SymbolDetail {
   instantiations: InstantiationDetailItem[];
 }
 
-export interface ImportDto {
-  source_module: string;
-  imported_name: string;
-  alias: string | null;
-  is_type_only: boolean;
-  line_number: number;
-}
-
 export interface ScanProgressPayload {
   project_id: number;
   files_scanned: number;
@@ -236,19 +228,6 @@ export interface ScanCompletePayload {
   analysis_run_id: number;
   total_files: number;
   duration_ms: number;
-  status: "completed" | "cancelled" | "failed";
-}
-
-export interface ParseProgressPayload {
-  project_id: number;
-  files_parsed: number;
-  total_files: number;
-  current_file: string;
-}
-
-export interface ParseCompletePayload {
-  project_id: number;
-  total_parsed: number;
   status: "completed" | "cancelled" | "failed";
 }
 
@@ -437,35 +416,6 @@ export interface OverviewDataDto {
   entry_points: EntryPoint[];
   modules: ModuleGroup[];
   completion: AnalysisCompletionDto | null;
-}
-
-export interface ArchitectureNode {
-  id: string;
-  label: string;
-  kind: string;
-  layer: string;
-  file_path: string | null;
-}
-
-export interface ArchitectureEdge {
-  id: string;
-  source: string;
-  target: string;
-  edge_type: string;
-  evidence_id?: number | null;
-}
-
-export interface ArchitectureGroup {
-  id: string;
-  label: string;
-  layer: string;
-  node_ids: string[];
-}
-
-export interface ArchitectureModel {
-  nodes: ArchitectureNode[];
-  edges: ArchitectureEdge[];
-  groups: ArchitectureGroup[];
 }
 
 export interface SymbolSummaryDto {

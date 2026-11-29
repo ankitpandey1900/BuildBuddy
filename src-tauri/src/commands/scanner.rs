@@ -51,34 +51,24 @@ pub async fn start_scan(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<i64, String> {
-    // Guard against duplicate concurrent scans for the same project
-    {
-        let guard = state
+    let conn = state.conn().map_err(|e| e.to_string())?;
+    let project = get_project_by_id(&conn, project_id).map_err(|e| e.to_string())?;
+    let cancel_flag = Arc::new(AtomicBool::new(false));
+
+    // Check and register under one lock so two rapid calls cannot both start a pipeline.
+    let run_id = {
+        let mut guard = state
             .active_scans
             .lock()
             .map_err(|_| "Internal lock error".to_string())?;
         if let Some(existing) = guard.get(&project_id) {
             return Ok(existing.run_id);
         }
-    }
-
-    let conn = state.conn().map_err(|e| e.to_string())?;
-    let project = get_project_by_id(&conn, project_id).map_err(|e| e.to_string())?;
-
-    // Create an analysis_runs record
-    conn.execute(
-        "INSERT INTO analysis_runs (project_id, status) VALUES (?1, 'in_progress')",
-        rusqlite::params![project_id],
-    ).map_err(|e| e.to_string())?;
-    let run_id = conn.last_insert_rowid();
-
-    let cancel_flag = Arc::new(AtomicBool::new(false));
-    state.scan_cancel_flag.store(false, Ordering::Relaxed);
-    {
-        let mut guard = state
-            .active_scans
-            .lock()
-            .map_err(|_| "Internal lock error".to_string())?;
+        conn.execute(
+            "INSERT INTO analysis_runs (project_id, status) VALUES (?1, 'in_progress')",
+            rusqlite::params![project_id],
+        ).map_err(|e| e.to_string())?;
+        let run_id = conn.last_insert_rowid();
         guard.insert(
             project_id,
             ActiveScanEntry {
@@ -86,7 +76,8 @@ pub async fn start_scan(
                 cancel_flag: cancel_flag.clone(),
             },
         );
-    }
+        run_id
+    };
 
     let db_path = state.db_path.clone();
     let root_path = PathBuf::from(&project.root_path);
@@ -181,7 +172,6 @@ pub async fn cancel_scan(
             }
         }
     } else {
-        state.scan_cancel_flag.store(true, Ordering::Relaxed);
         if let Ok(guard) = state.active_scans.lock() {
             for entry in guard.values() {
                 entry.cancel_flag.store(true, Ordering::Relaxed);

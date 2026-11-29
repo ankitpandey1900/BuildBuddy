@@ -17,13 +17,20 @@ pub fn open_in_memory() -> Result<Connection> {
 }
 
 pub fn configure_database(conn: &Connection) -> Result<()> {
+    // Always set busy_timeout BEFORE any pragma/query that touches WAL headers.
+    conn.busy_timeout(std::time::Duration::from_millis(15_000))?;
     conn.execute_batch(
         "PRAGMA foreign_keys = ON;
-         PRAGMA journal_mode = WAL;
          PRAGMA synchronous = NORMAL;
-         PRAGMA busy_timeout = 5000;
          PRAGMA temp_store = MEMORY;"
     )?;
+
+    let journal_mode: String = conn
+        .query_row("PRAGMA journal_mode;", [], |row| row.get(0))
+        .unwrap_or_default();
+    if !journal_mode.eq_ignore_ascii_case("wal") && !journal_mode.eq_ignore_ascii_case("memory") {
+        conn.execute_batch("PRAGMA journal_mode = WAL;")?;
+    }
     Ok(())
 }
 

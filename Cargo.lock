@@ -230,27 +230,20 @@ dependencies = [
 
 [[package]]
 name = "buildbuddy"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
- "blake3",
  "buildbuddy-core",
- "chrono",
- "ignore",
  "rusqlite",
  "serde",
- "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
- "tempfile",
  "tokio",
- "uuid",
- "walkdir",
 ]
 
 [[package]]
 name = "buildbuddy-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -265,7 +258,6 @@ dependencies = [
  "tree-sitter",
  "tree-sitter-python",
  "tree-sitter-typescript",
- "uuid",
  "walkdir",
 ]
 

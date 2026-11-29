@@ -76,14 +76,14 @@ impl TechDebtReportGenerator {
         ).unwrap_or(0);
 
         let circular_cycles: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM findings
+            "SELECT COUNT(*) FROM active_findings
              WHERE project_id = ?1 AND category = 'circular_dependency'",
             params![project_id],
             |r| r.get(0),
         ).unwrap_or(0);
 
         let quality_findings: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM findings
+            "SELECT COUNT(*) FROM active_findings
              WHERE project_id = ?1 AND category = 'dead_code'",
             params![project_id],
             |r| r.get(0),
@@ -152,7 +152,7 @@ impl TechDebtReportGenerator {
 
         let mut stmt = conn.prepare(
             "SELECT f.category, f.title, f.description, COALESCE(se.file_path, 'unknown'), COALESCE(se.start_line, 0)
-             FROM findings f
+             FROM active_findings f
              LEFT JOIN source_evidence se ON f.source_evidence_id = se.id
              WHERE f.project_id = ?1 AND f.category IN ('circular_dependency', 'unused_dependency')
              ORDER BY f.category ASC, f.id ASC",
@@ -189,7 +189,7 @@ impl TechDebtReportGenerator {
 
         let mut stmt = conn.prepare(
             "SELECT f.category, f.title, f.description, f.severity, COALESCE(se.file_path, 'unknown'), COALESCE(se.start_line, 0)
-             FROM findings f
+             FROM active_findings f
              LEFT JOIN source_evidence se ON f.source_evidence_id = se.id
              WHERE f.project_id = ?1 AND f.category = 'dead_code'
              ORDER BY f.id ASC",

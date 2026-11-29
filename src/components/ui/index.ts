@@ -11,7 +11,6 @@ export * from "./Toolbar";
 export * from "./EmptyState";
 export * from "./Skeleton";
 export * from "./Card";
-export * from "./Tabs";
 export * from "./Table";
 export * from "./Kbd";
 export * from "./dialog";

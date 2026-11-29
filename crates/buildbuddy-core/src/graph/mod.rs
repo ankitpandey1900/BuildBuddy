@@ -5,6 +5,7 @@ pub mod resolver_py;
 pub mod resolver_ts;
 pub mod topology;
 pub mod unused;
+pub mod unused_exports;
 
 pub use call_resolver::CallResolver;
 pub use model::{
@@ -14,3 +15,4 @@ pub use model::{
 pub use resolver::{FileImportItem, ProjectGraphResolver};
 pub use topology::CycleDetector;
 pub use unused::{UnusedDependencyDetector, UnusedDependencyFinding};
+pub use unused_exports::{UnusedExportCandidate, UnusedExportDetector};

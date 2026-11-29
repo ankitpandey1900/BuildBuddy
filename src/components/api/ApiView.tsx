@@ -36,6 +36,7 @@ interface ApiViewProps {
   projectId?: number | null;
   lastAnalysisRunId?: number;
   onNavigateToFileLine?: (filePath: string, line: number) => void;
+  onNavigateToDatabase?: (tableName?: string) => void;
   initialEndpoints?: ApiEndpoint[];
 }
 
@@ -43,6 +44,7 @@ export const ApiView: React.FC<ApiViewProps> = ({
   projectId,
   lastAnalysisRunId,
   onNavigateToFileLine,
+  onNavigateToDatabase,
   initialEndpoints,
 }) => {
   const [endpoints, setEndpoints] = useState<ApiEndpoint[]>(initialEndpoints ?? []);
@@ -425,11 +427,27 @@ export const ApiView: React.FC<ApiViewProps> = ({
                       <TableCell>
                         {modelsCount > 0 ? (
                           <div className="flex items-center gap-1 flex-wrap">
-                            {endpoint.affected_models?.slice(0, 2).map((m) => (
-                              <Badge key={m} variant="neutral" size="sm" className="font-mono">
-                                {m}
-                              </Badge>
-                            ))}
+                            {endpoint.affected_models?.slice(0, 2).map((m) =>
+                              onNavigateToDatabase ? (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onNavigateToDatabase(m);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated hover:bg-hover border border-border-default hover:border-border-strong font-mono text-[11px] text-text-primary transition-colors cursor-pointer"
+                                  title={`Inspect ${m} in Database view`}
+                                >
+                                  <Database className="w-2.5 h-2.5 text-text-muted shrink-0" />
+                                  {m}
+                                </button>
+                              ) : (
+                                <Badge key={m} variant="neutral" size="sm" className="font-mono">
+                                  {m}
+                                </Badge>
+                              ),
+                            )}
                             {modelsCount > 2 && (
                               <span className="text-[10px] font-mono text-text-muted">
                                 +{modelsCount - 2}
@@ -547,6 +565,39 @@ export const ApiView: React.FC<ApiViewProps> = ({
                   )}
                 </p>
               </div>
+
+              {/* Linked Database Models */}
+              {selectedEndpoint.affected_models && selectedEndpoint.affected_models.length > 0 && (
+                <div className="p-3 rounded-md bg-canvas border border-border-default min-w-0">
+                  <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-2 flex items-center justify-between">
+                    <span>Database Models</span>
+                    <span className="font-mono text-[10px] text-text-muted">
+                      {selectedEndpoint.affected_models.length}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedEndpoint.affected_models.map((model) =>
+                      onNavigateToDatabase ? (
+                        <button
+                          key={model}
+                          type="button"
+                          onClick={() => onNavigateToDatabase(model)}
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-surface hover:bg-hover border border-border-default hover:border-border-strong font-mono text-xs text-text-primary transition-colors cursor-pointer"
+                          title={`Open ${model} in Database view`}
+                        >
+                          <Database className="w-3 h-3 text-text-muted shrink-0" />
+                          <span>{model}</span>
+                          <ExternalLink className="w-2.5 h-2.5 text-text-muted shrink-0" />
+                        </button>
+                      ) : (
+                        <Badge key={model} variant="neutral" size="sm" className="font-mono">
+                          {model}
+                        </Badge>
+                      ),
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Client Caller Files */}
               <div className="p-3 rounded-md bg-canvas border border-border-default min-w-0">

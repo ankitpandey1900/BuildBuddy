@@ -1,14 +1,14 @@
 # BuildBuddy Data Model & SQLite Schema
 
 **Status:** Approved Data Specification  
-**Reference:** [PRD.md Section 9.4](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/docs/PRD.md#L978-L1010), [Agents.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/Agents.md)  
+**Reference:** [PRD.md Section 9.4](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/docs/PRD.md#L978-L1010), [AGENTS.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/AGENTS.md)  
 **Database Engine:** SQLite 3 (via `rusqlite` with `bundled` and `fts5` features enabled)
 
 ---
 
 ## 1. Provenance & Evidence Model
 
-Per `Agents.md` Hard Rule 3:
+Per `AGENTS.md` Hard Rule 3:
 > "Every relationship/finding stores provenance (file, line range, evidence type). Label results as: confirmed | static | inferred | unknown."
 
 In this schema:

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use buildbuddy_core::pipeline::PipelineRunner;
 use buildbuddy_core::store::connection::open_in_memory;
 use buildbuddy_core::store::migrations::run_migrations;
-use buildbuddy_core::store::projects::create_or_get_project;
+use buildbuddy_core::store::projects::{create_or_get_project, delete_project, list_projects};
 use rusqlite::params;
 
 fn fixtures_dir() -> PathBuf {
@@ -107,4 +107,45 @@ fn test_full_pipeline_on_arch_react_express() {
         |r| r.get(0),
     ).unwrap();
     assert_eq!(error_files, 0, "No files should be in error state");
+}
+
+#[test]
+fn test_delete_project_after_full_pipeline() {
+    let fixture_path = fixtures_dir().join("arch-react-express");
+    let mut conn = open_in_memory().unwrap();
+    run_migrations(&conn).unwrap();
+
+    let proj = create_or_get_project(
+        &conn,
+        fixture_path.to_str().unwrap(),
+        "arch-react-express",
+    ).unwrap();
+
+    conn.execute(
+        "INSERT INTO analysis_runs (project_id, status) VALUES (?1, 'in_progress')",
+        params![proj.id],
+    ).unwrap();
+    let run_id = conn.last_insert_rowid();
+
+    let cancel_flag = Arc::new(AtomicBool::new(false));
+    PipelineRunner::run(
+        &mut conn,
+        proj.id,
+        run_id,
+        &fixture_path,
+        cancel_flag,
+        |_| {},
+    ).unwrap();
+
+    delete_project(&conn, proj.id).unwrap();
+    assert!(list_projects(&conn).unwrap().is_empty());
+
+    let orphan_client_calls: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM api_client_calls WHERE project_id = ?1",
+            params![proj.id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(orphan_client_calls, 0, "api_client_calls should be cleaned up on project delete");
 }

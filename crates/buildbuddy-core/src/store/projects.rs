@@ -102,8 +102,79 @@ pub fn update_project_settings(conn: &Connection, id: i64, settings_json: &str) 
 }
 
 pub fn delete_project(conn: &Connection, id: i64) -> Result<()> {
-    conn.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
-    Ok(())
+    conn.execute_batch("SAVEPOINT delete_project_sp;")?;
+
+    let result: Result<()> = (|| {
+        let has_client_calls: bool = conn
+            .query_row(
+                "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type='table' AND name='api_client_calls'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(false);
+        if has_client_calls {
+            conn.execute("DELETE FROM api_client_calls WHERE project_id = ?1", params![id])?;
+        }
+
+        // Delete leaf-to-root so cross-table FK triggers and dynamically migrated schemas
+        // never fail regardless of declaration order.
+        conn.execute(
+            "DELETE FROM document_revisions WHERE document_id IN (SELECT id FROM documents WHERE project_id = ?1)",
+            params![id],
+        )?;
+        conn.execute(
+            "DELETE FROM document_sections WHERE document_id IN (SELECT id FROM documents WHERE project_id = ?1)",
+            params![id],
+        )?;
+        conn.execute("DELETE FROM documents WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM diagrams WHERE project_id = ?1", params![id])?;
+        conn.execute(
+            "DELETE FROM database_fields WHERE table_id IN (SELECT id FROM database_tables WHERE project_id = ?1)",
+            params![id],
+        )?;
+        conn.execute("DELETE FROM database_tables WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM database_engines WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM api_endpoints WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM modules WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM entry_points WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM declared_frameworks WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM frameworks WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM class_instantiations WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM call_relationships WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM classes WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM functions WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM findings WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM manifest_dependencies WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM import_edges WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM exports WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM imports WHERE project_id = ?1", params![id])?;
+
+        // Heal external-content FTS5 index automatically if an older symbol row is out of sync.
+        if conn.execute("DELETE FROM symbols WHERE project_id = ?1", params![id]).is_err() {
+            conn.execute("INSERT INTO fts_symbols(fts_symbols) VALUES('rebuild')", [])?;
+            conn.execute("DELETE FROM symbols WHERE project_id = ?1", params![id])?;
+        }
+
+        conn.execute("DELETE FROM files WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM project_versions WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM analysis_runs WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM source_evidence WHERE project_id = ?1", params![id])?;
+        conn.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
+        Ok(())
+    })();
+
+    match result {
+        Ok(()) => {
+            conn.execute_batch("RELEASE SAVEPOINT delete_project_sp;")?;
+            Ok(())
+        }
+        Err(err) => {
+            let _ = conn.execute_batch(
+                "ROLLBACK TO SAVEPOINT delete_project_sp; RELEASE SAVEPOINT delete_project_sp;",
+            );
+            Err(err)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -135,6 +206,30 @@ mod tests {
         delete_project(&conn, proj.id).unwrap();
         let empty_list = list_projects(&conn).unwrap();
         assert_eq!(empty_list.len(), 0);
+    }
+
+    #[test]
+    fn test_delete_project_recovers_from_desynced_fts_symbols() {
+        let conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+
+        let proj = create_or_get_project(&conn, "/path/to/desynced", "desynced").unwrap();
+        conn.execute(
+            "INSERT INTO files (id, project_id, relative_path, file_name, extension, size_bytes, content_hash, status)
+             VALUES (1, ?1, 'src/a.ts', 'a.ts', 'ts', 10, 'h1', 'parsed')",
+            params![proj.id],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO symbols (id, project_id, file_id, stable_id, name, qualified_name, kind)
+             VALUES (10, ?1, 1, 's1', 'fnA', 'a.fnA', 'function')",
+            params![proj.id],
+        ).unwrap();
+
+        // Simulate stale external-content FTS state
+        conn.execute("INSERT INTO fts_symbols(fts_symbols) VALUES('delete-all')", []).unwrap();
+
+        delete_project(&conn, proj.id).unwrap();
+        assert!(list_projects(&conn).unwrap().is_empty());
     }
 }
 

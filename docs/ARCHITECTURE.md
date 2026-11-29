@@ -1,7 +1,7 @@
 # BuildBuddy Architecture Specification
 
 **Status:** Approved Architectural Blueprint  
-**Reference:** [PRD.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/docs/PRD.md), [Agents.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/Agents.md)  
+**Reference:** [PRD.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/docs/PRD.md), [AGENTS.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/AGENTS.md)  
 **Target Version:** BuildBuddy 1.0 (Local-First Desktop Application)
 
 ---
@@ -145,7 +145,7 @@ BuildBuddy follows a unified workspace layout combining the Tauri 2 Rust desktop
 
 ## 3. Rust Crate & Module Layout (src-tauri)
 
-Per `Agents.md`, backend responsibilities are strictly decomposed into isolated modules with single concerns:
+Per `AGENTS.md`, backend responsibilities are strictly decomposed into isolated modules with single concerns:
 
 ```text
 src-tauri/src/
@@ -360,7 +360,7 @@ src/
 
 ## 7. Security and Sandboxing Architecture
 
-To comply with the strict non-destructive principles of `Agents.md` and `PRD.md`:
+To comply with the strict non-destructive principles of `AGENTS.md` and `PRD.md`:
 1. **Never Execute Target Code:** BuildBuddy never executes project scripts (`npm install`, `python setup.py`, `cargo check`). All parsing is purely static syntax-tree inspection via Tree-sitter.
 2. **Read-Only Enforced at Backend:** The Rust scanner and reader modules open project files with `read_only = true` file descriptors. No file modification APIs exist in the core analysis commands.
 3. **Symlink Confinement:** The filesystem traversal checks canonical paths. Any symlink pointing outside the active project root directory is ignored to prevent reading sensitive host files (`/etc/passwd`, user SSH keys).

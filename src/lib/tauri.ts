@@ -1,18 +1,14 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen as tauriListen, UnlistenFn } from "@tauri-apps/api/event";
 import type {
-  ArchitectureModel,
   ApiEndpoint,
   DatabaseTable,
   Finding,
   ClassDetailResponse,
   FileContentDto,
   FileRecord,
-  ImportDto,
   ListSymbolsFilter,
   OverviewDataDto,
-  ParseCompletePayload,
-  ParseProgressPayload,
   Project,
   ScanCompletePayload,
   ScanProgressPayload,
@@ -37,32 +33,15 @@ export const isTauri = () => {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 };
 
+const DESKTOP_ONLY = "BuildBuddy must run inside the desktop app to open projects.";
+
 export async function selectAndOpenProject(): Promise<Project | null> {
-  if (!isTauri()) {
-    console.warn("Tauri environment not detected - using mock project");
-    return {
-      id: 1,
-      name: "Mock Project",
-      root_path: "/mock/project",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      settings_json: "{}",
-    };
-  }
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
   return await tauriInvoke<Project | null>("select_and_open_project");
 }
 
 export async function openProjectByPath(path: string): Promise<Project> {
-  if (!isTauri()) {
-    return {
-      id: 1,
-      name: path.split("/").pop() || "Mock Project",
-      root_path: path,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      settings_json: "{}",
-    };
-  }
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
   return await tauriInvoke<Project>("open_project_by_path", { path });
 }
 
@@ -76,18 +55,9 @@ export async function removeProject(projectId: number): Promise<void> {
   return await tauriInvoke<void>("remove_project", { projectId });
 }
 
-export async function getProject(projectId: number): Promise<Project> {
-  if (!isTauri()) {
-    return {
-      id: projectId,
-      name: "Mock Project",
-      root_path: "/mock/project",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      settings_json: "{}",
-    };
-  }
-  return await tauriInvoke<Project>("get_project", { projectId });
+export async function setProjectSettings(projectId: number, settingsJson: string): Promise<void> {
+  if (!isTauri()) return;
+  return await tauriInvoke<void>("set_project_settings", { projectId, settingsJson });
 }
 
 export async function startScan(projectId: number): Promise<number> {
@@ -119,16 +89,7 @@ export async function readFileContent(
   projectId: number,
   relativePath: string,
 ): Promise<FileContentDto> {
-  if (!isTauri()) {
-    return {
-      file_name: relativePath.split("/").pop() || "file",
-      relative_path: relativePath,
-      extension: relativePath.split(".").pop() || null,
-      size_bytes: 100,
-      content: `// Mock content for ${relativePath}\nconsole.log("Hello from mock!");\n`,
-      is_truncated: false,
-    };
-  }
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
   return await tauriInvoke<FileContentDto>("read_file_content", {
     projectId,
     relativePath,
@@ -191,42 +152,6 @@ export async function getClassDetail(symbolId: number): Promise<ClassDetailRespo
   return await tauriInvoke<ClassDetailResponse | null>("get_class_detail", { symbolId });
 }
 
-export async function getFileImports(fileId: number): Promise<ImportDto[]> {
-  if (!isTauri()) return [];
-  return await tauriInvoke<ImportDto[]>("get_file_imports", { fileId });
-}
-
-export async function startParse(
-  projectId: number,
-  concurrency?: number,
-): Promise<void> {
-  if (!isTauri()) return;
-  return await tauriInvoke<void>("start_parse", { projectId, concurrency });
-}
-
-export async function cancelParse(): Promise<void> {
-  if (!isTauri()) return;
-  return await tauriInvoke<void>("cancel_parse");
-}
-
-export async function onParseProgress(
-  callback: (payload: ParseProgressPayload) => void,
-): Promise<UnlistenFn> {
-  if (!isTauri()) return () => {};
-  return await tauriListen<ParseProgressPayload>("parse:progress", (event) => {
-    callback(event.payload);
-  });
-}
-
-export async function onParseComplete(
-  callback: (payload: ParseCompletePayload) => void,
-): Promise<UnlistenFn> {
-  if (!isTauri()) return () => {};
-  return await tauriListen<ParseCompletePayload>("parse:complete", (event) => {
-    callback(event.payload);
-  });
-}
-
 export async function getOverviewData(projectId: number): Promise<OverviewDataDto> {
   if (!isTauri()) {
     return {
@@ -261,16 +186,6 @@ export async function getDatabaseTables(projectId: number): Promise<DatabaseTabl
 export async function getFindings(projectId: number): Promise<Finding[]> {
   if (!isTauri()) return [];
   return tauriInvoke<Finding[]>("get_findings", { projectId });
-}
-
-export async function getArchitectureModel(projectId: number): Promise<ArchitectureModel | null> {
-  if (!isTauri()) return null;
-  return await tauriInvoke<ArchitectureModel | null>("get_architecture_model", { projectId });
-}
-
-export async function analyzeArchitecture(projectId: number, projectPath: string): Promise<any> {
-  if (!isTauri()) return null;
-  return await tauriInvoke<any>("analyze_architecture", { projectId, projectPath });
 }
 
 export async function getDiagram(
@@ -380,8 +295,3 @@ export async function getFileIntelligence(projectId: number, filePath: string): 
   if (!isTauri()) return null;
   return await tauriInvoke<FileIntelligenceDto | null>("get_file_intelligence", { projectId, filePath });
 }
-
-
-
-
-

@@ -11,9 +11,12 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  Download,
 } from "lucide-react";
 import type { Finding } from "@/types/ipc";
 import { getFindings } from "@/lib/tauri";
+import { exportFindingsToCsv } from "@/lib/csvExport";
+import { getFindingTriageKey, parseProjectSettings } from "@/lib/projectSettings";
 import {
   Badge,
   Button,
@@ -30,20 +33,29 @@ import {
 
 export interface ReportsViewProps {
   projectId?: number | null;
+  projectName?: string;
   lastAnalysisRunId?: number;
   onNavigateToFileLine?: (filePath: string, line: number) => void;
   onNavigateToDocs?: (docType: string) => void;
   initialFindings?: Finding[];
+  /** Project settings JSON; findings dismissed there are left out of reports. */
+  projectSettingsJson?: string | null;
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
   projectId,
+  projectName,
   lastAnalysisRunId,
   onNavigateToFileLine,
   onNavigateToDocs,
   initialFindings,
+  projectSettingsJson,
 }) => {
-  const [findings, setFindings] = useState<Finding[]>(initialFindings || []);
+  const [allFindings, setFindings] = useState<Finding[]>(initialFindings || []);
+  const findings = useMemo(() => {
+    const dismissed = new Set(parseProjectSettings(projectSettingsJson).dismissed_findings.map((d) => d.key));
+    return allFindings.filter((f) => !dismissed.has(getFindingTriageKey(f)));
+  }, [allFindings, projectSettingsJson]);
   const [loading, setLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -185,6 +197,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </Button>
             </>
           )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => exportFindingsToCsv(filteredFindings, projectName)}
+            disabled={filteredFindings.length === 0}
+            className="gap-1.5"
+            data-testid="export-reports-csv"
+          >
+            <Download className="w-3.5 h-3.5 text-text-secondary" />
+            Export CSV
+          </Button>
           <Button
             variant="plain"
             size="sm"

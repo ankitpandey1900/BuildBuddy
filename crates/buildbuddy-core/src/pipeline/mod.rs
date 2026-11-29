@@ -14,7 +14,7 @@ use crate::arch::model::ProjectArchReport;
 use crate::graph::call_resolver::CallResolver;
 use crate::graph::FileImportItem;
 use crate::graph::ProjectGraphResolver;
-use crate::graph::{CycleDetector, UnusedDependencyDetector};
+use crate::graph::{CycleDetector, UnusedDependencyDetector, UnusedExportDetector};
 use crate::manifest::package_json::parse_package_json;
 use crate::manifest::python::{parse_pyproject_toml, parse_requirements_txt};
 use crate::manifest::ManifestDependency;
@@ -91,7 +91,7 @@ impl PipelineRunner {
             total: 0,
         });
 
-        let custom_ignores = get_project_by_id(conn, project_id)
+        let (custom_ignores, complexity_threshold) = get_project_by_id(conn, project_id)
             .ok()
             .and_then(|proj| serde_json::from_str::<serde_json::Value>(&proj.settings_json).ok())
             .map(|val| {
@@ -108,9 +108,13 @@ impl PipelineRunner {
                         }
                     }
                 }
-                ignores
+                let threshold = val
+                    .get("complexity_threshold")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(10);
+                (ignores, threshold)
             })
-            .unwrap_or_default();
+            .unwrap_or_else(|| (Vec::new(), 10));
 
         let scanned_files = scan_directory(
             root_path,
@@ -457,9 +461,13 @@ impl PipelineRunner {
         ApiStore::replace_endpoints(conn, project_id, &endpoints, &client_calls).map_err(|e| e.to_string())?;
         let (engines, schemas) = DatabaseExtractor::extract(&all_files_refs);
         DatabaseStore::replace(conn, project_id, &engines, &schemas).map_err(|e| e.to_string())?;
-        GraphStore::refresh_complexity_findings(conn, project_id).map_err(|e| e.to_string())?;
+        GraphStore::refresh_complexity_findings_with_threshold(conn, project_id, complexity_threshold)
+            .map_err(|e| e.to_string())?;
         let secret_candidates = SecretDetector::scan(&all_files_refs);
         GraphStore::refresh_health_findings(conn, project_id, &secret_candidates).map_err(|e| e.to_string())?;
+        let unused_exports = UnusedExportDetector::detect(conn, project_id).unwrap_or_default();
+        GraphStore::append_unused_export_findings(conn, project_id, &unused_exports)
+            .map_err(|e| e.to_string())?;
 
         ArchStore::persist_architecture(
             conn,
@@ -490,6 +498,18 @@ impl PipelineRunner {
 
         Ok(report)
     }
+
+    /// Marks runs left unfinished by a crash or forced quit as failed.
+    /// Call once at app startup, before any scan can be running.
+    pub fn fail_interrupted_runs(conn: &Connection) -> rusqlite::Result<usize> {
+        conn.execute(
+            "UPDATE analysis_runs
+             SET status = 'failed', completed_at = CURRENT_TIMESTAMP,
+                 error_summary = 'Interrupted: the app closed before this analysis finished'
+             WHERE status IN ('in_progress', 'scanned', 'parsing', 'analyzing')",
+            [],
+        )
+    }
 }
 
 #[cfg(test)]
@@ -499,6 +519,28 @@ mod tests {
     use crate::store::migrations::run_migrations;
     use crate::store::projects::{create_or_get_project, update_project_settings};
     use tempfile::tempdir;
+
+    #[test]
+    fn fail_interrupted_runs_only_touches_unfinished_runs() {
+        let conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let proj = create_or_get_project(&conn, "/tmp/interrupted", "interrupted").unwrap();
+        for status in ["completed", "parsing", "in_progress", "cancelled"] {
+            conn.execute(
+                "INSERT INTO analysis_runs (project_id, status) VALUES (?1, ?2)",
+                params![proj.id, status],
+            ).unwrap();
+        }
+
+        assert_eq!(PipelineRunner::fail_interrupted_runs(&conn).unwrap(), 2);
+
+        let statuses: Vec<String> = conn
+            .prepare("SELECT status FROM analysis_runs ORDER BY id").unwrap()
+            .query_map([], |r| r.get(0)).unwrap()
+            .map(|r| r.unwrap())
+            .collect();
+        assert_eq!(statuses, vec!["completed", "failed", "failed", "cancelled"]);
+    }
 
     #[test]
     fn test_pipeline_resolves_calls_cycles_unused_and_ignores() {

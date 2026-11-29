@@ -38,3 +38,6 @@ docs/screenshots/
 .DS_Store
 Thumbs.db
 
+
+# Tauri generated
+src-tauri/gen/schemas/

@@ -31,6 +31,7 @@ export interface AppShellProps {
   onToggleTheme: () => void;
   onToggleInspector: () => void;
   onOpenCommandPalette: () => void;
+  onOpenSettings?: () => void;
   onSelectSymbol?: (symbol: SymbolRecord | null) => void;
   onNavigateToSource?: (filePath: string, line: number) => void;
   children: React.ReactNode;
@@ -60,6 +61,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onToggleTheme,
   onToggleInspector,
   onOpenCommandPalette,
+  onOpenSettings,
   onSelectSymbol,
   onNavigateToSource,
   children,
@@ -127,6 +129,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         onCancelScan={onCancelScan}
         onToggleTheme={onToggleTheme}
         onOpenCommandPalette={onOpenCommandPalette}
+        onOpenSettings={onOpenSettings}
       />
 
       {isScanning && (

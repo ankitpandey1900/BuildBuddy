@@ -63,7 +63,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           </div>
         )}
         <span className="text-border-strong">•</span>
-        <span>BuildBuddy v0.1.0</span>
+        <span>BuildBuddy v1.0.0</span>
       </div>
     </footer>
   );

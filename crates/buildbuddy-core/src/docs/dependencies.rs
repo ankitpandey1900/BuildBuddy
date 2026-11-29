@@ -242,7 +242,7 @@ impl DependencyInventoryGenerator {
     fn generate_circular_dependencies(conn: &Connection, project_id: i64) -> Result<(String, Vec<String>)> {
         let mut stmt = conn.prepare(
             "SELECT title, description, severity, confidence, metadata_json 
-             FROM findings 
+             FROM active_findings 
              WHERE project_id = ?1 AND category = 'circular_dependency' 
              ORDER BY description ASC, title ASC",
         )?;
@@ -341,7 +341,7 @@ impl DependencyInventoryGenerator {
         // Also check if any findings exist for unused dependencies
         let mut finding_pkgs = HashSet::new();
         let mut finding_stmt = conn.prepare(
-            "SELECT description, metadata_json FROM findings WHERE project_id = ?1 AND category = 'unused_dependency'",
+            "SELECT description, metadata_json FROM active_findings WHERE project_id = ?1 AND category = 'unused_dependency'",
         )?;
         if let Ok(f_rows) = finding_stmt.query_map(params![project_id], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))

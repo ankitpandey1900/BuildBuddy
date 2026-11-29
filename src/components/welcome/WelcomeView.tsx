@@ -13,7 +13,8 @@ import { SearchInput } from "@/components/ui/Input";
 export interface WelcomeViewProps {
   onOpenFolder: () => void;
   onReopenProject: (path: string) => void;
-  onRemoveProject?: (projectId: number) => void;
+  onRemoveProject?: (projectId: number) => void | Promise<void>;
+  removeError?: string | null;
   recentProjects: Project[];
 }
 
@@ -32,10 +33,12 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
   onOpenFolder,
   onReopenProject,
   onRemoveProject,
+  removeError,
   recentProjects = [],
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [removingId, setRemovingId] = useState<number | null>(null);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -86,7 +89,7 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
       <div className="w-full max-w-xl flex flex-col space-y-6 my-auto">
         {/* Header Branding */}
         <div className="flex flex-col items-center text-center space-y-3">
-          <div className="w-24 h-24 rounded-lg border border-border-default flex items-center justify-center overflow-hidden flex-shrink-0">
+          <div className="w-24 h-24 flex items-center justify-center flex-shrink-0">
             <img src="/app-icon.png" alt="BuildBuddy Logo" className="w-full h-full object-contain" />
           </div>
           <div className="space-y-1">
@@ -172,16 +175,25 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
               )}
             </div>
 
+            {removeError && (
+              <div
+                role="alert"
+                className="px-3 py-2 rounded-md border border-status-danger-border bg-status-danger-bg text-xs text-status-danger-text"
+              >
+                {removeError}
+              </div>
+            )}
+
             <div className="rounded-md border border-border-default bg-surface divide-y divide-border-subtle max-h-56 overflow-y-auto">
               {filteredProjects.map((project) => (
                 <div
                   key={project.id}
-                  className="flex items-center justify-between px-3 py-2 hover:bg-hover transition-colors group cursor-pointer text-left"
+                  className="flex items-center justify-between px-3 py-2 hover:bg-hover transition-colors group text-left"
                 >
                   <button
                     type="button"
                     onClick={() => onReopenProject(project.root_path)}
-                    className="flex-1 flex flex-col items-start min-w-0 text-left focus:outline-none"
+                    className="flex-1 flex flex-col items-start min-w-0 text-left focus:outline-none cursor-pointer"
                   >
                     <span className="text-xs font-medium text-text-primary group-hover:text-text-primary transition-colors truncate w-full">
                       {project.name}
@@ -195,12 +207,17 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                     <button
                       type="button"
                       data-testid={`remove-project-${project.id}`}
+                      aria-label={`Remove ${project.name} from recent projects`}
                       title="Remove from recent"
+                      disabled={removingId === project.id}
                       onClick={(e) => {
                         e.stopPropagation();
-                        onRemoveProject(project.id);
+                        setRemovingId(project.id);
+                        void Promise.resolve(onRemoveProject(project.id)).finally(() => {
+                          setRemovingId((prev) => (prev === project.id ? null : prev));
+                        });
                       }}
-                      className="p-1 rounded text-text-muted hover:text-status-danger-text opacity-0 group-hover:opacity-100 transition-opacity ml-2 flex-shrink-0 cursor-pointer"
+                      className="p-1.5 rounded text-text-muted hover:text-status-danger-text opacity-0 group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50 transition-opacity ml-2 flex-shrink-0 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>

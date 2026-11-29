@@ -245,6 +245,16 @@ impl GraphStore {
     /// A complexity score is an objective static metric, while the threshold is a
     /// review prompt rather than a claim that the function is defective.
     pub fn refresh_complexity_findings(conn: &Connection, project_id: i64) -> Result<()> {
+        Self::refresh_complexity_findings_with_threshold(conn, project_id, 10)
+    }
+
+    pub fn refresh_complexity_findings_with_threshold(
+        conn: &Connection,
+        project_id: i64,
+        threshold: i64,
+    ) -> Result<()> {
+        let min_complexity = threshold.clamp(3, 50);
+        let high_cutoff = min_complexity + 5;
         conn.execute(
             "DELETE FROM findings WHERE project_id = ?1 AND category = 'complexity'",
             params![project_id],
@@ -256,10 +266,10 @@ impl GraphStore {
              FROM functions func
              JOIN files f ON f.id = func.file_id
              LEFT JOIN source_evidence evidence ON evidence.id = func.source_evidence_id
-             WHERE func.project_id = ?1 AND func.cyclomatic_complexity >= 10
+             WHERE func.project_id = ?1 AND func.cyclomatic_complexity >= ?2
              ORDER BY func.cyclomatic_complexity DESC, f.relative_path ASC, func.name ASC",
         )?;
-        let rows = statement.query_map(params![project_id], |row| {
+        let rows = statement.query_map(params![project_id, min_complexity], |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, i64>(1)?,
@@ -272,16 +282,17 @@ impl GraphStore {
 
         for row in rows {
             let (name, complexity, file_path, start_line, end_line, evidence_id) = row?;
-            let severity = if complexity >= 15 { "high" } else { "medium" };
+            let severity = if complexity >= high_cutoff { "high" } else { "medium" };
             let title = format!("High complexity: {}", name);
             let description = format!(
                 "{} has cyclomatic complexity {}. Review its branching and loop paths before changing it.",
                 name, complexity
             );
             let metadata = format!(
-                r#"{{"function_name":{},"cyclomatic_complexity":{},"file_path":{},"start_line":{},"end_line":{}}}"#,
+                r#"{{"function_name":{},"cyclomatic_complexity":{},"threshold":{},"file_path":{},"start_line":{},"end_line":{}}}"#,
                 serde_json::to_string(&name).unwrap_or_default(),
                 complexity,
+                min_complexity,
                 serde_json::to_string(&file_path).unwrap_or_default(),
                 start_line.map_or("null".to_string(), |line| line.to_string()),
                 end_line.map_or("null".to_string(), |line| line.to_string()),
@@ -295,6 +306,38 @@ impl GraphStore {
                 severity,
                 "static",
                 evidence_id,
+                &metadata,
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn append_unused_export_findings(
+        conn: &Connection,
+        project_id: i64,
+        candidates: &[crate::graph::UnusedExportCandidate],
+    ) -> Result<()> {
+        for candidate in candidates {
+            let title = format!("Unused export: {}", candidate.exported_name);
+            let description = format!(
+                "'{}' in {} is exported but has no cross-file import or call references.",
+                candidate.exported_name, candidate.file_path
+            );
+            let metadata = format!(
+                r#"{{"rule":"unused_export","symbol":{},"file_path":{},"line":{}}}"#,
+                serde_json::to_string(&candidate.exported_name).unwrap_or_default(),
+                serde_json::to_string(&candidate.file_path).unwrap_or_default(),
+                candidate.line_number,
+            );
+            Self::insert_finding(
+                conn,
+                project_id,
+                "dead_code",
+                &title,
+                &description,
+                "low",
+                "static",
+                candidate.source_evidence_id,
                 &metadata,
             )?;
         }
@@ -894,5 +937,65 @@ mod tests {
         assert_eq!(fastapi.manifest_file, "requirements.txt");
         assert_eq!(fastapi.usage_count, 1);
         assert_eq!(fastapi.usage_files, vec!["app/main.py"]);
+    }
+
+    #[test]
+    fn test_complexity_threshold_override_and_unused_export_findings() {
+        let conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let project_id = create_or_get_project(&conn, "/tmp/settings-test", "settings-test").unwrap().id;
+
+        conn.execute(
+            "INSERT INTO files (id, project_id, relative_path, file_name, extension, size_bytes, content_hash, status)
+             VALUES (1, ?1, 'src/worker.ts', 'worker.ts', 'ts', 120, 'h1', 'parsed')",
+            params![project_id],
+        ).unwrap();
+
+        conn.execute(
+            "INSERT INTO source_evidence (id, project_id, file_path, start_line, end_line, start_column, end_column, snippet, confidence, evidence_type)
+             VALUES (101, ?1, 'src/worker.ts', 5, 25, 0, 0, 'export function runJob() {}', 'static', 'symbol_decl')",
+            params![project_id],
+        ).unwrap();
+
+        conn.execute(
+            "INSERT INTO symbols (id, project_id, file_id, stable_id, name, qualified_name, kind, is_exported, source_evidence_id)
+             VALUES (50, ?1, 1, 'sym_runJob', 'runJob', 'worker.runJob', 'function', 1, 101)",
+            params![project_id],
+        ).unwrap();
+
+        conn.execute(
+            "INSERT INTO functions (project_id, file_id, symbol_id, name, cyclomatic_complexity, source_evidence_id)
+             VALUES (?1, 1, 50, 'runJob', 7, 101)",
+            params![project_id],
+        ).unwrap();
+
+        // Default threshold (10) ignores CC = 7
+        GraphStore::refresh_complexity_findings(&conn, project_id).unwrap();
+        assert!(GraphStore::get_findings(&conn, project_id).unwrap().is_empty());
+
+        // Custom threshold (6) catches CC = 7 with medium severity (since 7 < 6 + 5)
+        GraphStore::refresh_complexity_findings_with_threshold(&conn, project_id, 6).unwrap();
+        let findings = GraphStore::get_findings(&conn, project_id).unwrap();
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].category, "complexity");
+        assert_eq!(findings[0].severity, "medium");
+
+        // Append AST unused export finding
+        GraphStore::append_unused_export_findings(
+            &conn,
+            project_id,
+            &[crate::graph::UnusedExportCandidate {
+                file_id: 1,
+                file_path: "src/worker.ts".to_string(),
+                exported_name: "runJob".to_string(),
+                local_name: "runJob".to_string(),
+                line_number: 5,
+                source_evidence_id: Some(101),
+            }],
+        ).unwrap();
+
+        let after = GraphStore::get_findings(&conn, project_id).unwrap();
+        assert_eq!(after.len(), 2);
+        assert!(after.iter().any(|f| f.category == "dead_code" && f.title == "Unused export: runJob"));
     }
 }

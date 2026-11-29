@@ -533,6 +533,25 @@ pub fn run_migrations(conn: &Connection) -> Result<()> {
         [],
     );
 
+    // Findings minus those the user dismissed in project settings. Generated reports read this;
+    // the key must match getFindingTriageKey in src/lib/projectSettings.ts.
+    conn.execute_batch(
+        "DROP VIEW IF EXISTS active_findings;
+         CREATE VIEW active_findings AS
+         SELECT f.* FROM findings f
+         JOIN projects p ON p.id = f.project_id
+         LEFT JOIN source_evidence e ON e.id = f.source_evidence_id
+         WHERE NOT EXISTS (
+             SELECT 1 FROM json_each(
+                 CASE WHEN json_valid(p.settings_json) THEN p.settings_json ELSE '{}' END,
+                 '$.dismissed_findings'
+             ) d
+             WHERE json_extract(d.value, '$.key') =
+                 f.category || ':' || COALESCE(e.file_path, 'repo') || ':' ||
+                 COALESCE(e.start_line, 0) || ':' || f.title
+         );",
+    )?;
+
     Ok(())
 }
 
@@ -580,6 +599,35 @@ mod tests {
         assert!(tables.contains(&"documents".to_string()));
         assert!(tables.contains(&"document_sections".to_string()));
         assert!(tables.contains(&"document_revisions".to_string()));
+    }
+
+    #[test]
+    fn active_findings_hides_dismissed_and_tolerates_bad_settings() {
+        let conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO projects (id, name, root_path) VALUES (1, 'p', '/p');
+             INSERT INTO source_evidence (id, project_id, file_path, start_line, end_line, start_column, end_column, snippet, confidence, evidence_type)
+                 VALUES (7, 1, 'src/a.ts', 12, 12, 0, 0, 'x', 'static', 'secret');
+             INSERT INTO findings (project_id, category, title, description, severity, confidence, source_evidence_id, metadata_json) VALUES
+                 (1, 'security', 'Hardcoded key', 'd', 'high', 'static', 7, '{}'),
+                 (1, 'circular_dependency', 'Cycle', 'd', 'medium', 'static', NULL, '{}');",
+        ).unwrap();
+        let active = |c: &Connection| -> Vec<String> {
+            let mut st = c.prepare("SELECT title FROM active_findings ORDER BY title").unwrap();
+            st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+        };
+
+        assert_eq!(active(&conn), vec!["Cycle", "Hardcoded key"]);
+
+        conn.execute(
+            "UPDATE projects SET settings_json = ?1 WHERE id = 1",
+            [r#"{"dismissed_findings":[{"key":"security:src/a.ts:12:Hardcoded key"},{"key":"circular_dependency:repo:0:Cycle"}]}"#],
+        ).unwrap();
+        assert!(active(&conn).is_empty());
+
+        conn.execute("UPDATE projects SET settings_json = 'not json' WHERE id = 1", []).unwrap();
+        assert_eq!(active(&conn).len(), 2);
     }
 }
 

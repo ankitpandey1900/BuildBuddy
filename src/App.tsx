@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CommandPalette } from "@/components/palette/CommandPalette";
+import { ProjectSettingsModal } from "@/components/settings/ProjectSettingsModal";
 import { WelcomeView } from "@/components/welcome/WelcomeView";
 import { useProjectState } from "@/stores/projectStore";
 import { useUIState } from "@/stores/uiStore";
@@ -67,6 +68,7 @@ export const App: React.FC = () => {
   const ui = useUIState();
   const [selectedDiagramElement, setSelectedDiagramElement] = useState<SelectedDiagramElement | null>(null);
   const [requestedDocType, setRequestedDocType] = useState<DocumentType | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const handleSelectDiagramElement = (el: SelectedDiagramElement | null) => {
     setSelectedDiagramElement(el);
@@ -160,6 +162,7 @@ export const App: React.FC = () => {
               project.openFileAtLine(filePath, line);
               ui.setActiveView("explorer");
             }}
+            onNavigateToDatabase={() => ui.setActiveView("database")}
           />
         );
       case "database":
@@ -190,6 +193,9 @@ export const App: React.FC = () => {
         return (
           <FindingsView
             projectId={project.currentProject?.id}
+            projectName={project.currentProject?.name}
+            projectSettingsJson={project.currentProject?.settings_json}
+            onUpdateProjectSettings={project.updateSettings}
             lastAnalysisRunId={project.lastAnalysisRunId}
             onNavigateToFileLine={(filePath, line) => {
               project.openFileAtLine(filePath, line);
@@ -201,6 +207,8 @@ export const App: React.FC = () => {
         return (
           <ReportsView
             projectId={project.currentProject?.id}
+            projectName={project.currentProject?.name}
+            projectSettingsJson={project.currentProject?.settings_json}
             lastAnalysisRunId={project.lastAnalysisRunId}
             onNavigateToFileLine={(filePath, line) => {
               project.openFileAtLine(filePath, line);
@@ -257,6 +265,7 @@ export const App: React.FC = () => {
         onToggleTheme={ui.toggleTheme}
         onToggleInspector={ui.toggleInspector}
         onOpenCommandPalette={() => ui.setCommandPaletteOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
         onSelectSymbol={project.setSelectedSymbol}
         onNavigateToSource={(filePath, line) => {
           project.openFileAtLine(filePath, line);
@@ -268,6 +277,7 @@ export const App: React.FC = () => {
             onOpenFolder={project.openFolder}
             onReopenProject={project.reopenProject}
             onRemoveProject={project.removeRecentProject}
+            removeError={project.recentError}
             recentProjects={project.recentProjects}
           />
         ) : (
@@ -294,6 +304,17 @@ export const App: React.FC = () => {
         onNavigateToFileLine={(filePath, line) => {
           project.openFileAtLine(filePath, line);
           ui.setActiveView("explorer");
+        }}
+      />
+
+      <ProjectSettingsModal
+        isOpen={settingsOpen}
+        project={project.currentProject}
+        onClose={() => setSettingsOpen(false)}
+        onSaveSettings={project.updateSettings}
+        onSaveAndRescan={async (settingsJson) => {
+          await project.updateSettings(settingsJson);
+          await project.triggerScan();
         }}
       />
       </WorkbenchTooltipProvider>

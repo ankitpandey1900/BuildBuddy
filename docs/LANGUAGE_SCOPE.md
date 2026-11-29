@@ -1,7 +1,7 @@
 # BuildBuddy MVP Language Scope Specification
 
 **Status:** Approved Language Support Contract  
-**Reference:** [PRD.md Section 5.3 & 15](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/docs/PRD.md#L235-L259), [Agents.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/Agents.md)  
+**Reference:** [PRD.md Section 5.3 & 15](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/docs/PRD.md#L235-L259), [AGENTS.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/AGENTS.md)  
 **Selected Languages for MVP:** **TypeScript / JavaScript** and **Python**
 
 ---

@@ -8,13 +8,26 @@ import {
   Lock,
   ExternalLink,
   RotateCcw,
+  Download,
+  Eye,
+  EyeOff,
+  ArchiveRestore,
 } from "lucide-react";
 import { getFindings } from "@/lib/tauri";
+import { exportFindingsToCsv } from "@/lib/csvExport";
+import {
+  getFindingTriageKey,
+  parseProjectSettings,
+  serializeProjectSettings,
+} from "@/lib/projectSettings";
 import type { Finding } from "@/types/ipc";
 import { Badge, Button, EmptyState, SearchInput, Select, Skeleton, Toolbar, ToolbarGroup } from "@/components/ui";
 
 export interface FindingsViewProps {
   projectId?: number | null;
+  projectName?: string;
+  projectSettingsJson?: string | null;
+  onUpdateProjectSettings?: (settingsJson: string) => Promise<void>;
   lastAnalysisRunId?: number;
   onNavigateToFileLine?: (filePath: string, line: number) => void;
   initialFindings?: Finding[];
@@ -31,6 +44,9 @@ const severityVariant = (
 
 export const FindingsView: React.FC<FindingsViewProps> = ({
   projectId,
+  projectName,
+  projectSettingsJson,
+  onUpdateProjectSettings,
   lastAnalysisRunId,
   onNavigateToFileLine,
   initialFindings,
@@ -39,6 +55,8 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
   const [query, setQuery] = useState("");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [showDismissed, setShowDismissed] = useState(false);
+  const [triageBusyKey, setTriageBusyKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,19 +87,68 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
     }
   }, [initialFindings, projectId, lastAnalysisRunId]);
 
-  // Compute security metrics
+  const parsedSettings = useMemo(
+    () => parseProjectSettings(projectSettingsJson),
+    [projectSettingsJson],
+  );
+
+  const dismissedKeys = useMemo(
+    () => new Set(parsedSettings.dismissed_findings.map((item) => item.key)),
+    [parsedSettings.dismissed_findings],
+  );
+
+  const dismissedCount = useMemo(
+    () => findings.filter((f) => dismissedKeys.has(getFindingTriageKey(f))).length,
+    [findings, dismissedKeys],
+  );
+
+  const activeFindings = useMemo(
+    () => findings.filter((f) => !dismissedKeys.has(getFindingTriageKey(f))),
+    [findings, dismissedKeys],
+  );
+
+  const handleToggleDismissFinding = async (finding: Finding, currentlyDismissed: boolean) => {
+    if (!onUpdateProjectSettings) return;
+    const key = getFindingTriageKey(finding);
+    setTriageBusyKey(key);
+    try {
+      const nextDismissed = currentlyDismissed
+        ? parsedSettings.dismissed_findings.filter((item) => item.key !== key)
+        : [
+            ...parsedSettings.dismissed_findings.filter((item) => item.key !== key),
+            {
+              key,
+              title: finding.title,
+              category: finding.category,
+              file_path: finding.file_path ?? null,
+              reason: "Dismissed during triage",
+              dismissed_at: new Date().toISOString(),
+            },
+          ];
+      await onUpdateProjectSettings(
+        serializeProjectSettings({
+          ...parsedSettings,
+          dismissed_findings: nextDismissed,
+        }),
+      );
+    } finally {
+      setTriageBusyKey(null);
+    }
+  };
+
+  // Compute security metrics over active (non-dismissed) findings
   const metrics = useMemo(() => {
-    const total = findings.length;
-    const critical = findings.filter((f) => f.severity === "critical").length;
-    const high = findings.filter((f) => f.severity === "high").length;
-    const medium = findings.filter((f) => f.severity === "medium").length;
-    const low = findings.filter((f) => f.severity === "low" || f.severity === "info").length;
+    const total = activeFindings.length;
+    const critical = activeFindings.filter((f) => f.severity === "critical").length;
+    const high = activeFindings.filter((f) => f.severity === "high").length;
+    const medium = activeFindings.filter((f) => f.severity === "medium").length;
+    const low = activeFindings.filter((f) => f.severity === "low" || f.severity === "info").length;
     const criticalHigh = critical + high;
 
-    const securityCount = findings.filter((f) => f.category === "security").length;
-    const complexityCount = findings.filter((f) => f.category === "complexity").length;
-    const cycleCount = findings.filter((f) => f.category === "circular_dependency").length;
-    const deadCodeCount = findings.filter((f) => f.category === "dead_code").length;
+    const securityCount = activeFindings.filter((f) => f.category === "security").length;
+    const complexityCount = activeFindings.filter((f) => f.category === "complexity").length;
+    const cycleCount = activeFindings.filter((f) => f.category === "circular_dependency").length;
+    const deadCodeCount = activeFindings.filter((f) => f.category === "dead_code").length;
 
     return {
       total,
@@ -95,11 +162,14 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
       cycleCount,
       deadCodeCount,
     };
-  }, [findings]);
+  }, [activeFindings]);
 
-  // Filtered findings based on search, severity, and category
+  // Filtered findings based on dismissal visibility, search, severity, and category
   const filtered = useMemo(() => {
     return findings.filter((finding) => {
+      if (!showDismissed && dismissedKeys.has(getFindingTriageKey(finding))) {
+        return false;
+      }
       // Severity filter
       if (severityFilter === "critical_high") {
         if (finding.severity !== "critical" && finding.severity !== "high") return false;
@@ -125,7 +195,7 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
 
       return true;
     });
-  }, [findings, severityFilter, categoryFilter, query]);
+  }, [findings, showDismissed, dismissedKeys, severityFilter, categoryFilter, query]);
 
   const getRemediationAdvice = (category: string, title: string) => {
     const cat = category.toLowerCase();
@@ -212,7 +282,30 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {(dismissedCount > 0 || showDismissed) && (
+            <Button
+              variant={showDismissed ? "secondary" : "plain"}
+              size="sm"
+              onClick={() => setShowDismissed((prev) => !prev)}
+              className="gap-1.5"
+              data-testid="toggle-dismissed-findings"
+            >
+              {showDismissed ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              {showDismissed ? "Hide dismissed" : `Show dismissed (${dismissedCount})`}
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => exportFindingsToCsv(filtered, projectName)}
+            disabled={filtered.length === 0}
+            className="gap-1.5"
+            data-testid="export-findings-csv"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </Button>
           <Button
             variant="plain"
             size="sm"
@@ -456,10 +549,15 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
         ) : (
           <div className="max-w-5xl space-y-3">
             {filtered.map((finding) => {
+              const triageKey = getFindingTriageKey(finding);
+              const isDismissed = dismissedKeys.has(triageKey);
+              const isTriageBusy = triageBusyKey === triageKey;
               return (
                 <article
                   key={finding.id}
-                  className="border border-border-default bg-surface rounded-lg p-4 hover:border-border-strong transition-colors"
+                  className={`border bg-surface rounded-lg p-4 hover:border-border-strong transition-colors ${
+                    isDismissed ? "border-border-subtle opacity-75" : "border-border-default"
+                  }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
                     <div className="min-w-0 flex-1">
@@ -474,6 +572,11 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
                         <Badge size="sm" variant={finding.confidence}>
                           {finding.confidence}
                         </Badge>
+                        {isDismissed && (
+                          <Badge size="sm" variant="neutral">
+                            dismissed
+                          </Badge>
+                        )}
                         <span className="text-micro font-mono text-text-muted">
                           ID: #{finding.id}
                         </span>
@@ -497,9 +600,9 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
                       </div>
                     </div>
 
-                    {/* File Provenance Button */}
-                    {finding.file_path && finding.start_line && (
-                      <div className="flex-shrink-0 max-w-full">
+                    {/* File Provenance & Triage Controls */}
+                    <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-1.5 flex-shrink-0 max-w-full">
+                      {finding.file_path && finding.start_line && (
                         <button
                           type="button"
                           onClick={() =>
@@ -513,8 +616,30 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
                             {finding.file_path}:{finding.start_line}
                           </span>
                         </button>
-                      </div>
-                    )}
+                      )}
+                      {onUpdateProjectSettings && (
+                        <button
+                          type="button"
+                          disabled={isTriageBusy}
+                          onClick={() => void handleToggleDismissFinding(finding, isDismissed)}
+                          className="px-2 py-1 text-[11px] font-medium text-text-muted hover:text-text-primary hover:bg-hover border border-border-subtle rounded inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                          data-testid={isDismissed ? `restore-finding-${finding.id}` : `dismiss-finding-${finding.id}`}
+                          title={isDismissed ? "Restore finding to active posture" : "Dismiss finding across re-scans"}
+                        >
+                          {isDismissed ? (
+                            <>
+                              <ArchiveRestore className="w-3 h-3" />
+                              Restore
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3 h-3" />
+                              Dismiss
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </article>
               );

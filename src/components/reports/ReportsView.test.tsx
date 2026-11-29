@@ -142,4 +142,18 @@ describe("ReportsView Component", () => {
     fireEvent.click(screen.getByText("Severity"));
     expect(container.querySelectorAll("tbody tr")[0]?.textContent).toContain("LOW");
   });
+
+  it("enables CSV export when report findings are present", () => {
+    render(<ReportsView projectId={1} projectName="Demo App" initialFindings={mockFindings} />);
+    expect(screen.getByTestId("export-reports-csv")).not.toBeDisabled();
+  });
+
+  it("leaves out findings dismissed in project settings", () => {
+    const settings = JSON.stringify({
+      dismissed_findings: [{ key: "security:src/api/payment.ts:42:Hardcoded Stripe Secret Key", title: "Hardcoded Stripe Secret Key" }],
+    });
+    render(<ReportsView projectId={1} initialFindings={mockFindings} projectSettingsJson={settings} />);
+    expect(screen.queryByText("Hardcoded Stripe Secret Key")).not.toBeInTheDocument();
+    expect(screen.getByText("Unreachable block in helper")).toBeInTheDocument();
+  });
 });

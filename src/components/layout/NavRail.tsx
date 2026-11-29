@@ -83,8 +83,8 @@ export const NavRail: React.FC<NavRailProps> = ({
       {/* Top Brand Logo / Header */}
       <div className={`flex items-center px-3 pb-2 mb-2 border-b border-border-subtle flex-shrink-0 ${isCollapsed ? "justify-center" : "justify-between"}`}>
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden shadow-xs">
-            <img src="/app-icon.png" alt="BuildBuddy" className="w-full h-full object-contain rounded-lg" />
+          <div className="w-8 h-8 flex items-center justify-center flex-shrink-0">
+            <img src="/app-icon.png" alt="BuildBuddy" className="w-full h-full object-contain" />
           </div>
           {!isCollapsed && (
             <div className="flex flex-col min-w-0">

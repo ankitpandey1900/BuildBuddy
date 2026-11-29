@@ -22,7 +22,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          "vendor-react": ["react", "react-dom"],
           "vendor-ui": [
             "lucide-react",
             "framer-motion",
@@ -30,7 +29,6 @@ export default defineConfig({
             "@radix-ui/react-dropdown-menu",
             "@radix-ui/react-popover",
             "@radix-ui/react-slot",
-            "@radix-ui/react-tabs",
             "@radix-ui/react-tooltip",
             "class-variance-authority",
             "clsx",
@@ -57,7 +55,7 @@ export default defineConfig({
     globals: true,
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
-    exclude: ["node_modules", "dist", ".idea", ".git", ".cache", "tests/e2e/**"],
+    exclude: ["node_modules", "dist", ".idea", ".git", ".cache"],
   },
 });
 

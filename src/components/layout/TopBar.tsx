@@ -9,6 +9,7 @@ import {
   RefreshCw,
   XCircle,
   X,
+  Settings,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Kbd } from "@/components/ui/Kbd";
@@ -35,6 +36,7 @@ interface TopBarProps {
   onCancelScan: () => void;
   onToggleTheme: () => void;
   onOpenCommandPalette: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -50,6 +52,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onCancelScan,
   onToggleTheme,
   onOpenCommandPalette,
+  onOpenSettings,
 }) => {
   return (
     <header className="h-12 bg-surface border-b border-border-default px-4 flex items-center justify-between select-none z-40 flex-shrink-0 relative w-full min-w-0">
@@ -175,8 +178,18 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
       </div>
 
-      {/* Right: Theme Toggle */}
+      {/* Right: Settings & Theme Toggle */}
       <div className="flex items-center gap-1 pr-1 flex-shrink-0">
+        {currentProject && onOpenSettings && (
+          <button
+            onClick={onOpenSettings}
+            aria-label="Project settings"
+            className="w-8 h-8 flex items-center justify-center rounded-sm hover:bg-hover text-text-muted hover:text-text-primary transition-colors duration-150 focus-ring cursor-pointer"
+            title="Project analysis settings"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        )}
         <button
           onClick={onToggleTheme}
           aria-label="Toggle theme"

@@ -1,49 +1,9 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::core::parser::ParserLimits;
-use crate::core::store::projects::{create_or_get_project, get_project_by_id, list_projects, update_project_settings, Project};
+use crate::core::store::projects::{create_or_get_project, list_projects, update_project_settings, Project};
 use crate::AppState;
-
-/// Verifies that an optional frontend-supplied `project_path` matches the registered
-/// `root_path` for `project_id` in SQLite, returning the trusted root path.
-pub(crate) fn resolve_verified_project_root(
-    conn: &rusqlite::Connection,
-    project_id: i64,
-    provided_path: &str,
-) -> Result<PathBuf, String> {
-    let project = get_project_by_id(conn, project_id).map_err(|e| e.to_string())?;
-    let expected_root = PathBuf::from(&project.root_path);
-    let trimmed = provided_path.trim();
-    if !trimmed.is_empty() && Path::new(trimmed) != expected_root.as_path() {
-        let canonical_expected = expected_root
-            .canonicalize()
-            .map_err(|e| format!("Invalid stored project root: {}", e))?;
-        let canonical_req = Path::new(trimmed)
-            .canonicalize()
-            .map_err(|_| "Security violation: invalid project_path".to_string())?;
-        if canonical_req != canonical_expected {
-            return Err("Security violation: project_path does not match registered project root".to_string());
-        }
-    }
-    Ok(expected_root)
-}
-
-/// Reads a bounded UTF-8 source file while skipping oversized or binary files cleanly.
-pub(crate) fn read_bounded_utf8_file(abs_path: &Path) -> Option<String> {
-    let max_file_size = ParserLimits::default().max_file_size_bytes as u64;
-    let meta = fs::metadata(abs_path).ok()?;
-    if !meta.is_file() || meta.len() > max_file_size {
-        return None;
-    }
-    let bytes = fs::read(abs_path).ok()?;
-    if bytes.contains(&0) {
-        return None;
-    }
-    String::from_utf8(bytes).ok()
-}
 
 #[tauri::command]
 pub async fn select_and_open_project(
@@ -112,15 +72,6 @@ pub async fn get_recent_projects(
 }
 
 #[tauri::command]
-pub async fn get_project(
-    project_id: i64,
-    state: State<'_, AppState>,
-) -> Result<Project, String> {
-    let conn = state.conn().map_err(|e| e.to_string())?;
-    get_project_by_id(&conn, project_id).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
 pub async fn set_project_settings(
     project_id: i64,
     settings_json: String,
@@ -135,7 +86,51 @@ pub async fn remove_project(
     project_id: i64,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    let conn = state.conn().map_err(|e| e.to_string())?;
-    crate::core::store::projects::delete_project(&conn, project_id).map_err(|e| e.to_string())
+    if let Ok(guard) = state.active_scans.lock() {
+        if let Some(entry) = guard.get(&project_id) {
+            entry
+                .cancel_flag
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    // Wait briefly if a background scan for this project is wrapping up its transaction.
+    for _ in 0..40 {
+        let scan_busy = state
+            .active_scans
+            .lock()
+            .map(|g| g.contains_key(&project_id))
+            .unwrap_or(false);
+        if !scan_busy {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+
+    let db_path = state.db_path.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut last_err = String::new();
+        for attempt in 0..5 {
+            match crate::core::store::connection::open_database(&db_path)
+                .and_then(|conn| crate::core::store::projects::delete_project(&conn, project_id))
+            {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    let msg = e.to_string();
+                    last_err = msg.clone();
+                    let is_locked = msg.to_lowercase().contains("locked")
+                        || msg.to_lowercase().contains("busy");
+                    if is_locked && attempt < 4 {
+                        std::thread::sleep(std::time::Duration::from_millis(120 * (attempt + 1) as u64));
+                        continue;
+                    }
+                    return Err(msg);
+                }
+            }
+        }
+        Err(last_err)
+    })
+    .await
+    .map_err(|e| format!("Delete task failed: {}", e))?
 }
 

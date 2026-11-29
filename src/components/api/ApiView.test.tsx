@@ -73,6 +73,35 @@ describe("ApiView", () => {
     expect(rows[3]?.querySelector("span")?.className).toContain("rose");
   });
 
+  it("navigates to database view when clicking a mapped database model pill", () => {
+    const onNavigateToDb = vi.fn();
+    render(
+      <ApiView
+        projectId={1}
+        onNavigateToDatabase={onNavigateToDb}
+        initialEndpoints={[
+          {
+            id: 10,
+            framework: "Express",
+            method: "POST",
+            route: "/api/orders",
+            controller_name: "createOrder",
+            file_path: "src/routes/orders.ts",
+            start_line: 12,
+            end_line: 24,
+            snippet: "app.post('/api/orders', createOrder)",
+            confidence: "confirmed",
+            source_evidence_id: 91,
+            affected_models: ["Order", "Customer"],
+          },
+        ]}
+      />,
+    );
+
+    fireEvent.click(screen.getByText("Order"));
+    expect(onNavigateToDb).toHaveBeenCalledWith("Order");
+  });
+
   it("states the next action when no endpoint is stored", () => {
     render(<ApiView projectId={1} initialEndpoints={[]} />);
     expect(screen.getByText("No API endpoints detected")).toBeInTheDocument();
