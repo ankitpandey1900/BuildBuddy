@@ -4,11 +4,11 @@ import {
   Clock,
   ArrowRight,
   X,
-  Search,
   CheckCircle2,
 } from "lucide-react";
 import type { Project } from "@/types/ipc";
 import { Button } from "@/components/ui/Button";
+import { SearchInput } from "@/components/ui/Input";
 
 export interface WelcomeViewProps {
   onOpenFolder: () => void;
@@ -86,8 +86,8 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
       <div className="w-full max-w-xl flex flex-col space-y-6 my-auto">
         {/* Header Branding */}
         <div className="flex flex-col items-center text-center space-y-3">
-          <div className="w-24 h-24 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden flex-shrink-0">
-            <img src="/app-icon.png" alt="BuildBuddy Logo" className="w-full h-full object-contain rounded-2xl" />
+          <div className="w-24 h-24 rounded-lg border border-border-default flex items-center justify-center overflow-hidden flex-shrink-0">
+            <img src="/app-icon.png" alt="BuildBuddy Logo" className="w-full h-full object-contain" />
           </div>
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
@@ -105,9 +105,9 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           data-testid="welcome-dropzone"
-          className={`w-full p-6 rounded-lg border border-dashed transition-all duration-150 flex flex-col items-center justify-center text-center gap-3 ${
+          className={`w-full p-6 rounded-lg border border-dashed transition-colors duration-150 flex flex-col items-center justify-center text-center gap-3 ${
             isDragOver
-              ? "border-border-strong bg-hover scale-[1.01]"
+              ? "border-border-strong bg-hover"
               : "border-border-default bg-surface hover:border-border-strong"
           }`}
         >
@@ -160,14 +160,13 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
               </div>
 
               {recentProjects.length > 2 && (
-                <div className="relative w-40">
-                  <Search className="w-3 h-3 text-text-muted absolute left-2 top-2" />
-                  <input
-                    type="text"
+                <div className="w-44">
+                  <SearchInput
+                    size="sm"
                     placeholder="Filter projects..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full h-7 pl-6 pr-2 bg-surface border border-border-default rounded text-xs text-text-primary placeholder:text-text-muted focus:border-border-focus focus:outline-none"
+                    onClear={() => setSearchQuery("")}
                   />
                 </div>
               )}

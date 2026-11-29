@@ -14,11 +14,12 @@ use crate::arch::model::ProjectArchReport;
 use crate::graph::call_resolver::CallResolver;
 use crate::graph::FileImportItem;
 use crate::graph::ProjectGraphResolver;
+use crate::graph::{CycleDetector, UnusedDependencyDetector};
 use crate::manifest::package_json::parse_package_json;
 use crate::manifest::python::{parse_pyproject_toml, parse_requirements_txt};
 use crate::manifest::ManifestDependency;
 use crate::parser::traits::FileParseResult;
-use crate::parser::{FileToParse, ParserManager, ParserWorkerPool, WorkerPoolConfig};
+use crate::parser::{FileToParse, ParserLimits, ParserManager, ParserWorkerPool, WorkerPoolConfig};
 use crate::scanner::incremental::IncrementalEngine;
 use crate::scanner::walker::scan_directory;
 use crate::store::arch::ArchStore;
@@ -26,6 +27,7 @@ use crate::store::api::ApiStore;
 use crate::store::database::DatabaseStore;
 use crate::store::files::batch_insert_or_update_files;
 use crate::store::graph::GraphStore;
+use crate::store::projects::get_project_by_id;
 use crate::store::symbols::persist_file_parse_result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,9 +91,30 @@ impl PipelineRunner {
             total: 0,
         });
 
+        let custom_ignores = get_project_by_id(conn, project_id)
+            .ok()
+            .and_then(|proj| serde_json::from_str::<serde_json::Value>(&proj.settings_json).ok())
+            .map(|val| {
+                let mut ignores = Vec::new();
+                for key in ["ignore_patterns", "ignorePatterns", "exclude_patterns", "excludes"] {
+                    if let Some(arr) = val.get(key).and_then(|v| v.as_array()) {
+                        for item in arr {
+                            if let Some(s) = item.as_str() {
+                                let trimmed = s.trim();
+                                if !trimmed.is_empty() {
+                                    ignores.push(trimmed.to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+                ignores
+            })
+            .unwrap_or_default();
+
         let scanned_files = scan_directory(
             root_path,
-            &[],
+            &custom_ignores,
             cancel_flag.clone(),
             |progress| {
                 progress_cb(PipelineProgress {
@@ -195,6 +218,8 @@ impl PipelineRunner {
         };
 
         let total_to_parse = files_to_parse.len();
+        let mut stage2_parsed_map: std::collections::HashMap<i64, FileParseResult> =
+            std::collections::HashMap::new();
         if total_to_parse > 0 {
             let pool = ParserWorkerPool::new(WorkerPoolConfig::default());
             let cancel_for_worker = cancel_flag.clone();
@@ -214,20 +239,19 @@ impl PipelineRunner {
                 },
             ).map_err(|e| e.to_string())?;
 
-            for (file_id, result) in &parsed_results {
-                if let Err(e) = persist_file_parse_result(conn, project_id, *file_id, result) {
+            for (file_id, result) in parsed_results {
+                if let Err(e) = persist_file_parse_result(conn, project_id, file_id, &result) {
                     eprintln!("Failed to persist parsed symbols for {}: {}", result.relative_path, e);
                     let err_msg = format!("Failed to persist symbols: {}", e);
                     let _ = conn.execute(
                         "UPDATE files SET status = 'error', error_message = ?1 WHERE id = ?2",
-                        params![err_msg, *file_id],
+                        params![err_msg, file_id],
                     );
+                } else {
+                    stage2_parsed_map.insert(file_id, result);
                 }
             }
         }
-
-        // Resolve cross-file calls
-        CallResolver::resolve_project_calls(conn, project_id).ok();
 
         let parsed_count: i64 = conn.query_row(
             "SELECT count(*) FROM files WHERE project_id = ?1 AND status = 'parsed'",
@@ -283,14 +307,34 @@ impl PipelineRunner {
         conn.execute("DELETE FROM manifest_dependencies WHERE project_id = ?1", params![project_id]).ok();
 
         let parser = ParserManager::new();
+        let max_file_size = ParserLimits::default().max_file_size_bytes as u64;
         let mut all_files = Vec::new();
         let mut parsed_results = Vec::new();
         let mut manifest_deps: Vec<ManifestDependency> = Vec::new();
         let mut raw_imports = Vec::new();
 
         for (file_id, rel_path) in &files {
+            if cancel_flag.load(Ordering::Relaxed) {
+                conn.execute(
+                    "UPDATE analysis_runs SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP WHERE id = ?1",
+                    params![run_id],
+                ).map_err(|e| e.to_string())?;
+                return Err("Pipeline cancelled".to_string());
+            }
+
             let abs_path = root_path.join(rel_path);
-            let content = fs::read_to_string(&abs_path).unwrap_or_default();
+            let meta = match fs::metadata(&abs_path) {
+                Ok(m) if m.is_file() && m.len() <= max_file_size => m,
+                _ => continue,
+            };
+            let _ = meta;
+            let content = match fs::read(&abs_path) {
+                Ok(bytes) if !bytes.contains(&0) => match String::from_utf8(bytes) {
+                    Ok(s) => s,
+                    Err(_) => continue,
+                },
+                _ => continue,
+            };
             all_files.push((rel_path.clone(), content.clone()));
 
             let is_package_json = rel_path == "package.json" 
@@ -320,7 +364,12 @@ impl PipelineRunner {
             let ext = abs_path.extension().and_then(|s| s.to_str());
             if let Some(e) = ext {
                 if matches!(e, "ts" | "tsx" | "js" | "jsx" | "py") {
-                    if let Ok(parsed) = parser.parse_source(rel_path, Some(e), &content) {
+                    let parsed_opt = if let Some(existing) = stage2_parsed_map.remove(file_id) {
+                        Some(existing)
+                    } else {
+                        parser.parse_source(rel_path, Some(e), &content).ok()
+                    };
+                    if let Some(parsed) = parsed_opt {
                         for imp in &parsed.imports {
                             raw_imports.push(FileImportItem {
                                 source_file_id: *file_id,
@@ -342,6 +391,54 @@ impl PipelineRunner {
         let resolver = ProjectGraphResolver::new(&files, tsconfig_content.as_deref());
         let edges = resolver.resolve_all(&raw_imports);
         GraphStore::insert_import_edges(conn, project_id, &edges).ok();
+
+        // Resolve cross-file calls after import_edges are persisted
+        CallResolver::resolve_project_calls(conn, project_id).ok();
+
+        // Refresh cycle and unused-dependency findings using Docs-compatible metadata_json
+        conn.execute(
+            "DELETE FROM findings WHERE project_id = ?1 AND category IN ('circular_dependency', 'unused_dependency')",
+            params![project_id],
+        ).ok();
+
+        let cycles = CycleDetector::find_circular_dependencies(&edges);
+        for cycle in cycles {
+            let desc = cycle.cycle_files.join(" <-> ");
+            let meta = serde_json::json!({ "cycle": cycle.cycle_files }).to_string();
+            GraphStore::insert_finding(
+                conn,
+                project_id,
+                "circular_dependency",
+                "Circular cycle detected",
+                &desc,
+                "medium",
+                "static",
+                None,
+                &meta,
+            ).ok();
+        }
+
+        let unused = UnusedDependencyDetector::find_unused(&manifest_deps, &edges);
+        for u in unused {
+            let sev = if u.is_likely_tooling { "info" } else { "low" };
+            let meta = serde_json::json!({
+                "package_name": u.package_name,
+                "file": u.source_file,
+                "line": u.line_number.unwrap_or(1),
+                "is_tooling": u.is_likely_tooling,
+            }).to_string();
+            GraphStore::insert_finding(
+                conn,
+                project_id,
+                "unused_dependency",
+                "Potentially unused dependency",
+                &format!("{} ({})", u.package_name, u.source_file),
+                sev,
+                "inferred",
+                None,
+                &meta,
+            ).ok();
+        }
 
         let all_files_refs: Vec<(String, &str)> = all_files
             .iter()
@@ -392,5 +489,86 @@ impl PipelineRunner {
         });
 
         Ok(report)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::connection::open_in_memory;
+    use crate::store::migrations::run_migrations;
+    use crate::store::projects::{create_or_get_project, update_project_settings};
+    use tempfile::tempdir;
+
+    #[test]
+    fn test_pipeline_resolves_calls_cycles_unused_and_ignores() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::create_dir_all(root.join("ignored_gen")).unwrap();
+
+        fs::write(
+            root.join("package.json"),
+            r#"{"name":"pipe-test","dependencies":{"unusedpkg":"^1.0.0"}}"#,
+        ).unwrap();
+        fs::write(
+            root.join("src/a.ts"),
+            "import { bHelper } from './b';\nexport function aMain() { return bHelper(); }\n",
+        ).unwrap();
+        fs::write(
+            root.join("src/b.ts"),
+            "import { aMain } from './a';\nexport function bHelper() { return aMain; }\n",
+        ).unwrap();
+        fs::write(
+            root.join("ignored_gen/skip.ts"),
+            "export function shouldBeIgnored() { return 42; }\n",
+        ).unwrap();
+
+        let mut conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let proj = create_or_get_project(&conn, &root.to_string_lossy(), "pipe-test").unwrap();
+        update_project_settings(&conn, proj.id, r#"{"ignore_patterns":["ignored_gen/**"]}"#).unwrap();
+
+        conn.execute(
+            "INSERT INTO analysis_runs (project_id, status) VALUES (?1, 'in_progress')",
+            params![proj.id],
+        ).unwrap();
+        let run_id = conn.last_insert_rowid();
+
+        let cancel = Arc::new(AtomicBool::new(false));
+        PipelineRunner::run(&mut conn, proj.id, run_id, root, cancel, |_| {}).unwrap();
+
+        // 1. Custom ignore_patterns from settings_json respected
+        let ignored_count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM files WHERE project_id = ?1 AND relative_path LIKE '%skip.ts'",
+            params![proj.id],
+            |r| r.get(0),
+        ).unwrap();
+        assert_eq!(ignored_count, 0, "ignored_gen/skip.ts should be ignored by settings_json");
+
+        // 2. Cross-file call resolution populated callers_json AFTER import_edges persisted
+        let callers_json: String = conn.query_row(
+            "SELECT COALESCE(callers_json, '[]') FROM functions WHERE project_id = ?1 AND name = 'bHelper'",
+            params![proj.id],
+            |r| r.get(0),
+        ).unwrap();
+        assert!(callers_json.contains("aMain"), "Expected bHelper callers_json to include aMain, got {}", callers_json);
+
+        // 3. CycleDetector and UnusedDependencyDetector findings populated with structured metadata
+        let cycle_meta: String = conn.query_row(
+            "SELECT metadata_json FROM findings WHERE project_id = ?1 AND category = 'circular_dependency' LIMIT 1",
+            params![proj.id],
+            |r| r.get(0),
+        ).unwrap();
+        let cycle_val: serde_json::Value = serde_json::from_str(&cycle_meta).unwrap();
+        assert!(cycle_val.get("cycle").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false));
+
+        let unused_meta: String = conn.query_row(
+            "SELECT metadata_json FROM findings WHERE project_id = ?1 AND category = 'unused_dependency' LIMIT 1",
+            params![proj.id],
+            |r| r.get(0),
+        ).unwrap();
+        let unused_val: serde_json::Value = serde_json::from_str(&unused_meta).unwrap();
+        assert_eq!(unused_val.get("package_name").and_then(|v| v.as_str()), Some("unusedpkg"));
     }
 }

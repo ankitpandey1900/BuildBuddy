@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { CircularDependencyList } from "./CircularDependencyList";
 import { DependenciesTable, computeDependencyRows } from "./DependenciesTable";
-import type { CircularDependencyCycle, ImportEdge } from "@/types/ipc";
+import type { CircularDependencyCycle, ImportEdge, PackageInventoryItem } from "@/types/ipc";
 
 const mockCycles: CircularDependencyCycle[] = [
   {
@@ -91,6 +91,57 @@ describe("Dependencies Metrics Computation", () => {
     expect(react?.kind).toBe("external");
     expect(react?.fan_in).toBe(1);
     expect(react?.fan_out).toBe(0);
+  });
+
+  it("uses manifest package metadata for dev classification and version numbers", () => {
+    const pkgMeta: PackageInventoryItem[] = [
+      {
+        name: "playwright",
+        version: "^1.50.0",
+        category: "framework",
+        dep_type: "dev",
+        manifest_file: "package.json",
+        usage_count: 1,
+        usage_files: ["src/e2e.ts"],
+      },
+      {
+        name: "react",
+        version: "^18.3.1",
+        category: "framework",
+        dep_type: "direct",
+        manifest_file: "package.json",
+        usage_count: 1,
+        usage_files: ["src/index.ts"],
+      },
+    ];
+    const extendedEdges: ImportEdge[] = [
+      ...mockEdges,
+      {
+        source_file_id: 1,
+        source_file_path: "src/index.ts",
+        target_file_id: null,
+        target_file_path: null,
+        target_module: "playwright/test",
+        imported_name: "expect",
+        is_type_only: false,
+        line_number: 2,
+        resolution_status: "external",
+        source_evidence_id: 104,
+      },
+    ];
+
+    const rows = computeDependencyRows(extendedEdges, pkgMeta);
+    const pw = rows.find((r) => r.name === "playwright");
+    expect(pw?.kind).toBe("dev");
+    expect(pw?.version).toBe("^1.50.0");
+
+    const react = rows.find((r) => r.name === "react");
+    expect(react?.kind).toBe("external");
+    expect(react?.version).toBe("^18.3.1");
+
+    // src/index.ts normalizes external subpaths without duplicate fan-out
+    const idx = rows.find((r) => r.name === "src/index.ts");
+    expect(idx?.fan_out).toBe(3);
   });
 });
 

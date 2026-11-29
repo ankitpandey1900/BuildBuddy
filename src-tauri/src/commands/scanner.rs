@@ -1,12 +1,32 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, State};
 use serde::{Deserialize, Serialize};
 
 use crate::core::pipeline::PipelineRunner;
 use crate::core::store::projects::get_project_by_id;
-use crate::AppState;
+use crate::{ActiveScanEntry, AppState};
+
+struct ActiveScanGuard<'a> {
+    map: &'a Mutex<HashMap<i64, ActiveScanEntry>>,
+    project_id: i64,
+    run_id: i64,
+}
+
+impl<'a> Drop for ActiveScanGuard<'a> {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.map.lock() {
+            if let Some(entry) = guard.get(&self.project_id) {
+                if entry.run_id == self.run_id {
+                    guard.remove(&self.project_id);
+                }
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScanProgressPayload {
@@ -31,6 +51,17 @@ pub async fn start_scan(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<i64, String> {
+    // Guard against duplicate concurrent scans for the same project
+    {
+        let guard = state
+            .active_scans
+            .lock()
+            .map_err(|_| "Internal lock error".to_string())?;
+        if let Some(existing) = guard.get(&project_id) {
+            return Ok(existing.run_id);
+        }
+    }
+
     let conn = state.conn().map_err(|e| e.to_string())?;
     let project = get_project_by_id(&conn, project_id).map_err(|e| e.to_string())?;
 
@@ -41,25 +72,52 @@ pub async fn start_scan(
     ).map_err(|e| e.to_string())?;
     let run_id = conn.last_insert_rowid();
 
-    let cancel_flag = state.scan_cancel_flag.clone();
-    cancel_flag.store(false, Ordering::Relaxed);
+    let cancel_flag = Arc::new(AtomicBool::new(false));
+    state.scan_cancel_flag.store(false, Ordering::Relaxed);
+    {
+        let mut guard = state
+            .active_scans
+            .lock()
+            .map_err(|_| "Internal lock error".to_string())?;
+        guard.insert(
+            project_id,
+            ActiveScanEntry {
+                run_id,
+                cancel_flag: cancel_flag.clone(),
+            },
+        );
+    }
 
     let db_path = state.db_path.clone();
     let root_path = PathBuf::from(&project.root_path);
     let app_clone = app.clone();
 
-    // Run full pipeline in background thread
     tokio::task::spawn_blocking(move || {
+        use tauri::Manager;
         let app_handle = app_clone;
+        let managed_state = app_handle.state::<AppState>();
+        let _active_guard = ActiveScanGuard {
+            map: &managed_state.active_scans,
+            project_id,
+            run_id,
+        };
+        let start_time = Instant::now();
+
         let mut db_conn = match crate::core::store::connection::open_database(&db_path) {
             Ok(c) => c,
             Err(e) => {
                 eprintln!("Failed to open DB for pipeline: {}", e);
+                app_handle.emit("scan:complete", ScanCompletePayload {
+                    project_id,
+                    analysis_run_id: run_id,
+                    total_files: 0,
+                    duration_ms: start_time.elapsed().as_millis() as u64,
+                    status: "failed".to_string(),
+                }).ok();
                 return;
             }
         };
 
-        let start_time = Instant::now();
         let app_progress = app_handle.clone();
         let res = PipelineRunner::run(
             &mut db_conn,
@@ -112,8 +170,24 @@ pub async fn start_scan(
 }
 
 #[tauri::command]
-pub async fn cancel_scan(state: State<'_, AppState>) -> Result<bool, String> {
-    state.scan_cancel_flag.store(true, Ordering::Relaxed);
+pub async fn cancel_scan(
+    project_id: Option<i64>,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    if let Some(pid) = project_id {
+        if let Ok(guard) = state.active_scans.lock() {
+            if let Some(entry) = guard.get(&pid) {
+                entry.cancel_flag.store(true, Ordering::Relaxed);
+            }
+        }
+    } else {
+        state.scan_cancel_flag.store(true, Ordering::Relaxed);
+        if let Ok(guard) = state.active_scans.lock() {
+            for entry in guard.values() {
+                entry.cancel_flag.store(true, Ordering::Relaxed);
+            }
+        }
+    }
     Ok(true)
 }
 

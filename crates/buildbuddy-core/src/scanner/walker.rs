@@ -66,7 +66,7 @@ where
         let path = entry.path();
         let is_dir = entry.file_type().is_dir();
 
-        // Check symlinks: must not point outside project root
+        // Check symlinks: must not point outside project root, must not target ignored paths, and skip dir symlinks
         if entry.file_type().is_symlink() {
             match path.canonicalize() {
                 Ok(target) => {
@@ -76,6 +76,23 @@ where
                             reason: "Symlink points outside canonical project root".to_string(),
                         });
                         continue;
+                    }
+                    if target.is_dir() {
+                        skipped.push(SkippedItem {
+                            path: path.to_string_lossy().replace('\\', "/"),
+                            reason: "Directory symlinks are not traversed".to_string(),
+                        });
+                        continue;
+                    }
+                    if let Ok(target_rel) = target.strip_prefix(&canonical_root) {
+                        let rebased = root_path.join(target_rel);
+                        if filter.is_ignored(&rebased, false) {
+                            skipped.push(SkippedItem {
+                                path: path.to_string_lossy().replace('\\', "/"),
+                                reason: "Symlink target matches ignored path".to_string(),
+                            });
+                            continue;
+                        }
                     }
                 }
                 Err(e) => {

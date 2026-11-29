@@ -1,23 +1,16 @@
-export type DiagramNodeKind = "file" | "module" | "class" | "component" | "external";
-
-export type RelationshipType =
-  | "import"
-  | "call"
-  | "inheritance"
-  | "instantiation"
-  | "declared_dependency"
-  | "entry";
-
-export type DiagramConfidence = "confirmed" | "static" | "inferred" | "unknown";
-
 export type DiagramType =
-  | "system_flow"
-  | "architecture_overview"
-  | "module_dependency"
   | "file_dependency"
+  | "module_dependency"
+  | "architecture_overview"
   | "class_diagram"
   | "call_graph"
   | "er_diagram";
+
+export type ArchitectureTabType = "system_flow" | DiagramType;
+
+export type DiagramDirection = "TD" | "LR";
+
+export type DiagramConfidence = "confirmed" | "static" | "inferred" | "unknown";
 
 export interface SourceRef {
   file_path: string;
@@ -25,53 +18,24 @@ export interface SourceRef {
   end_line: number;
 }
 
-export interface NodeMetrics {
-  line_count?: number;
-  function_count?: number;
-  class_count?: number;
-  import_count?: number;
-  complexity?: number;
-}
-
-export interface DiagramNode {
+export interface MermaidNodeRef {
   id: string;
-  kind: DiagramNodeKind;
+  mermaid_id: string;
   label: string;
-  group_id?: string;
-  width: number;
-  height: number;
+  kind: string;
+  group?: string;
   source_ref?: SourceRef;
-  metrics?: NodeMetrics;
-  members?: string[];
 }
 
-export interface DiagramEdge {
+export interface MermaidEdgeRef {
   id: string;
   from: string;
   to: string;
-  relationship: RelationshipType;
+  relationship: string;
   confidence: DiagramConfidence;
   evidence_id: number;
   evidence_key: string;
   label?: string;
-}
-
-export interface AggregatedEdge {
-  id: string;
-  from: string;
-  to: string;
-  relationship: RelationshipType;
-  edge_count: number;
-  underlying_edge_ids: string[];
-  evidence_ids: number[];
-  evidence_keys: string[];
-}
-
-export interface DiagramGroup {
-  id: string;
-  label: string;
-  parent_group?: string;
-  collapsed: boolean;
 }
 
 export interface DroppedEdge {
@@ -81,110 +45,25 @@ export interface DroppedEdge {
   reason: string;
 }
 
-export interface DiagramModel {
+export interface MermaidDiagram {
   diagram_type: DiagramType;
-  nodes: DiagramNode[];
-  edges: DiagramEdge[];
-  groups: DiagramGroup[];
-}
-
-export interface DiagramReport {
-  model: DiagramModel;
+  title: string;
+  direction: DiagramDirection;
+  code: string;
+  nodes: MermaidNodeRef[];
+  edges: MermaidEdgeRef[];
   dropped_edges: DroppedEdge[];
-}
-
-export interface CollapsedOverview {
-  model: DiagramModel;
-  aggregated_edges: AggregatedEdge[];
-  total_node_count: number;
-  threshold: number;
-}
-
-export interface DrillDownResult {
-  group_id: string;
-  nodes: DiagramNode[];
-  edges: DiagramEdge[];
-}
-
-export interface Point {
-  x: number;
-  y: number;
-}
-
-export interface PositionedNode extends DiagramNode {
-  x: number;
-  y: number;
-}
-
-export interface PositionedEdge extends DiagramEdge {
-  points: Point[];
-}
-
-export interface PositionedGroup extends DiagramGroup {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export interface PositionedModel {
-  diagram_type: DiagramType;
-  nodes: PositionedNode[];
-  edges: PositionedEdge[];
-  groups: PositionedGroup[];
-  width: number;
-  height: number;
-}
-
-export interface DiagramOptions {
-  enable_progressive_disclosure?: boolean;
-}
-
-export interface DiagramResponse {
-  model: DiagramModel;
-  dropped_edges: DroppedEdge[];
-  collapsed_overview?: CollapsedOverview | null;
 }
 
 export type SelectedDiagramElement =
   | {
       type: "node";
-      node: DiagramNode;
-      connectedEdges?: DiagramEdge[];
+      node: MermaidNodeRef;
+      connectedEdges?: MermaidEdgeRef[];
     }
   | {
       type: "edge";
-      edge: DiagramEdge;
-      fromNode?: DiagramNode;
-      toNode?: DiagramNode;
+      edge: MermaidEdgeRef;
+      fromNode?: MermaidNodeRef;
+      toNode?: MermaidNodeRef;
     };
-
-export interface DiagramFilters {
-  relationshipTypes: RelationshipType[];
-  confidences: DiagramConfidence[];
-  isolatedGroupId: string | null;
-}
-
-export const NODE_SIZE_FILE = { width: 180, height: 40 };
-export const NODE_SIZE_MODULE = { width: 200, height: 50 };
-export const NODE_SIZE_CLASS = { width: 220, height: 60 };
-export const NODE_SIZE_COMPONENT = { width: 200, height: 50 };
-export const NODE_SIZE_EXTERNAL = { width: 160, height: 40 };
-
-export const PROGRESSIVE_DISCLOSURE_THRESHOLD = 150;
-
-export function getNodeSizeForKind(kind: DiagramNodeKind): { width: number; height: number } {
-  switch (kind) {
-    case "file":
-      return NODE_SIZE_FILE;
-    case "module":
-      return NODE_SIZE_MODULE;
-    case "class":
-      return NODE_SIZE_CLASS;
-    case "component":
-      return NODE_SIZE_COMPONENT;
-    case "external":
-      return NODE_SIZE_EXTERNAL;
-  }
-}
-

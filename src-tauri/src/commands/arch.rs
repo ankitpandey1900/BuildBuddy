@@ -1,5 +1,4 @@
 use std::fs;
-use std::path::Path;
 use tauri::State;
 
 use crate::core::arch::model::{ArchitectureModel, OverviewDataDto, ProjectArchReport};
@@ -9,6 +8,7 @@ use crate::core::manifest::package_json::parse_package_json;
 use crate::core::manifest::python::{parse_pyproject_toml, parse_requirements_txt};
 use crate::core::parser::ParserManager;
 use crate::core::store::arch::ArchStore;
+use crate::commands::project::{read_bounded_utf8_file, resolve_verified_project_root};
 use crate::AppState;
 
 #[tauri::command]
@@ -88,8 +88,7 @@ pub async fn analyze_architecture(
     project_path: String,
 ) -> Result<ProjectArchReport, String> {
     let mut conn = state.conn().map_err(|e| e.to_string())?;
-
-    let root = Path::new(&project_path);
+    let root = resolve_verified_project_root(&conn, project_id, &project_path)?;
     let files = {
         let mut stmt = conn
             .prepare("SELECT id, relative_path FROM files WHERE project_id = ?1")
@@ -114,7 +113,9 @@ pub async fn analyze_architecture(
 
     for (file_id, rel_path) in &files {
         let abs_path = root.join(rel_path);
-        let content = fs::read_to_string(&abs_path).unwrap_or_default();
+        let Some(content) = read_bounded_utf8_file(&abs_path) else {
+            continue;
+        };
 
         all_files.push((rel_path.clone(), content.clone()));
 

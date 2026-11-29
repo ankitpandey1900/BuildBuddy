@@ -138,5 +138,25 @@ describe("FileTree Component", () => {
     expect(row?.className).toContain("h-7");
     expect(row?.className).toContain("bg-accent-subtle");
   });
+
+  it("renders a removable filter chip when an extension filter is active", () => {
+    const handleLang = vi.fn();
+    render(
+      <FileTree
+        files={mockFiles}
+        selectedFile={null}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        languageFilter="ts"
+        onLanguageFilterChange={handleLang}
+        onSelectFile={vi.fn()}
+        onOpenFolder={vi.fn()}
+      />
+    );
+    const chip = screen.getByTitle("Clear language filter");
+    expect(chip).toHaveTextContent(".ts");
+    fireEvent.click(chip);
+    expect(handleLang).toHaveBeenCalledWith("all");
+  });
 });
 

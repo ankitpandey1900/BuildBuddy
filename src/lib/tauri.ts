@@ -27,10 +27,9 @@ import type {
   FileIntelligenceDto,
 } from "@/types/ipc";
 import type {
-  DiagramOptions,
-  DiagramResponse,
+  DiagramDirection,
   DiagramType,
-  DrillDownResult,
+  MermaidDiagram,
 } from "@/types/diagram";
 
 // Safely detect if running inside Tauri webview
@@ -105,12 +104,14 @@ export async function getFiles(
   projectId: number,
   search?: string,
   extension?: string,
+  status?: string,
 ): Promise<FileRecord[]> {
   if (!isTauri()) return [];
   return await tauriInvoke<FileRecord[]>("get_files", {
     projectId,
     search: search || null,
     extension: extension || null,
+    status: status && status !== "all" ? status : null,
   });
 }
 
@@ -275,43 +276,23 @@ export async function analyzeArchitecture(projectId: number, projectPath: string
 export async function getDiagram(
   diagramType: DiagramType,
   projectId: number,
-  options?: DiagramOptions
-): Promise<DiagramResponse> {
+  direction?: DiagramDirection
+): Promise<MermaidDiagram> {
   if (!isTauri()) {
     return {
-      model: {
-        diagram_type: diagramType,
-        nodes: [],
-        edges: [],
-        groups: [],
-      },
-      dropped_edges: [],
-      collapsed_overview: null,
-    };
-  }
-  return await tauriInvoke<DiagramResponse>("get_diagram", {
-    diagramType,
-    projectId,
-    options,
-  });
-}
-
-export async function drillDown(
-  groupId: string,
-  projectId: number,
-  diagramType?: DiagramType
-): Promise<DrillDownResult> {
-  if (!isTauri()) {
-    return {
-      group_id: groupId,
+      diagram_type: diagramType,
+      title: `${diagramType} Diagram`,
+      direction: direction ?? "TD",
+      code: `${diagramType === "class_diagram" ? "classDiagram" : diagramType === "er_diagram" ? "erDiagram" : `flowchart ${direction ?? "TD"}`}`,
       nodes: [],
       edges: [],
+      dropped_edges: [],
     };
   }
-  return await tauriInvoke<DrillDownResult>("drill_down", {
-    groupId,
-    projectId,
+  return await tauriInvoke<MermaidDiagram>("get_diagram", {
     diagramType,
+    projectId,
+    direction,
   });
 }
 
@@ -380,6 +361,19 @@ export async function exportDocument(
 export async function getPackageInventory(projectId: number): Promise<PackageInventoryItem[]> {
   if (!isTauri()) return [];
   return await tauriInvoke<PackageInventoryItem[]>("get_package_inventory", { projectId });
+}
+
+export async function exportDiagramFile(
+  targetPath: string,
+  projectId: number,
+  content: string
+): Promise<string> {
+  if (!isTauri()) return targetPath;
+  return await tauriInvoke<string>("export_diagram_file", {
+    targetPath,
+    projectId,
+    content,
+  });
 }
 
 export async function getFileIntelligence(projectId: number, filePath: string): Promise<FileIntelligenceDto | null> {

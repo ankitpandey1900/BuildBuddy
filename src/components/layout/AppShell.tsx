@@ -67,6 +67,18 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
 
   useEffect(() => {
+    const VIEW_SHORTCUTS: Record<string, ViewType> = {
+      "1": "overview",
+      "2": "explorer",
+      "3": "architecture",
+      "4": "dependencies",
+      "5": "intelligence",
+      "6": "apis",
+      "7": "database",
+      "8": "documentation",
+      "9": "security",
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
       // Toggle nav sidebar with Cmd/Ctrl + B
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
@@ -78,16 +90,27 @@ export const AppShell: React.FC<AppShellProps> = ({
         e.preventDefault();
         onToggleInspector();
       }
+      // Open Command Palette with Cmd/Ctrl + K
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        onOpenCommandPalette();
+      }
       // Open folder with Cmd/Ctrl + O
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "o") {
         e.preventDefault();
         onOpenFolder();
       }
+      // Quick view switch with Cmd/Ctrl + 1..9 when a project is open
+      const mappedView = VIEW_SHORTCUTS[e.key];
+      if ((e.metaKey || e.ctrlKey) && mappedView && currentProject) {
+        e.preventDefault();
+        onSelectView(mappedView);
+      }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onToggleInspector, onOpenFolder]);
+  }, [currentProject, onSelectView, onToggleInspector, onOpenFolder, onOpenCommandPalette]);
 
   return (
     <div className="h-screen w-full flex flex-col bg-canvas text-text-primary overflow-hidden font-sans">

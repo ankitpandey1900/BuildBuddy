@@ -9,11 +9,19 @@ import {
   SortingState,
 } from "@tanstack/react-table";
 import { ArrowUpDown, ArrowUp, ArrowDown, FileCode, ExternalLink } from "lucide-react";
-import type { ImportEdge } from "@/types/ipc";
+import type { ImportEdge, PackageInventoryItem } from "@/types/ipc";
 import { SearchInput } from "@/components/ui/Input";
 import { Toolbar, ToolbarGroup } from "@/components/ui/Toolbar";
 import { Badge } from "@/components/ui/Badge";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/Table";
 
 export interface DependencyRow {
   name: string;
@@ -27,13 +35,31 @@ export interface DependencyRow {
 
 interface DependenciesTableProps {
   edges: ImportEdge[];
+  packages?: PackageInventoryItem[];
   onSelectFile?: (filePath: string) => void;
 }
 
 const columnHelper = createColumnHelper<DependencyRow>();
 
-export function computeDependencyRows(edges: ImportEdge[]): DependencyRow[] {
+function normalizeExternalSpec(targetModule: string): string {
+  return targetModule.startsWith("@")
+    ? targetModule.split("/").slice(0, 2).join("/")
+    : targetModule.split("/")[0];
+}
+
+export function computeDependencyRows(
+  edges: ImportEdge[],
+  packages?: PackageInventoryItem[]
+): DependencyRow[] {
   const rowMap = new Map<string, DependencyRow>();
+  const packageMetaMap = new Map<string, PackageInventoryItem>();
+  if (packages) {
+    for (const pkg of packages) {
+      if (!packageMetaMap.has(pkg.name)) {
+        packageMetaMap.set(pkg.name, pkg);
+      }
+    }
+  }
 
   // 1. Map of internal files and their inbound/outbound edges
   const internalOutbound = new Map<string, Set<string>>();
@@ -45,11 +71,17 @@ export function computeDependencyRows(edges: ImportEdge[]): DependencyRow[] {
   const externalImportCounts = new Map<string, number>();
 
   for (const edge of edges) {
-    // Record outbound for source file
+    // Record normalized outbound target for source file
     if (!internalOutbound.has(edge.source_file_path)) {
       internalOutbound.set(edge.source_file_path, new Set());
     }
-    internalOutbound.get(edge.source_file_path)!.add(edge.target_module);
+    const outboundKey =
+      edge.resolution_status === "internal" && edge.target_file_path
+        ? edge.target_file_path
+        : edge.resolution_status === "external"
+        ? normalizeExternalSpec(edge.target_module)
+        : edge.target_module;
+    internalOutbound.get(edge.source_file_path)!.add(outboundKey);
 
     if (edge.resolution_status === "internal" && edge.target_file_path) {
       if (!internalInbound.has(edge.target_file_path)) {
@@ -61,9 +93,7 @@ export function computeDependencyRows(edges: ImportEdge[]): DependencyRow[] {
         (internalImportCounts.get(edge.target_file_path) || 0) + 1
       );
     } else if (edge.resolution_status === "external") {
-      const pkg = edge.target_module.startsWith("@")
-        ? edge.target_module.split("/").slice(0, 2).join("/")
-        : edge.target_module.split("/")[0];
+      const pkg = normalizeExternalSpec(edge.target_module);
 
       if (!externalInbound.has(pkg)) {
         externalInbound.set(pkg, new Set());
@@ -95,14 +125,17 @@ export function computeDependencyRows(edges: ImportEdge[]): DependencyRow[] {
     });
   }
 
-  // Add external package entries
+  // Add external package entries (using manifest metadata when available)
   for (const [pkg, inbounds] of externalInbound) {
     const count = externalImportCounts.get(pkg) || 0;
-    const isDev = pkg.includes("test") || pkg.includes("vite") || pkg.includes("lint");
+    const manifestMeta = packageMetaMap.get(pkg);
+    const isDev = manifestMeta
+      ? manifestMeta.dep_type === "dev"
+      : pkg.includes("test") || pkg.includes("vite") || pkg.includes("lint");
     rowMap.set(pkg, {
       name: pkg,
       kind: isDev ? "dev" : "external",
-      version: "*",
+      version: manifestMeta?.version ?? "*",
       import_count: count,
       fan_in: inbounds.size,
       fan_out: 0,
@@ -114,6 +147,7 @@ export function computeDependencyRows(edges: ImportEdge[]): DependencyRow[] {
 
 export const DependenciesTable: React.FC<DependenciesTableProps> = ({
   edges,
+  packages,
   onSelectFile,
 }) => {
   const [sorting, setSorting] = useState<SortingState>([
@@ -124,10 +158,10 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
   const [selectedName, setSelectedName] = useState<string | null>(null);
 
   const data = useMemo(() => {
-    const rows = computeDependencyRows(edges);
+    const rows = computeDependencyRows(edges, packages);
     if (kindFilter === "all") return rows;
     return rows.filter((r) => r.kind === kindFilter);
-  }, [edges, kindFilter]);
+  }, [edges, packages, kindFilter]);
 
   const columns = useMemo(
     () => [
@@ -255,20 +289,18 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
 
       {/* Table Content */}
       <div className="flex-1 overflow-auto">
-        <table className="w-full text-left border-collapse">
-          <thead className="bg-canvas/80 sticky top-0 z-10 text-text-secondary text-caption font-sans font-medium border-b border-border-default select-none">
+        <Table className="min-w-[640px]">
+          <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
+              <TableRow key={headerGroup.id} className="hover:bg-transparent">
                 {headerGroup.headers.map((header) => {
                   const canSort = header.column.getCanSort();
                   const sortDir = header.column.getIsSorted();
                   return (
-                    <th
+                    <TableHead
                       key={header.id}
                       onClick={header.column.getToggleSortingHandler()}
-                      className={`py-2 px-3 font-medium ${
-                        canSort ? "cursor-pointer hover:text-text-primary" : ""
-                      }`}
+                      className={canSort ? "cursor-pointer hover:text-text-primary" : undefined}
                     >
                       <div className="flex items-center gap-1.5">
                         {flexRender(
@@ -278,49 +310,47 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
                         {canSort && (
                           <span className="text-text-muted">
                             {sortDir === "asc" ? (
-                              <ArrowUp className="w-3 h-3 text-accent" />
+                              <ArrowUp className="w-3 h-3 text-text-primary" />
                             ) : sortDir === "desc" ? (
-                              <ArrowDown className="w-3 h-3 text-accent" />
+                              <ArrowDown className="w-3 h-3 text-text-primary" />
                             ) : (
                               <ArrowUpDown className="w-2.5 h-2.5 opacity-40" />
                             )}
                           </span>
                         )}
                       </div>
-                    </th>
+                    </TableHead>
                   );
                 })}
-              </tr>
+              </TableRow>
             ))}
-          </thead>
-          <tbody className="text-body">
+          </TableHeader>
+          <TableBody className="text-body">
             {table.getRowModel().rows.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="py-8 text-center text-text-muted">
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={6} className="py-8 text-center text-text-muted">
                   No dependencies found matching filters.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               table.getRowModel().rows.map((row) => (
-                <tr
+                <TableRow
                   key={row.id}
                   onClick={() => setSelectedName(row.original.name)}
-                  className={`h-9 border-b border-border-subtle transition-colors cursor-default ${
-                    selectedName === row.original.name
-                      ? "bg-accent-subtle text-text-primary"
-                      : "hover:bg-hover"
+                  className={`h-9 cursor-default ${
+                    selectedName === row.original.name ? "bg-accent-subtle text-text-primary" : ""
                   }`}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-3 align-middle">
+                    <TableCell key={cell.id} className="py-1.5">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
+                    </TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {/* Footer summary */}

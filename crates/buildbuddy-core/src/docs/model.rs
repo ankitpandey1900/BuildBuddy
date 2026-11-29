@@ -6,13 +6,17 @@ use crate::docs::lint::{check_banned_phrases, BannedPhraseViolation};
 #[serde(rename_all = "snake_case")]
 pub enum DocumentType {
     ProjectOverview,
+    #[serde(rename = "hld")]
     HighLevelDesign,
+    #[serde(rename = "lld")]
     LowLevelDesign,
     ApiDocumentation,
     DatabaseDocumentation,
     DependencyInventory,
+    #[serde(rename = "adrs")]
     ArchitectureDecisionRecords,
     SecurityReport,
+    #[serde(rename = "tech_debt_report")]
     TechnicalDebtReport,
 }
 

@@ -21,11 +21,13 @@ import type {
   DatabaseTable,
 } from "@/types/ipc";
 import { getOverviewData, getPackageInventory, getApiEndpoints, getDatabaseTables } from "@/lib/tauri";
+import { getHttpMethodBadgeClass } from "@/lib/httpMethod";
 import { FrameworkEvidenceModal } from "./FrameworkEvidenceModal";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SearchInput } from "@/components/ui/Input";
 import { Tooltip } from "@/components/ui/Tooltip";
 import {
   Table,
@@ -363,7 +365,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {completion?.status === "failed" && (
         <div className="mx-6 mt-4 p-3 rounded-md bg-status-danger-bg/20 border border-status-danger-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs text-status-danger-text">
-            <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-status-warning-text shrink-0" />
             <span>Analysis did not complete. Click &quot;Re-analyze&quot; to parse files, extract symbols, APIs, and database schemas.</span>
           </div>
           {onReanalyze && (
@@ -709,13 +711,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span>Packages ({packages.length})</span>
             </h2>
             {packages.length > 0 && (
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
+              <div className="w-48">
+                <SearchInput
+                  size="sm"
                   placeholder="Filter packages..."
                   value={packageSearch}
                   onChange={(e) => setPackageSearch(e.target.value)}
-                  className="h-7 px-2.5 bg-canvas border border-border-default rounded text-[11px] text-text-primary placeholder:text-text-muted focus:border-border-focus focus:outline-none w-44"
+                  onClear={() => setPackageSearch("")}
                 />
               </div>
             )}
@@ -862,20 +864,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   {endpoints.slice(0, 10).map((ep, idx) => (
                     <TableRow key={`${ep.method}-${ep.route}-${idx}`} className="h-9">
                       <TableCell>
-                        <Badge
-                          variant={
-                            ep.method === "GET"
-                              ? "accent"
-                              : ep.method === "POST"
-                              ? "confirmed"
-                              : ep.method === "DELETE"
-                              ? "danger"
-                              : "neutral"
-                          }
-                          size="sm"
+                        <span
+                          className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold border ${getHttpMethodBadgeClass(
+                            ep.method
+                          )}`}
                         >
                           {ep.method}
-                        </Badge>
+                        </span>
                       </TableCell>
                       <TableCell className="font-mono text-caption font-semibold text-text-primary">
                         {ep.route}

@@ -1,6 +1,5 @@
 import React from "react";
-import { clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { cn } from "@/lib/utils";
 
 export interface KbdProps extends React.HTMLAttributes<HTMLElement> {
   children: React.ReactNode;
@@ -9,11 +8,9 @@ export interface KbdProps extends React.HTMLAttributes<HTMLElement> {
 export const Kbd: React.FC<KbdProps> = ({ children, className, ...props }) => {
   return (
     <kbd
-      className={twMerge(
-        clsx(
-          "inline-flex items-center justify-center font-sans font-medium text-[11px] leading-tight px-1.5 py-0.5 rounded-sm bg-elevated border border-border-default text-text-muted select-none shadow-xs",
-          className
-        )
+      className={cn(
+        "inline-flex items-center justify-center font-sans font-medium text-[11px] leading-tight px-1.5 py-0.5 rounded-sm bg-elevated border border-border-default text-text-muted select-none",
+        className
       )}
       {...props}
     >

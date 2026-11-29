@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { FileContentDto, FileRecord, Project, ScanCompletePayload, ScanProgressPayload, SymbolRecord } from "@/types/ipc";
 import {
   cancelScan,
@@ -27,6 +27,10 @@ export function useProjectState() {
   const [scanSummary, setScanSummary] = useState<ScanCompletePayload | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [languageFilter, setLanguageFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  const latestRef = useRef({ currentProject, searchQuery, languageFilter, statusFilter });
+  latestRef.current = { currentProject, searchQuery, languageFilter, statusFilter };
 
   const refreshRecent = useCallback(async () => {
     try {
@@ -37,9 +41,9 @@ export function useProjectState() {
     }
   }, []);
 
-  const refreshFiles = useCallback(async (projectId: number, search?: string, ext?: string) => {
+  const refreshFiles = useCallback(async (projectId: number, search?: string, ext?: string, status?: string) => {
     try {
-      const records = await getFiles(projectId, search, ext);
+      const records = await getFiles(projectId, search, ext, status);
       setFiles(records);
     } catch (e) {
       console.error("Failed to fetch files", e);
@@ -52,14 +56,28 @@ export function useProjectState() {
       if (proj) {
         setCurrentProject(proj);
         setSelectedFile(null);
+        setSelectedSymbol(null);
+        setTargetLine(null);
         setFileContent(null);
+        setFiles([]);
+        setSearchQuery("");
+        setLanguageFilter("all");
+        setStatusFilter("all");
+        setScanProgress(null);
+        setScanSummary(null);
         await refreshRecent();
         // Automatically start initial scan
         setIsScanning(true);
-        await startScan(proj.id);
+        try {
+          await startScan(proj.id);
+        } catch (scanErr) {
+          console.error("Failed to start scan", scanErr);
+          setIsScanning(false);
+        }
       }
     } catch (e) {
       console.error("Failed to open project folder", e);
+      setIsScanning(false);
     }
   }, [refreshRecent]);
 
@@ -68,13 +86,26 @@ export function useProjectState() {
       const proj = await openProjectByPath(path);
       setCurrentProject(proj);
       setSelectedFile(null);
+      setSelectedSymbol(null);
+      setTargetLine(null);
       setFileContent(null);
+      setSearchQuery("");
+      setLanguageFilter("all");
+      setStatusFilter("all");
+      setScanProgress(null);
+      setScanSummary(null);
       await refreshRecent();
       await refreshFiles(proj.id);
       setIsScanning(true);
-      await startScan(proj.id);
+      try {
+        await startScan(proj.id);
+      } catch (scanErr) {
+        console.error("Failed to start scan", scanErr);
+        setIsScanning(false);
+      }
     } catch (e) {
       console.error("Failed to reopen project", e);
+      setIsScanning(false);
     }
   }, [refreshRecent, refreshFiles]);
 
@@ -82,7 +113,20 @@ export function useProjectState() {
     try {
       await removeProject(projectId);
       setRecentProjects((prev) => prev.filter((p) => p.id !== projectId));
-      setCurrentProject((curr) => (curr?.id === projectId ? null : curr));
+      if (latestRef.current.currentProject?.id === projectId) {
+        setCurrentProject(null);
+        setFiles([]);
+        setSelectedFile(null);
+        setSelectedSymbol(null);
+        setTargetLine(null);
+        setFileContent(null);
+        setIsScanning(false);
+        setScanProgress(null);
+        setScanSummary(null);
+        setSearchQuery("");
+        setLanguageFilter("all");
+        setStatusFilter("all");
+      }
     } catch (e) {
       console.error("Failed to remove recent project", e);
     }
@@ -109,12 +153,18 @@ export function useProjectState() {
     }
   }, []);
 
-  const selectFile = useCallback(async (file: FileRecord) => {
+  const loadFileContent = useCallback(async (file: FileRecord, lineOverride?: number | null) => {
+    if (lineOverride !== undefined) {
+      setTargetLine(lineOverride);
+    } else {
+      setTargetLine(null);
+    }
     setSelectedFile(file);
-    if (!currentProject) return;
+    const proj = latestRef.current.currentProject;
+    if (!proj) return;
     setIsLoadingContent(true);
     try {
-      const content = await readFileContent(currentProject.id, file.relative_path);
+      const content = await readFileContent(proj.id, file.relative_path);
       setFileContent(content);
     } catch (e) {
       console.error("Failed to read file content", e);
@@ -129,54 +179,87 @@ export function useProjectState() {
     } finally {
       setIsLoadingContent(false);
     }
-  }, [currentProject]);
+  }, []);
+
+  const selectFile = useCallback(async (file: FileRecord) => {
+    await loadFileContent(file, null);
+  }, [loadFileContent]);
 
   // Initial load of recent projects
   useEffect(() => {
     refreshRecent();
   }, [refreshRecent]);
 
-  // Setup event listeners for background scanning
+  // Setup event listeners for background scanning (subscribed once to avoid listener churn/leaks)
   useEffect(() => {
+    let isCancelled = false;
     let unlistenProgress: (() => void) | undefined;
     let unlistenComplete: (() => void) | undefined;
 
     onScanProgress((payload) => {
-      setScanProgress(payload);
+      if (isCancelled) return;
+      if (latestRef.current.currentProject?.id === payload.project_id) {
+        setScanProgress(payload);
+      }
     }).then((unlisten) => {
-      unlistenProgress = unlisten;
+      if (isCancelled) {
+        unlisten();
+      } else {
+        unlistenProgress = unlisten;
+      }
     });
 
     onScanComplete((payload) => {
+      if (isCancelled) return;
+      const { currentProject: proj, searchQuery: sq, languageFilter: lf, statusFilter: sf } = latestRef.current;
       setIsScanning(false);
       setScanSummary(payload);
-      if (currentProject && payload.project_id === currentProject.id) {
-        refreshFiles(currentProject.id, searchQuery, languageFilter);
+      if (proj && payload.project_id === proj.id) {
+        refreshFiles(proj.id, sq, lf, sf);
       }
     }).then((unlisten) => {
-      unlistenComplete = unlisten;
+      if (isCancelled) {
+        unlisten();
+      } else {
+        unlistenComplete = unlisten;
+      }
     });
 
     return () => {
+      isCancelled = true;
       if (unlistenProgress) unlistenProgress();
       if (unlistenComplete) unlistenComplete();
     };
-  }, [currentProject, refreshFiles, searchQuery, languageFilter]);
+  }, [refreshFiles]);
 
   // Filter re-query
   useEffect(() => {
     if (currentProject) {
-      refreshFiles(currentProject.id, searchQuery, languageFilter);
+      refreshFiles(currentProject.id, searchQuery, languageFilter, statusFilter);
     }
-  }, [currentProject, searchQuery, languageFilter, refreshFiles]);
+  }, [currentProject, searchQuery, languageFilter, statusFilter, refreshFiles]);
 
   const openFileAtLine = useCallback(async (filePath: string, line: number) => {
-    const match = files.find((f) => f.relative_path === filePath);
-    if (match) {
-      setTargetLine(line);
-      await selectFile(match);
+    const normalizedTarget = filePath.replace(/\\/g, "/");
+    let match = files.find((f) => f.relative_path.replace(/\\/g, "/") === normalizedTarget);
+    if (!match && currentProject) {
+      try {
+        const unfiltered = await getFiles(currentProject.id);
+        match = unfiltered.find((f) => f.relative_path.replace(/\\/g, "/") === normalizedTarget);
+        if (match) {
+          setFiles(unfiltered);
+          setSearchQuery("");
+          setLanguageFilter("all");
+          setStatusFilter("all");
+        }
+      } catch (e) {
+        console.error("Failed to resolve file for navigation", e);
+      }
     }
-  }, [files, selectFile]);
+    if (match) {
+      await loadFileContent(match, line);
+    }
+  }, [files, currentProject, loadFileContent]);
 
   return {
     currentProject,
@@ -198,6 +281,8 @@ export function useProjectState() {
     setSearchQuery,
     languageFilter,
     setLanguageFilter,
+    statusFilter,
+    setStatusFilter,
     openFolder,
     reopenProject,
     removeRecentProject,

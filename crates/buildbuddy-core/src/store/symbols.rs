@@ -19,7 +19,11 @@ pub fn persist_file_parse_result(
 ) -> Result<()> {
     let tx = conn.transaction()?;
 
-    // 1. Clear previous symbols, imports, and source_evidence for this file
+    // 1. Clear previous symbols, imports, exports, and parser-owned source_evidence for this file
+    tx.execute(
+        "DELETE FROM exports WHERE project_id = ?1 AND file_id = ?2",
+        params![project_id, file_id],
+    )?;
     tx.execute(
         "DELETE FROM symbols WHERE project_id = ?1 AND file_id = ?2",
         params![project_id, file_id],
@@ -29,7 +33,9 @@ pub fn persist_file_parse_result(
         params![project_id, file_id],
     )?;
     tx.execute(
-        "DELETE FROM source_evidence WHERE project_id = ?1 AND file_path = ?2",
+        "DELETE FROM source_evidence
+         WHERE project_id = ?1 AND file_path = ?2
+           AND evidence_type IN ('ast_node', 'import_stmt', 'call_site', 'instantiation')",
         params![project_id, result.relative_path],
     )?;
 
@@ -301,6 +307,10 @@ pub fn search_symbols_fts(
     query: &str,
     limit: usize,
 ) -> Result<Vec<(String, String, String)>> {
+    let clean_query = sanitize_fts5_query(query);
+    if clean_query.is_empty() {
+        return Ok(Vec::new());
+    }
     let mut stmt = conn.prepare(
         "SELECT s.name, s.qualified_name, s.kind
          FROM fts_symbols f
@@ -309,7 +319,7 @@ pub fn search_symbols_fts(
          LIMIT ?3",
     )?;
 
-    let rows = stmt.query_map(params![project_id, query, limit as i64], |row| {
+    let rows = stmt.query_map(params![project_id, clean_query, limit as i64], |row| {
         Ok((row.get(0)?, row.get(1)?, row.get(2)?))
     })?;
 
@@ -583,6 +593,7 @@ pub fn list_symbols(
         Some("file") | Some("path") => format!("f.relative_path {}, COALESCE(e.start_line, 0) {}", dir, dir),
         Some("line") => format!("COALESCE(e.start_line, 0) {}", dir),
         Some("complexity") => format!("COALESCE(func.cyclomatic_complexity, 0) {}", dir),
+        Some("callers") => format!("json_array_length(COALESCE(func.callers_json, '[]')) {}, s.name ASC", dir),
         _ => format!("f.relative_path ASC, COALESCE(e.start_line, 0) ASC, COALESCE(e.start_column, 0) ASC"),
     };
     sql.push_str(&format!(" ORDER BY {} LIMIT ?{} OFFSET ?{}", order_clause, idx, idx + 1));
@@ -1562,6 +1573,166 @@ mod tests {
         // Non-existent symbol returns None
         let missing = get_symbol_detail(&conn, 999999).unwrap();
         assert!(missing.is_none());
+    }
+
+    #[test]
+    fn test_callers_sort_fts_sanitization_and_exports_cleanup() {
+        let mut conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let proj = crate::store::projects::create_or_get_project(&conn, "/test/sym", "sym").unwrap();
+
+        conn.execute(
+            "INSERT INTO files (id, project_id, relative_path, file_name, extension, size_bytes, content_hash, status)
+             VALUES (1, ?1, 'src/a.ts', 'a.ts', 'ts', 100, 'h1', 'parsed')",
+            params![proj.id],
+        ).unwrap();
+
+        // Pre-existing route_handler evidence must survive incremental re-parse
+        conn.execute(
+            "INSERT INTO source_evidence (project_id, file_path, start_line, end_line, start_column, end_column, snippet, confidence, evidence_type)
+             VALUES (?1, 'src/a.ts', 99, 99, 0, 0, 'app.get(\"/x\", h)', 'confirmed', 'route_handler')",
+            params![proj.id],
+        ).unwrap();
+
+        let parse_v1 = FileParseResult {
+            relative_path: "src/a.ts".to_string(),
+            language: "typescript".to_string(),
+            status: ParseStatus::Full,
+            symbols: vec![
+                ExtractedSymbol {
+                    stable_id: "s1".to_string(),
+                    name: "fewCallers".to_string(),
+                    qualified_name: "a.fewCallers".to_string(),
+                    kind: SymbolKind::Function,
+                    parent_name: None,
+                    start_line: 1,
+                    end_line: 2,
+                    start_column: 0,
+                    end_column: 10,
+                    parameters: Vec::new(),
+                    return_type: None,
+                    is_exported: true,
+                    is_async: false,
+                    visibility: None,
+                    docstring: None,
+                    signature: "function fewCallers()".to_string(),
+                },
+                ExtractedSymbol {
+                    stable_id: "s2".to_string(),
+                    name: "manyCallers".to_string(),
+                    qualified_name: "a.manyCallers".to_string(),
+                    kind: SymbolKind::Function,
+                    parent_name: None,
+                    start_line: 4,
+                    end_line: 5,
+                    start_column: 0,
+                    end_column: 10,
+                    parameters: Vec::new(),
+                    return_type: None,
+                    is_exported: true,
+                    is_async: false,
+                    visibility: None,
+                    docstring: None,
+                    signature: "function manyCallers()".to_string(),
+                },
+            ],
+            imports: Vec::new(),
+            exports: vec![crate::symbols::ExtractedExport {
+                exported_name: "staleExport".to_string(),
+                local_name: "fewCallers".to_string(),
+                is_default: false,
+                line_number: 1,
+            }],
+            functions: vec![
+                crate::symbols::ExtractedFunction {
+                    symbol_stable_id: "s1".to_string(),
+                    name: "fewCallers".to_string(),
+                    qualified_name: "a.fewCallers".to_string(),
+                    metrics: crate::symbols::FunctionMetrics {
+                        parameters: Vec::new(),
+                        return_type: None,
+                        callers: vec!["one".to_string()],
+                        callees: Vec::new(),
+                        imports_used: Vec::new(),
+                        branch_count: 1,
+                        loop_count: 0,
+                        cyclomatic_complexity: 1,
+                        has_error_handling: false,
+                        side_effects: Vec::new(),
+                    },
+                    start_line: 1,
+                    end_line: 2,
+                    start_column: 0,
+                    end_column: 10,
+                },
+                crate::symbols::ExtractedFunction {
+                    symbol_stable_id: "s2".to_string(),
+                    name: "manyCallers".to_string(),
+                    qualified_name: "a.manyCallers".to_string(),
+                    metrics: crate::symbols::FunctionMetrics {
+                        parameters: Vec::new(),
+                        return_type: None,
+                        callers: vec!["one".to_string(), "two".to_string(), "three".to_string()],
+                        callees: Vec::new(),
+                        imports_used: Vec::new(),
+                        branch_count: 1,
+                        loop_count: 0,
+                        cyclomatic_complexity: 1,
+                        has_error_handling: false,
+                        side_effects: Vec::new(),
+                    },
+                    start_line: 4,
+                    end_line: 5,
+                    start_column: 0,
+                    end_column: 10,
+                },
+            ],
+            classes: Vec::new(),
+            calls: Vec::new(),
+            errors: Vec::new(),
+        };
+
+        persist_file_parse_result(&mut conn, proj.id, 1, &parse_v1).unwrap();
+
+        // Re-parse without exports: stale exports must be cleared, route_handler evidence must remain
+        let mut parse_v2 = parse_v1.clone();
+        parse_v2.exports.clear();
+        persist_file_parse_result(&mut conn, proj.id, 1, &parse_v2).unwrap();
+
+        let exports_count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM exports WHERE file_id = 1",
+            [],
+            |r| r.get(0),
+        ).unwrap();
+        assert_eq!(exports_count, 0);
+
+        let route_ev_count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM source_evidence WHERE file_path = 'src/a.ts' AND evidence_type = 'route_handler'",
+            [],
+            |r| r.get(0),
+        ).unwrap();
+        assert_eq!(route_ev_count, 1);
+
+        // Sort by callers desc puts manyCallers before fewCallers
+        let sorted = list_symbols(
+            &conn,
+            proj.id,
+            &ListSymbolsFilter {
+                sort_by: Some("callers".to_string()),
+                sort_direction: Some("desc".to_string()),
+                limit: 10,
+                ..Default::default()
+            },
+        ).unwrap();
+        assert_eq!(sorted.len(), 2);
+        assert_eq!(sorted[0].name, "manyCallers");
+        assert_eq!(sorted[1].name, "fewCallers");
+
+        // FTS query with special syntax operators must not error
+        let fts_hits = search_symbols_fts(&conn, proj.id, "manyCallers-test*", 10).unwrap();
+        assert_eq!(fts_hits.len(), 0);
+        let fts_match = search_symbols_fts(&conn, proj.id, "manyCallers!", 10).unwrap();
+        assert_eq!(fts_match.len(), 1);
     }
 }
 

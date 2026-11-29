@@ -9,8 +9,10 @@ import type {
   DependencyOverview,
   GitRepoStatus,
   ImportEdge,
+  PackageInventoryItem,
   Project,
 } from "@/types/ipc";
+import { getPackageInventory } from "@/lib/tauri";
 import { DependenciesTable } from "./DependenciesTable";
 import { CircularDependencyList } from "./CircularDependencyList";
 
@@ -35,6 +37,7 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
   const [overview, setOverview] = useState<DependencyOverview | null>(null);
   const [edges, setEdges] = useState<ImportEdge[]>([]);
   const [cycles, setCycles] = useState<CircularDependencyCycle[]>([]);
+  const [packages, setPackages] = useState<PackageInventoryItem[]>([]);
   const [gitStatus, setGitStatus] = useState<GitRepoStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +47,7 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [ov, ed, cy, git] = await Promise.all([
+      const [ov, ed, cy, pkgs, git] = await Promise.all([
         invoke<DependencyOverview>("get_dependencies_overview", {
           projectId: currentProject.id,
         }).catch(() => null),
@@ -54,6 +57,7 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
         invoke<CircularDependencyCycle[]>("get_circular_dependencies", {
           projectId: currentProject.id,
         }).catch(() => []),
+        getPackageInventory(currentProject.id).catch(() => []),
         invoke<GitRepoStatus>("get_git_status", {
           projectPath: currentProject.root_path,
         }).catch(() => null),
@@ -62,6 +66,7 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
       setOverview(ov);
       setEdges(ed);
       setCycles(cy);
+      setPackages(pkgs);
       setGitStatus(git);
     } catch (e: any) {
       setError(e?.toString() || "Failed to load dependency data");
@@ -206,7 +211,7 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <div className="flex-1 min-w-0 overflow-hidden">
-          <DependenciesTable edges={edges} onSelectFile={onSelectFile} />
+          <DependenciesTable edges={edges} packages={packages} onSelectFile={onSelectFile} />
         </div>
         <div className="w-80 border-l border-border-default overflow-y-auto bg-surface">
           <CircularDependencyList cycles={cycles} onSelectFile={onSelectFile} />

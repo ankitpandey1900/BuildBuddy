@@ -133,4 +133,13 @@ describe("ReportsView Component", () => {
     fireEvent.click(screen.getByText("Debt Report"));
     expect(onDocs).toHaveBeenCalledWith("tech_debt_report");
   });
+
+  it("sorts table rows when clicking column headers", () => {
+    const { container } = render(
+      <ReportsView projectId={1} initialFindings={mockFindings} />
+    );
+    expect(container.querySelectorAll("tbody tr")[0]?.textContent).toContain("HIGH");
+    fireEvent.click(screen.getByText("Severity"));
+    expect(container.querySelectorAll("tbody tr")[0]?.textContent).toContain("LOW");
+  });
 });

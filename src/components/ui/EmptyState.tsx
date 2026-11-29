@@ -1,6 +1,5 @@
 import React from "react";
-import { clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { cn } from "@/lib/utils";
 
 export interface EmptyStateProps {
   icon?: React.ReactNode;
@@ -19,11 +18,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   return (
     <div
-      className={twMerge(
-        clsx(
-          "flex flex-col items-center justify-center p-8 text-center select-none max-w-md mx-auto my-auto",
-          className
-        )
+      className={cn(
+        "flex flex-col items-center justify-center p-8 text-center select-none max-w-md mx-auto my-auto",
+        className
       )}
     >
       {icon && (

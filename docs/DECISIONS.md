@@ -620,5 +620,35 @@ The prior behavior hid the ReactFlow canvas entirely whenever `edges.length === 
      - Operational Data Flow: Sequential user action -> API verify -> ORM mutation -> state hydration response.
    - Excalidraw is preserved strictly as an optional whiteboard canvas mode (`viewFormat = "whiteboard"`), and Mermaid code is available via `viewFormat = "mermaid"`.
 
+## 16. Phase P0 Stability, Diagram Integrity & Export Confinement Fixes
+
+### Decision
+
+1. **Diagram Golden Baselines Updated for Bug Fixes**:
+   - `build_class_diagram` now extracts `ClassProperty.name`/`type_annotation` and `ClassMethod.name` from serialized JSON objects instead of expecting bare JSON strings. `fixtures/calls-ts/expected-class-diagram.json` was regenerated to reflect populated `members` arrays and computed card heights.
+   - `build_architecture_overview_diagram` now sorts module roots deepest-first so `"."` only acts as a fallback root, disambiguates entry point node IDs using `(file_path, start_line, name)`, creates `external:*` nodes for external calls while keeping versioned manifest labels, and resolves `declared_dependency` edges from the manifest's owning module (`module:.` fallback instead of nonexistent `module:root`). `fixtures/arch-react-express/expected-arch-overview.json` was regenerated accordingly.
+   - `build_call_graph` preserves `fn:<qualified_name>` when unique and disambiguates colliding functions across files/lines with `fn:<path>:<qualified_name>`.
+2. **Offline CSP, Symlink & Export Path Confinement**:
+   - `src-tauri/tauri.conf.json` enforces an offline CSP allowing only local origins, inline styles required by React Flow/Excalidraw, and Tauri IPC (`ipc:` / `http://ipc.localhost`).
+   - `validate_export_path` handles bare relative filenames and non-existent parent subdirectories outside the analyzed workspace while rejecting live or dangling symlinks at the target path and ancestor traversals into `project_root`. Both diagram export and doc export route through `save_export_file`.
+3. **Documentation `DocumentType` Serialization & `user_edited` Preservation**:
+   - `DocumentType` serde serialization explicitly aligns `HighLevelDesign` (`"hld"`), `LowLevelDesign` (`"lld"`), `ArchitectureDecisionRecords` (`"adrs"`), and `TechnicalDebtReport` (`"tech_debt_report"`) with the TypeScript IPC union. `DocStore::save_document` preserves `user_edited` rows across document regeneration.
+
+## 17. Mermaid-First Diagramming System (Replacing React Flow, ELK.js, Excalidraw & Rust DiagramModel)
+
+### Context
+The prior diagram subsystem spanned parallel `DiagramModel` / `PositionedModel` / `CollapsedOverview` abstractions in Rust, an asynchronous ELK.js Web Worker layout engine, custom React Flow nodes/edges, an optional Excalidraw converter/whiteboard canvas, and a partial hand-rolled regex Mermaid renderer. That stack duplicated graph models, suffered from layout-engine compound-hierarchy edge cases, and diverged between Architecture views and documentation diagrams.
+
+### Decision
+1. **Direct SQLite-to-Mermaid Generation in Rust**:
+   - Removed `DiagramModel`, `PositionedModel`, `CollapsedOverview`, `diagram/builders/*`, and `drill_down`.
+   - `crates/buildbuddy-core/src/diagram/mermaid.rs` queries SQLite tables directly (`files`, `import_edges`, `arch_modules`, `arch_entry_points`, `arch_frameworks`, `declared_frameworks`, `symbols`, `call_edges`, `db_tables`, `db_columns`, `db_relations`, `source_evidence`) and emits deterministic `MermaidDiagram` payloads (`code`, `nodes: MermaidNodeRef[]`, `edges: MermaidEdgeRef[]`, `dropped_edges: DroppedEdge[]`) for all six backed diagram types (`architecture_overview`, `module_dependency`, `file_dependency`, `class_diagram`, `call_graph`, `er_diagram`).
+   - Preserved strict `source_evidence` gating: edges without valid `source_evidence` rows are excluded from `edges` and recorded in `dropped_edges`, while provenance confidence (`confirmed | static | inferred | unknown`) and `source_ref` metadata flow directly to the UI Inspector.
+2. **Unified Offline Mermaid Renderer in Frontend**:
+   - Removed `@xyflow/react`, `elkjs`, and `@excalidraw/excalidraw` from `package.json`, deleted custom React Flow node/edge/control/layout/Excalidraw modules, and standardized rendering on the offline `mermaid` package (`securityLevel: "strict"`).
+   - Both documentation code blocks (`DocumentationView` -> `MermaidViewer`) and the Architecture screen (`ArchitectureView` & `SystemFlowView`) render through `MermaidViewer` with neutral dark/light theme variables, zoom/pan/fit controls, `.mmd`/`.svg`/`.png` export (`export_diagram_file` + `validateExportPath` / `validate_export_path`), and click-to-source provenance inspection.
+
+
+
 
 

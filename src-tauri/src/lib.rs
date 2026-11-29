@@ -1,15 +1,23 @@
 pub mod commands;
 pub mod core;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use rusqlite::Connection;
+
+pub struct ActiveScanEntry {
+    pub run_id: i64,
+    pub cancel_flag: Arc<AtomicBool>,
+}
 
 pub struct AppState {
     pub db_path: PathBuf,
     pub scan_cancel_flag: Arc<AtomicBool>,
     pub parse_cancel_flag: Arc<AtomicBool>,
+    pub active_scans: Mutex<HashMap<i64, ActiveScanEntry>>,
+    pub active_parses: Mutex<HashMap<i64, Arc<AtomicBool>>>,
 }
 
 impl AppState {
@@ -18,6 +26,8 @@ impl AppState {
             db_path,
             scan_cancel_flag: Arc::new(AtomicBool::new(false)),
             parse_cancel_flag: Arc::new(AtomicBool::new(false)),
+            active_scans: Mutex::new(HashMap::new()),
+            active_parses: Mutex::new(HashMap::new()),
         }
     }
 
@@ -77,7 +87,6 @@ pub fn run() {
             commands::api::get_api_endpoints,
             commands::database::get_database_tables,
             commands::diagram::get_diagram,
-            commands::diagram::drill_down,
             commands::diagram::export_diagram_file,
             commands::docs::get_document,
             commands::docs::generate_document,

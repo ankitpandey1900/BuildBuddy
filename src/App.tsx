@@ -1,31 +1,72 @@
 import React, { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { ExplorerView } from "@/components/explorer/ExplorerView";
-import { DependenciesView } from "@/components/dependencies/DependenciesView";
-import { CodeIntelligenceView } from "@/components/intelligence/CodeIntelligenceView";
-import { OverviewView } from "@/components/overview/OverviewView";
 import { CommandPalette } from "@/components/palette/CommandPalette";
 import { WelcomeView } from "@/components/welcome/WelcomeView";
 import { useProjectState } from "@/stores/projectStore";
 import { useUIState } from "@/stores/uiStore";
 import type { SelectedDiagramElement } from "@/types/diagram";
-import { ApiView } from "@/components/api/ApiView";
-import { DatabaseView } from "@/components/database/DatabaseView";
-import { FindingsView } from "@/components/findings/FindingsView";
-import { DocumentationView } from "@/components/docs/DocumentationView";
-import { ReportsView } from "@/components/reports/ReportsView";
+import type { DocumentType } from "@/types/ipc";
+import { WorkbenchMotionConfig } from "@/components/ui/motion";
+import { WorkbenchTooltipProvider } from "@/components/ui/Tooltip";
+import { Skeleton } from "@/components/ui/Skeleton";
 
-// Lazy-load Architecture screen with dynamic import() to keep main bundle lean
+const ExplorerView = React.lazy(() =>
+  import("@/components/explorer/ExplorerView").then((m) => ({ default: m.ExplorerView }))
+);
+const DependenciesView = React.lazy(() =>
+  import("@/components/dependencies/DependenciesView").then((m) => ({
+    default: m.DependenciesView,
+  }))
+);
+const CodeIntelligenceView = React.lazy(() =>
+  import("@/components/intelligence/CodeIntelligenceView").then((m) => ({
+    default: m.CodeIntelligenceView,
+  }))
+);
+const OverviewView = React.lazy(() =>
+  import("@/components/overview/OverviewView").then((m) => ({ default: m.OverviewView }))
+);
 const ArchitectureView = React.lazy(() =>
   import("@/components/architecture/ArchitectureView").then((m) => ({
     default: m.ArchitectureView,
   }))
+);
+const ApiView = React.lazy(() =>
+  import("@/components/api/ApiView").then((m) => ({ default: m.ApiView }))
+);
+const DatabaseView = React.lazy(() =>
+  import("@/components/database/DatabaseView").then((m) => ({ default: m.DatabaseView }))
+);
+const FindingsView = React.lazy(() =>
+  import("@/components/findings/FindingsView").then((m) => ({ default: m.FindingsView }))
+);
+const DocumentationView = React.lazy(() =>
+  import("@/components/docs/DocumentationView").then((m) => ({
+    default: m.DocumentationView,
+  }))
+);
+const ReportsView = React.lazy(() =>
+  import("@/components/reports/ReportsView").then((m) => ({ default: m.ReportsView }))
+);
+
+const ViewLoadingFallback: React.FC = () => (
+  <div className="flex-1 flex flex-col p-6 gap-4 bg-canvas" aria-label="Loading view">
+    <Skeleton className="h-8 w-56" />
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <Skeleton className="h-24 border border-border-default" />
+      <Skeleton className="h-24 border border-border-default" />
+      <Skeleton className="h-24 border border-border-default" />
+      <Skeleton className="h-24 border border-border-default" />
+    </div>
+    <Skeleton className="flex-1 border border-border-default" />
+  </div>
 );
 
 export const App: React.FC = () => {
   const project = useProjectState();
   const ui = useUIState();
   const [selectedDiagramElement, setSelectedDiagramElement] = useState<SelectedDiagramElement | null>(null);
+  const [requestedDocType, setRequestedDocType] = useState<DocumentType | null>(null);
 
   const handleSelectDiagramElement = (el: SelectedDiagramElement | null) => {
     setSelectedDiagramElement(el);
@@ -47,6 +88,8 @@ export const App: React.FC = () => {
             onSearchChange={project.setSearchQuery}
             languageFilter={project.languageFilter}
             onLanguageFilterChange={project.setLanguageFilter}
+            statusFilter={project.statusFilter}
+            onStatusFilterChange={project.setStatusFilter}
             onSelectFile={project.selectFile}
             onOpenFolder={project.openFolder}
             theme={ui.theme}
@@ -67,7 +110,13 @@ export const App: React.FC = () => {
               ui.setActiveView("explorer");
             }}
             onFilterFilesByLanguage={(lang) => {
+              project.setStatusFilter("all");
               project.setLanguageFilter(lang);
+              ui.setActiveView("explorer");
+            }}
+            onFilterFilesByStatus={(status) => {
+              project.setLanguageFilter("all");
+              project.setStatusFilter(status);
               ui.setActiveView("explorer");
             }}
             onOpenFolder={project.openFolder}
@@ -76,28 +125,20 @@ export const App: React.FC = () => {
         );
       case "architecture":
         return (
-          <React.Suspense
-            fallback={
-              <div className="flex-1 flex items-center justify-center font-mono text-xs text-text-muted">
-                Loading Architecture Screen...
-              </div>
-            }
-          >
-            <ArchitectureView
-              defaultDiagramType="system_flow"
-              projectId={project.currentProject?.id}
-              projectRootPath={project.currentProject?.root_path}
-              theme={ui.theme}
-              onSelectDiagramElement={handleSelectDiagramElement}
-              onRunPipeline={project.triggerScan}
-              onTriggerScan={project.triggerScan}
-              lastAnalysisRunId={project.lastAnalysisRunId}
-              onNavigateToSource={(filePath, line) => {
-                project.openFileAtLine(filePath, line);
-                ui.setActiveView("explorer");
-              }}
-            />
-          </React.Suspense>
+          <ArchitectureView
+            defaultDiagramType="system_flow"
+            projectId={project.currentProject?.id}
+            projectRootPath={project.currentProject?.root_path}
+            theme={ui.theme}
+            onSelectDiagramElement={handleSelectDiagramElement}
+            onRunPipeline={project.triggerScan}
+            onTriggerScan={project.triggerScan}
+            lastAnalysisRunId={project.lastAnalysisRunId}
+            onNavigateToSource={(filePath, line) => {
+              project.openFileAtLine(filePath, line);
+              ui.setActiveView("explorer");
+            }}
+          />
         );
       case "dependencies":
         return (
@@ -105,11 +146,8 @@ export const App: React.FC = () => {
             currentProject={project.currentProject}
             lastAnalysisRunId={project.lastAnalysisRunId}
             onSelectFile={(filePath) => {
-              const match = project.files.find((f) => f.relative_path === filePath);
-              if (match) {
-                project.selectFile(match);
-                ui.setActiveView("explorer");
-              }
+              project.openFileAtLine(filePath, 1);
+              ui.setActiveView("explorer");
             }}
           />
         );
@@ -168,7 +206,8 @@ export const App: React.FC = () => {
               project.openFileAtLine(filePath, line);
               ui.setActiveView("explorer");
             }}
-            onNavigateToDocs={(_docType) => {
+            onNavigateToDocs={(docType) => {
+              setRequestedDocType(docType as DocumentType);
               ui.setActiveView("documentation");
             }}
           />
@@ -178,6 +217,8 @@ export const App: React.FC = () => {
           <DocumentationView
             projectId={project.currentProject?.id}
             lastAnalysisRunId={project.lastAnalysisRunId}
+            requestedDocType={requestedDocType}
+            theme={ui.theme}
             onNavigateToFileLine={(filePath, line) => {
               project.openFileAtLine(filePath, line);
               ui.setActiveView("explorer");
@@ -190,8 +231,9 @@ export const App: React.FC = () => {
   };
 
   return (
-    <>
-      <AppShell
+    <WorkbenchMotionConfig>
+      <WorkbenchTooltipProvider>
+        <AppShell
         currentProject={project.currentProject}
         recentProjects={project.recentProjects}
         files={project.files}
@@ -229,7 +271,9 @@ export const App: React.FC = () => {
             recentProjects={project.recentProjects}
           />
         ) : (
-          renderActiveView()
+          <React.Suspense fallback={<ViewLoadingFallback />}>
+            {renderActiveView()}
+          </React.Suspense>
         )}
       </AppShell>
 
@@ -242,14 +286,18 @@ export const App: React.FC = () => {
         onOpenFolder={project.openFolder}
         onTriggerScan={project.triggerScan}
         onToggleTheme={ui.toggleTheme}
-        onSelectFile={project.selectFile}
+        onSelectFile={(file) => {
+          project.selectFile(file);
+          ui.setActiveView("explorer");
+        }}
         projectId={project.currentProject?.id}
         onNavigateToFileLine={(filePath, line) => {
           project.openFileAtLine(filePath, line);
           ui.setActiveView("explorer");
         }}
       />
-    </>
+      </WorkbenchTooltipProvider>
+    </WorkbenchMotionConfig>
   );
 };
 

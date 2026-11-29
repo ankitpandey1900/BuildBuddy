@@ -79,7 +79,7 @@ export const DatabaseView: React.FC<DatabaseViewProps> = ({
           {tables.map((table) => (
             <article
               key={`${table.file_path}:${table.start_line}:${table.name}`}
-              className="border border-border-default rounded-xl bg-surface overflow-hidden shadow-xs hover:border-border-strong transition-all duration-150"
+              className="border border-border-default rounded-lg bg-surface overflow-hidden hover:border-border-strong transition-colors duration-150"
             >
               <button
                 className="w-full flex items-start justify-between gap-3 text-left px-4 py-3 hover:bg-hover focus-ring"

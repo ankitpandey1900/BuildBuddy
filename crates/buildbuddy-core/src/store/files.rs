@@ -77,11 +77,26 @@ pub fn batch_insert_or_update_files(
     Ok(count)
 }
 
+fn escape_like_pattern(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '\\' | '%' | '_' => {
+                out.push('\\');
+                out.push(ch);
+            }
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 pub fn list_files_for_project(
     conn: &Connection,
     project_id: i64,
     search: Option<&str>,
     extension: Option<&str>,
+    status: Option<&str>,
 ) -> Result<Vec<FileRecord>> {
     let mut query = "SELECT id, project_id, relative_path, file_name, extension, language_id, 
                             size_bytes, line_count, function_count, class_count, import_count, 
@@ -91,22 +106,51 @@ pub fn list_files_for_project(
     let mut params_vec: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(project_id)];
 
     if let Some(ext) = extension {
-        if !ext.is_empty() && ext != "all" {
-            query.push_str(" AND LOWER(extension) = LOWER(?");
+        let normalized = ext.trim().trim_start_matches('.').to_lowercase();
+        if !normalized.is_empty() && normalized != "all" {
+            let group: Option<&[&str]> = match normalized.as_str() {
+                "typescript" => Some(&["ts", "tsx", "mts", "cts"]),
+                "javascript" => Some(&["js", "jsx", "mjs", "cjs"]),
+                "python" => Some(&["py", "pyw", "pyi"]),
+                "markdown" => Some(&["md", "mdx"]),
+                "rust" => Some(&["rs"]),
+                "json" => Some(&["json"]),
+                _ => None,
+            };
+            if let Some(exts) = group {
+                let mut placeholders = Vec::with_capacity(exts.len());
+                for item in exts {
+                    let idx = params_vec.len() + 1;
+                    placeholders.push(format!("LOWER(?{})", idx));
+                    params_vec.push(Box::new((*item).to_string()));
+                }
+                query.push_str(&format!(" AND LOWER(extension) IN ({})", placeholders.join(", ")));
+            } else {
+                query.push_str(" AND LOWER(extension) = LOWER(?");
+                query.push_str(&(params_vec.len() + 1).to_string());
+                query.push(')');
+                params_vec.push(Box::new(normalized));
+            }
+        }
+    }
+
+    if let Some(st) = status {
+        let trimmed = st.trim().to_lowercase();
+        if !trimmed.is_empty() && trimmed != "all" {
+            query.push_str(" AND LOWER(status) = ?");
             query.push_str(&(params_vec.len() + 1).to_string());
-            query.push(')');
-            params_vec.push(Box::new(ext.to_string()));
+            params_vec.push(Box::new(trimmed));
         }
     }
 
     if let Some(s) = search {
         if !s.is_empty() {
-            query.push_str(" AND (relative_path LIKE ?");
-            query.push_str(&(params_vec.len() + 1).to_string());
-            query.push_str(" OR file_name LIKE ?");
-            query.push_str(&(params_vec.len() + 1).to_string());
-            query.push(')');
-            let pattern = format!("%{}%", s);
+            let idx = params_vec.len() + 1;
+            query.push_str(&format!(
+                " AND (relative_path LIKE ?{} ESCAPE '\\' OR file_name LIKE ?{} ESCAPE '\\')",
+                idx, idx
+            ));
+            let pattern = format!("%{}%", escape_like_pattern(s));
             params_vec.push(Box::new(pattern));
         }
     }
@@ -215,17 +259,25 @@ mod tests {
         let count = batch_insert_or_update_files(&mut conn, proj.id, run_id, &scanned).unwrap();
         assert_eq!(count, 2);
 
-        let files = list_files_for_project(&conn, proj.id, None, None).unwrap();
+        let files = list_files_for_project(&conn, proj.id, None, None, None).unwrap();
         assert_eq!(files.len(), 2);
         assert_eq!(files[0].relative_path, "package.json");
         assert_eq!(files[1].relative_path, "src/main.rs");
 
-        let rs_files = list_files_for_project(&conn, proj.id, None, Some("rs")).unwrap();
+        let rs_files = list_files_for_project(&conn, proj.id, None, Some("rs"), None).unwrap();
         assert_eq!(rs_files.len(), 1);
         assert_eq!(rs_files[0].file_name, "main.rs");
 
-        let search_files = list_files_for_project(&conn, proj.id, Some("main"), None).unwrap();
+        let rust_lang_files = list_files_for_project(&conn, proj.id, None, Some("Rust"), None).unwrap();
+        assert_eq!(rust_lang_files.len(), 1);
+
+        let search_files = list_files_for_project(&conn, proj.id, Some("main"), None, None).unwrap();
         assert_eq!(search_files.len(), 1);
+
+        let parsed_files = list_files_for_project(&conn, proj.id, None, None, Some("parsed")).unwrap();
+        assert_eq!(parsed_files.len(), 2);
+        let unsupported_files = list_files_for_project(&conn, proj.id, None, None, Some("unsupported")).unwrap();
+        assert_eq!(unsupported_files.len(), 0);
     }
 }
 

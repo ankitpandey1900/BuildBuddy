@@ -9,7 +9,7 @@ export interface ImageExportOptions {
 }
 
 /**
- * Serializes an SVG or HTML element (such as a React Flow canvas) into a standalone SVG string.
+ * Serializes a rendered Mermaid SVG or container element into a standalone SVG string.
  */
 export function serializeToSvg(
   container: HTMLElement | SVGElement,
@@ -22,7 +22,17 @@ export function serializeToSvg(
     }
   }
 
-  const svgElem = container instanceof SVGElement ? container : container.querySelector("svg");
+  const candidateSvgs = Array.from(container.querySelectorAll("svg")).filter(
+    (el) => !el.classList.contains("lucide")
+  );
+  const svgElem =
+    container instanceof SVGElement
+      ? container
+      : (container.querySelector(
+        'svg[data-mermaid-svg="true"]:not(.lucide)'
+      ) as SVGElement | null) ??
+      candidateSvgs[0] ??
+      null;
   const rect = container.getBoundingClientRect();
   const width = Math.max(rect.width || 800, 100);
   const height = Math.max(rect.height || 600, 100);
@@ -116,8 +126,30 @@ export async function serializeToPng(
   });
 }
 
+function dataUrlToBlob(dataUrl: string, fallbackMimeType: string): Blob {
+  const commaIdx = dataUrl.indexOf(",");
+  if (commaIdx === -1) {
+    return new Blob([dataUrl], { type: fallbackMimeType });
+  }
+  const header = dataUrl.slice(0, commaIdx);
+  const body = dataUrl.slice(commaIdx + 1);
+  const mimeMatch = header.match(/^data:([^;]+)/i);
+  const mimeType = mimeMatch ? mimeMatch[1] : fallbackMimeType;
+
+  if (/;base64$/i.test(header)) {
+    const binaryStr = atob(body);
+    const bytes = new Uint8Array(binaryStr.length);
+    for (let i = 0; i < binaryStr.length; i++) {
+      bytes[i] = binaryStr.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mimeType });
+  }
+
+  return new Blob([decodeURIComponent(body)], { type: mimeType });
+}
+
 /**
- * Triggers a browser download of text or blob data.
+ * Triggers a browser download of text, data URL, or blob data.
  */
 export function downloadFile(
   content: string | Blob,
@@ -126,7 +158,12 @@ export function downloadFile(
 ): void {
   if (typeof document === "undefined") return;
 
-  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
+  const blob =
+    content instanceof Blob
+      ? content
+      : content.startsWith("data:")
+        ? dataUrlToBlob(content, mimeType)
+        : new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -135,6 +172,10 @@ export function downloadFile(
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  setTimeout(() => URL.revokeObjectURL(url), 200);
+  setTimeout(() => {
+    if (typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(url);
+    }
+  }, 200);
 }
 

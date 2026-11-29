@@ -34,6 +34,16 @@ export interface TooltipProps {
   delayMs?: number;
 }
 
+const HasRootTooltipProviderContext = React.createContext(false);
+
+export const WorkbenchTooltipProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => (
+  <HasRootTooltipProviderContext.Provider value={true}>
+    <TooltipProvider delayDuration={250}>{children}</TooltipProvider>
+  </HasRootTooltipProviderContext.Provider>
+);
+
 export const Tooltip: React.FC<TooltipProps> = ({
   content,
   children,
@@ -41,17 +51,17 @@ export const Tooltip: React.FC<TooltipProps> = ({
   className,
   delayMs = 250,
 }) => {
+  const hasRootProvider = React.useContext(HasRootTooltipProviderContext);
   if (!content) return children;
-  return (
-    <TooltipProvider delayDuration={delayMs}>
-      <TooltipRoot>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent side={side} className={className}>
-          {content}
-        </TooltipContent>
-      </TooltipRoot>
-    </TooltipProvider>
+  const node = (
+    <TooltipRoot delayDuration={delayMs}>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side={side} className={className}>
+        {content}
+      </TooltipContent>
+    </TooltipRoot>
   );
+  return hasRootProvider ? node : <TooltipProvider delayDuration={delayMs}>{node}</TooltipProvider>;
 };
 
 export {

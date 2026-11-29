@@ -20,6 +20,7 @@ import {
 import type { FileRecord, ViewType, SymbolRecord } from "@/types/ipc";
 import { Kbd } from "@/components/ui/Kbd";
 import { Badge } from "@/components/ui/Badge";
+import { AnimatePresence, MotionFade, MotionDialogSurface } from "@/components/ui/motion";
 import { listSymbols } from "@/lib/tauri";
 
 export interface CommandPaletteProps {
@@ -47,6 +48,8 @@ interface PaletteItem {
   onSelect: () => void;
 }
 
+const EMPTY_SYMBOLS: SymbolRecord[] = [];
+
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,
   onClose,
@@ -58,7 +61,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectFile,
   projectId,
   onNavigateToFileLine,
-  initialSymbols = [],
+  initialSymbols = EMPTY_SYMBOLS,
 }) => {
   const [query, setQuery] = useState("");
   const [symbols, setSymbols] = useState<SymbolRecord[]>(initialSymbols);
@@ -145,7 +148,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     });
   }
-  if (!query.trim() || "re-scan repository".includes(query.toLowerCase())) {
+  if (projectId && (!query.trim() || "re-scan repository".includes(query.toLowerCase()))) {
     allItems.push({
       id: "action-rescan",
       type: "action",
@@ -252,18 +255,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose, allItems, selectedIndex]);
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-start justify-center pt-20 px-4 select-none animate-in fade-in duration-150"
-      onClick={onClose}
-      data-testid="command-palette-backdrop"
-    >
-      <div
-        className="w-full max-w-[580px] bg-surface border border-border-default shadow-modal rounded-lg overflow-hidden flex flex-col max-h-[500px] font-sans animate-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <MotionFade
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-start justify-center pt-20 px-4 select-none"
+          onClick={onClose}
+          data-testid="command-palette-backdrop"
+        >
+          <MotionDialogSurface
+            className="w-full max-w-[580px] bg-surface border border-border-default shadow-modal rounded-lg overflow-hidden flex flex-col max-h-[500px] font-sans"
+            onClick={(e) => e.stopPropagation()}
+          >
         {/* Search Input Bar */}
         <div className="h-11 border-b border-border-default px-3.5 flex items-center gap-2.5 bg-elevated/40">
           <Search className="w-4 h-4 text-text-muted flex-shrink-0" />
@@ -436,7 +439,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <Kbd>↵</Kbd>
           </div>
         </div>
-      </div>
-    </div>
+          </MotionDialogSurface>
+        </MotionFade>
+      )}
+    </AnimatePresence>
   );
 };

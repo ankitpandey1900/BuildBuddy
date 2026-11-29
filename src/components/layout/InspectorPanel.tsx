@@ -29,6 +29,7 @@ import type {
 } from "@/types/ipc";
 import type { SelectedDiagramElement } from "@/types/diagram";
 import { Badge } from "@/components/ui/Badge";
+import { getHttpMethodBadgeClass } from "@/lib/httpMethod";
 import { getClassDetail, getSymbolDetail, getFileIntelligence } from "@/lib/tauri";
 
 export interface InspectorPanelProps {
@@ -96,9 +97,17 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       setFileIntel(null);
       return;
     }
+    let isMounted = true;
     getFileIntelligence(selectedFile.project_id, selectedFile.relative_path)
-      .then(setFileIntel)
-      .catch(() => setFileIntel(null));
+      .then((intel) => {
+        if (isMounted) setFileIntel(intel);
+      })
+      .catch(() => {
+        if (isMounted) setFileIntel(null);
+      });
+    return () => {
+      isMounted = false;
+    };
   }, [selectedFile, initialFileIntelligence]);
 
   // Sync when selectedSymbol prop changes from outside
@@ -107,8 +116,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       setActiveSymbolId(selectedSymbol.id);
       setActiveSymbolRecord(selectedSymbol);
       setHistory([]);
+    } else if (!initialSymbolDetail) {
+      setActiveSymbolId(null);
+      setActiveSymbolRecord(null);
+      setHistory([]);
     }
-  }, [selectedSymbol]);
+  }, [selectedSymbol, initialSymbolDetail]);
 
   // Load symbol detail & class detail whenever activeSymbolId changes
   useEffect(() => {
@@ -267,20 +280,20 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       )}
 
       {/* Header */}
-      <div className="h-8 border-b border-border-default px-3 flex items-center justify-between flex-shrink-0">
-        <div className="flex items-center gap-2">
+      <div className="h-8 border-b border-border-default px-3 flex items-center justify-between gap-2 flex-shrink-0 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {history.length > 0 && (
             <button
               onClick={handleBack}
               title="Go back to previous symbol"
-              className="p-0.5 rounded hover:bg-hover text-text-muted hover:text-text-primary flex items-center gap-0.5 text-caption font-sans"
+              className="p-0.5 rounded hover:bg-hover text-text-muted hover:text-text-primary flex items-center gap-0.5 text-caption font-sans shrink-0"
               data-testid="inspector-back-btn"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               <span>Back ({history.length})</span>
             </button>
           )}
-          <span className="text-caption font-semibold text-text-primary font-sans">
+          <span className="text-caption font-semibold text-text-primary font-sans truncate">
             {selectedDiagramElement
               ? selectedDiagramElement.type === "node"
                 ? "Diagram Node"
@@ -289,10 +302,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               ? "Symbol Inspector"
               : "File Inspector"}
           </span>
-          {isLoading && <Loader2 className="w-3 h-3 animate-spin text-accent" />}
+          {isLoading && <Loader2 className="w-3 h-3 animate-spin text-text-muted shrink-0" />}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           {selectedDiagramElement && onClearDiagramElement && (
             <button
               onClick={onClearDiagramElement}
@@ -962,16 +975,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 <div className="space-y-1.5">
                   {fileIntel.api_endpoints.map((ep, idx) => {
                     const method = ep.method.toUpperCase();
-                    const methodBadgeClass =
-                      method === "GET"
-                        ? "bg-sky-500/10 text-sky-400 border-sky-500/30"
-                        : method === "POST"
-                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                        : method === "PUT" || method === "PATCH"
-                        ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                        : method === "DELETE"
-                        ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
-                        : "bg-purple-500/10 text-purple-400 border-purple-500/30";
 
                     return (
                       <div
@@ -980,7 +983,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span
-                            className={`px-1.5 py-0.2 rounded font-bold text-[10px] border ${methodBadgeClass}`}
+                            className={`px-1.5 py-0.5 rounded font-bold text-[10px] font-mono border shrink-0 ${getHttpMethodBadgeClass(
+                              method
+                            )}`}
                           >
                             {method}
                           </span>
@@ -1229,8 +1234,8 @@ function formatBytes(bytes: number): string {
 }
 
 const DiagramNodeInspector: React.FC<{
-  node: import("@/types/diagram").DiagramNode;
-  connectedEdges?: import("@/types/diagram").DiagramEdge[];
+  node: import("@/types/diagram").MermaidNodeRef;
+  connectedEdges?: import("@/types/diagram").MermaidEdgeRef[];
   onNavigateToSource?: (filePath: string, line: number) => void;
 }> = ({ node, connectedEdges, onNavigateToSource }) => {
   return (
@@ -1247,9 +1252,9 @@ const DiagramNodeInspector: React.FC<{
         <div className="text-[10px] text-text-muted truncate" title={node.id}>
           ID: {node.id}
         </div>
-        {node.group_id && (
+        {node.group && (
           <div className="text-[10px] text-text-muted truncate">
-            Group: {node.group_id}
+            Group: {node.group}
           </div>
         )}
       </div>
@@ -1272,40 +1277,6 @@ const DiagramNodeInspector: React.FC<{
                 <ExternalLink className="w-3 h-3" />
                 <span>Open in Source Explorer</span>
               </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {node.metrics && (
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] text-text-muted font-medium">
-            Metrics
-          </span>
-          <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-            {node.metrics.line_count !== undefined && (
-              <div className="p-1.5 bg-subtle rounded border border-border-subtle">
-                <span className="text-text-muted text-[10px] block">Lines</span>
-                <span className="text-text-primary font-semibold">{node.metrics.line_count}</span>
-              </div>
-            )}
-            {node.metrics.function_count !== undefined && (
-              <div className="p-1.5 bg-subtle rounded border border-border-subtle">
-                <span className="text-text-muted text-[10px] block">Functions</span>
-                <span className="text-text-primary font-semibold">{node.metrics.function_count}</span>
-              </div>
-            )}
-            {node.metrics.class_count !== undefined && (
-              <div className="p-1.5 bg-subtle rounded border border-border-subtle">
-                <span className="text-text-muted text-[10px] block">Classes</span>
-                <span className="text-text-primary font-semibold">{node.metrics.class_count}</span>
-              </div>
-            )}
-            {node.metrics.complexity !== undefined && (
-              <div className="p-1.5 bg-subtle rounded border border-border-subtle">
-                <span className="text-text-muted text-[10px] block">Complexity</span>
-                <span className="text-text-primary font-semibold">{node.metrics.complexity}</span>
-              </div>
             )}
           </div>
         </div>
@@ -1338,9 +1309,9 @@ const DiagramNodeInspector: React.FC<{
 };
 
 const DiagramEdgeInspector: React.FC<{
-  edge: import("@/types/diagram").DiagramEdge;
-  fromNode?: import("@/types/diagram").DiagramNode;
-  toNode?: import("@/types/diagram").DiagramNode;
+  edge: import("@/types/diagram").MermaidEdgeRef;
+  fromNode?: import("@/types/diagram").MermaidNodeRef;
+  toNode?: import("@/types/diagram").MermaidNodeRef;
   onNavigateToSource?: (filePath: string, line: number) => void;
 }> = ({ edge, fromNode, toNode, onNavigateToSource }) => {
   let sourceFilePath: string | null = null;

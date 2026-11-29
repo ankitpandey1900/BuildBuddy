@@ -1,9 +1,8 @@
-use buildbuddy_core::diagram::export::validate_export_path;
+use buildbuddy_core::diagram::export::save_export_file;
 use buildbuddy_core::docs::model::{DocumentType, GeneratedDocument};
 use buildbuddy_core::docs::store::{DocStore, StoredDocumentRevision};
 use buildbuddy_core::docs::generate_document_by_type;
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::Path;
 use tauri::State;
 
@@ -39,7 +38,8 @@ pub async fn get_document(
     // Generate fresh document and persist
     let doc = generate_document_by_type(&conn, project_id, dtype).map_err(|e| e.to_string())?;
     DocStore::save_document(&mut conn, project_id, &doc).map_err(|e| e.to_string())?;
-    Ok(doc)
+    let merged = DocStore::get_document(&conn, project_id, dtype).map_err(|e| e.to_string())?;
+    Ok(merged.unwrap_or(doc))
 }
 
 #[tauri::command]
@@ -53,7 +53,8 @@ pub async fn generate_document(
 
     let doc = generate_document_by_type(&conn, project_id, dtype).map_err(|e| e.to_string())?;
     DocStore::save_document(&mut conn, project_id, &doc).map_err(|e| e.to_string())?;
-    Ok(doc)
+    let merged = DocStore::get_document(&conn, project_id, dtype).map_err(|e| e.to_string())?;
+    Ok(merged.unwrap_or(doc))
 }
 
 #[tauri::command]
@@ -102,7 +103,6 @@ pub async fn export_document(
     // Security validation: never write inside analyzed project root
     let target = Path::new(&target_path);
     let root = Path::new(&root_path);
-    validate_export_path(target, root).map_err(|e| e.to_string())?;
 
     let doc = DocStore::get_document(&conn, project_id, dtype)
         .map_err(|e| e.to_string())?
@@ -112,17 +112,14 @@ pub async fn export_document(
     let output_content = if format == "html" {
         format!(
             "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n<style>\nbody {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #24292f; }}\npre {{ background: #f6f8fa; padding: 16px; border-radius: 6px; overflow-x: auto; }}\ntable {{ border-collapse: collapse; width: 100%; margin: 16px 0; }}\nth, td {{ border: 1px solid #d0d7de; padding: 8px 12px; text-align: left; }}\nth {{ background: #f6f8fa; }}\n</style>\n</head>\n<body>\n<pre>{}</pre>\n</body>\n</html>",
-            doc.title,
+            escape_html(&doc.title),
             escape_html(&markdown)
         )
     } else {
         markdown
     };
 
-    if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    fs::write(target, output_content).map_err(|e| e.to_string())?;
+    save_export_file(target, root, output_content.as_bytes()).map_err(|e| e.to_string())?;
 
     Ok(DocumentExportResult {
         success: true,

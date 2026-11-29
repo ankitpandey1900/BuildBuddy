@@ -32,13 +32,15 @@ impl IgnoreFilter {
             "package-lock.json",
             "pnpm-lock.yaml",
             "yarn.lock",
-            // Android & iOS build outputs
+            // Android & iOS build outputs & bundled web assets
             ".gradle",
             "android/.gradle",
             "android/build",
             "android/app/build",
+            "android/app/src/main/assets",
             "ios/build",
             "ios/Pods",
+            "ios/App/App/public",
             "Pods",
             "DerivedData",
             "ios/DerivedData",
@@ -49,6 +51,14 @@ impl IgnoreFilter {
             "*.ipa",
             "*.xcarchive",
             "*.dSYM",
+            // Generated / minified bundles & service workers
+            "public/sw.js",
+            "sw.js",
+            "workbox-*.js",
+            "*.min.js",
+            "*.min.css",
+            "*.bundle.js",
+            "*.chunk.js",
         ];
 
         for pattern in default_ignores {
@@ -102,8 +112,13 @@ mod tests {
         assert!(filter.is_ignored(dir.path().join("file.pyc").as_path(), false));
         assert!(filter.is_ignored(dir.path().join(".gradle").as_path(), true));
         assert!(filter.is_ignored(dir.path().join("android/build").as_path(), true));
+        assert!(filter.is_ignored(dir.path().join("android/app/src/main/assets").as_path(), true));
         assert!(filter.is_ignored(dir.path().join("ios/Pods").as_path(), true));
+        assert!(filter.is_ignored(dir.path().join("ios/App/App/public").as_path(), true));
         assert!(filter.is_ignored(dir.path().join("DerivedData").as_path(), true));
+        assert!(filter.is_ignored(dir.path().join("public/sw.js").as_path(), false));
+        assert!(filter.is_ignored(dir.path().join("workbox-abc123.js").as_path(), false));
+        assert!(filter.is_ignored(dir.path().join("vendor.min.js").as_path(), false));
         assert!(filter.is_ignored(dir.path().join("app.apk").as_path(), false));
         assert!(filter.is_ignored(dir.path().join("app.ipa").as_path(), false));
 

@@ -1,12 +1,19 @@
 import React, { useMemo, useState, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FolderPlus, Filter } from "lucide-react";
+import { FolderPlus, Filter, X } from "lucide-react";
 import type { FileRecord } from "@/types/ipc";
 import { FileTreeNode, TreeNode } from "./FileTreeNode";
 import { SearchInput } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Popover, MenuItem, MenuHeader, MenuDivider } from "@/components/ui/Popover";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 
 interface FileTreeProps {
   files: FileRecord[];
@@ -15,6 +22,8 @@ interface FileTreeProps {
   onSearchChange: (q: string) => void;
   languageFilter: string;
   onLanguageFilterChange: (lang: string) => void;
+  statusFilter?: string;
+  onStatusFilterChange?: (status: string) => void;
   onSelectFile: (file: FileRecord) => void;
   onOpenFolder: () => void;
 }
@@ -53,6 +62,8 @@ export const FileTree: React.FC<FileTreeProps> = ({
   onSearchChange,
   languageFilter,
   onLanguageFilterChange,
+  statusFilter = "all",
+  onStatusFilterChange,
   onSelectFile,
   onOpenFolder,
 }) => {
@@ -81,6 +92,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
         if (parts.some((p) => isHiddenName(p))) continue;
       }
       if (!matchesLanguage(file, languageFilter)) continue;
+      if (statusFilter && statusFilter !== "all" && file.status.toLowerCase() !== statusFilter.toLowerCase()) continue;
       let current = root;
 
       for (let i = 0; i < parts.length; i++) {
@@ -129,7 +141,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
 
     if (root.children) sortNodes(root.children);
     return root.children || [];
-  }, [files, showHidden, searchQuery, languageFilter]);
+  }, [files, showHidden, searchQuery, languageFilter, statusFilter]);
 
   const visibleRows = useMemo(() => {
     const rows: { node: TreeNode; depth: number }[] = [];
@@ -189,46 +201,72 @@ export const FileTree: React.FC<FileTreeProps> = ({
           onChange={(e) => onSearchChange(e.target.value)}
           size="sm"
         />
-        <Popover
-          isOpen={filterOpen}
-          onOpenChange={setFilterOpen}
-          align="right"
-          className="w-52"
-          trigger={
+        <DropdownMenu open={filterOpen} onOpenChange={setFilterOpen}>
+          <DropdownMenuTrigger asChild>
             <Button variant="icon" size="sm" aria-label="Filter" title="Filter">
               <Filter className="w-3.5 h-3.5" />
               <span className="sr-only">Filter</span>
             </Button>
-          }
-        >
-          <MenuHeader>Extension</MenuHeader>
-          <MenuItem
-            onClick={() => {
-              onLanguageFilterChange("all");
-            }}
-          >
-            All
-          </MenuItem>
-          {availableLanguages.map((ext) => (
-            <MenuItem
-              key={ext}
-              onClick={() => {
-                onLanguageFilterChange(ext);
-              }}
-            >
-              .{ext}
-            </MenuItem>
-          ))}
-          <MenuDivider />
-          <MenuItem
-            onClick={() => {
-              setShowHidden((v) => !v);
-            }}
-          >
-            {showHidden ? "Hide dot and ignored folders" : "Show hidden folders"}
-          </MenuItem>
-        </Popover>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuLabel>Extension</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => onLanguageFilterChange("all")}>
+              All
+            </DropdownMenuItem>
+            {availableLanguages.map((ext) => (
+              <DropdownMenuItem
+                key={ext}
+                onSelect={() => onLanguageFilterChange(ext)}
+              >
+                .{ext}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setShowHidden((v) => !v)}>
+              {showHidden ? "Hide dot and ignored folders" : "Show hidden folders"}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
+
+      {/* Active filter pills */}
+      {(languageFilter !== "all" || (statusFilter && statusFilter !== "all") || showHidden) && (
+        <div className="px-2 py-1.5 border-b border-border-subtle flex flex-wrap items-center gap-1 bg-canvas/50">
+          {languageFilter !== "all" && (
+            <button
+              type="button"
+              onClick={() => onLanguageFilterChange("all")}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-border-default text-[10px] font-mono text-text-primary hover:bg-hover cursor-pointer"
+              title="Clear language filter"
+            >
+              <span>.{languageFilter}</span>
+              <X className="w-2.5 h-2.5 text-text-muted" />
+            </button>
+          )}
+          {statusFilter && statusFilter !== "all" && onStatusFilterChange && (
+            <button
+              type="button"
+              onClick={() => onStatusFilterChange("all")}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-border-default text-[10px] font-mono text-text-primary hover:bg-hover cursor-pointer"
+              title="Clear status filter"
+            >
+              <span>{statusFilter}</span>
+              <X className="w-2.5 h-2.5 text-text-muted" />
+            </button>
+          )}
+          {showHidden && (
+            <button
+              type="button"
+              onClick={() => setShowHidden(false)}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-border-default text-[10px] font-mono text-text-primary hover:bg-hover cursor-pointer"
+              title="Hide dot and ignored folders"
+            >
+              <span>hidden</span>
+              <X className="w-2.5 h-2.5 text-text-muted" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Keep extension labels in the document for tests; visually they live in the Filter popover. */}
       <div className="sr-only">
@@ -299,6 +337,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
                 onClick={() => {
                   onSearchChange("");
                   onLanguageFilterChange("all");
+                  onStatusFilterChange?.("all");
                 }}
               >
                 Clear filter

@@ -32,7 +32,24 @@ impl DocStore {
             |row| row.get(0),
         )?;
 
-        // 2. Insert or update sections
+        let mut preserved_edits: std::collections::HashMap<String, (String, String)> =
+            std::collections::HashMap::new();
+        {
+            let mut prev_stmt = tx.prepare(
+                "SELECT section_key, title, content
+                 FROM document_sections
+                 WHERE document_id = ?1 AND state = 'user_edited'",
+            )?;
+            let prev_rows = prev_stmt.query_map(params![doc_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+            })?;
+            for row in prev_rows {
+                let (key, title, content) = row?;
+                preserved_edits.insert(key, (title, content));
+            }
+        }
+
+        // 2. Insert or update sections (preserving sections manually edited by the user)
         {
             let mut sec_stmt = tx.prepare(
                 "INSERT INTO document_sections (
@@ -46,7 +63,8 @@ impl DocStore {
                     content_hash = excluded.content_hash,
                     state = excluded.state,
                     generated_at = CURRENT_TIMESTAMP,
-                    evidence_keys = excluded.evidence_keys",
+                    evidence_keys = excluded.evidence_keys
+                WHERE document_sections.state != 'user_edited'",
             )?;
 
             for section in &doc.sections {
@@ -66,14 +84,25 @@ impl DocStore {
             }
         }
 
-        // 3. Create document revision
+        // 3. Create document revision reflecting any preserved user edits
         let next_rev: i64 = tx.query_row(
             "SELECT COALESCE(MAX(revision_number), 0) + 1 FROM document_revisions WHERE document_id = ?1",
             params![doc_id],
             |row| row.get(0),
         )?;
 
-        let full_md = doc.render_markdown();
+        let full_md = if preserved_edits.is_empty() {
+            doc.render_markdown()
+        } else {
+            let mut merged = doc.clone();
+            for sec in &mut merged.sections {
+                if let Some((saved_title, saved_content)) = preserved_edits.get(&sec.section_key) {
+                    sec.title = saved_title.clone();
+                    sec.content = saved_content.clone();
+                }
+            }
+            merged.render_markdown()
+        };
         tx.execute(
             "INSERT INTO document_revisions (document_id, revision_number, content_markdown, created_at)
              VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP)",
@@ -189,7 +218,7 @@ impl DocStore {
              VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
              ON CONFLICT(project_id, doc_type) DO UPDATE SET updated_at = CURRENT_TIMESTAMP
              RETURNING id",
-            params![project_id, doc_type.as_str(), format!("{:?}: {}", doc_type, project_id)],
+            params![project_id, doc_type.as_str(), format!("{}: {}", doc_type.default_title(), project_id)],
             |r| r.get(0),
         )?;
 
@@ -314,5 +343,28 @@ mod tests {
         assert_eq!(revs.len(), 2);
         assert_eq!(revs[0].revision_number, 2);
         assert_eq!(revs[1].revision_number, 1);
+
+        // Re-generating & saving document MUST preserve user_edited sections
+        let regenerated = GeneratedDocument {
+            doc_type: DocumentType::ProjectOverview,
+            title: "Test Overview Regenerated".into(),
+            sections: vec![
+                DocumentSection::new("s1", "Section 1", 10, "Overwritten Generated Content", vec![]),
+                DocumentSection::new("s2", "Section 2", 20, "Fresh Section 2", vec![]),
+            ],
+        };
+        DocStore::save_document(&mut conn, 1, &regenerated).unwrap();
+        let after_regen = DocStore::get_document(&conn, 1, DocumentType::ProjectOverview).unwrap().unwrap();
+        let s1 = after_regen.sections.iter().find(|s| s.section_key == "s1").unwrap();
+        assert_eq!(s1.content, "Edited Content");
+        assert_eq!(s1.state, DocumentSectionState::UserEdited);
+        let s2 = after_regen.sections.iter().find(|s| s.section_key == "s2").unwrap();
+        assert_eq!(s2.content, "Fresh Section 2");
+
+        // Verify DocumentType serde matches IPC/TypeScript string literals
+        assert_eq!(serde_json::to_string(&DocumentType::HighLevelDesign).unwrap(), "\"hld\"");
+        assert_eq!(serde_json::to_string(&DocumentType::LowLevelDesign).unwrap(), "\"lld\"");
+        assert_eq!(serde_json::to_string(&DocumentType::ArchitectureDecisionRecords).unwrap(), "\"adrs\"");
+        assert_eq!(serde_json::to_string(&DocumentType::TechnicalDebtReport).unwrap(), "\"tech_debt_report\"");
     }
 }

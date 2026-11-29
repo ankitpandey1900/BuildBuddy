@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Folder,
   FolderOpen,
@@ -12,6 +12,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Kbd } from "@/components/ui/Kbd";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import type { Project, ScanProgressPayload } from "@/types/ipc";
 
 interface TopBarProps {
@@ -43,69 +51,53 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleTheme,
   onOpenCommandPalette,
 }) => {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-
   return (
     <header className="h-12 bg-surface border-b border-border-default px-4 flex items-center justify-between select-none z-40 flex-shrink-0 relative w-full min-w-0">
-      {/* Click outside backdrop when dropdown is open */}
-      {dropdownOpen && (
-        <div
-          className="fixed inset-0 z-40"
-          onClick={() => setDropdownOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
       {/* Left: Project Selector & Status */}
       <div className="flex items-center gap-2 relative z-50 min-w-0">
-        <button
-          onClick={() => setDropdownOpen(!dropdownOpen)}
-          className="flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-hover text-text-primary text-body font-medium transition-colors duration-150 border border-transparent hover:border-border-default focus-ring cursor-pointer max-w-[280px] group"
-        >
-          <Folder className="w-[18px] h-[18px] text-text-muted group-hover:text-text-primary flex-shrink-0 transition-colors" strokeWidth={2} />
-          <span className="truncate">
-            {currentProject ? currentProject.name : "Select Project..."}
-          </span>
-          <ChevronDown className="w-4 h-4 text-text-muted flex-shrink-0" />
-        </button>
-
-        {dropdownOpen && (
-          <div className="absolute top-10 left-0 w-80 bg-surface border border-border-default shadow-menu rounded-xl p-2 z-50 text-body font-sans">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <button
-              onClick={() => {
-                setDropdownOpen(false);
-                onOpenFolder();
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-left rounded-lg hover:bg-hover text-text-primary mb-1 border-b border-border-subtle cursor-pointer transition-colors duration-150"
+              type="button"
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-hover text-text-primary text-body font-medium transition-colors duration-150 border border-transparent hover:border-border-default focus-ring cursor-pointer max-w-[280px] group"
             >
-              <FolderOpen className="w-4 h-4 text-text-muted" />
-              <span className="font-medium text-xs">Open Project Folder...</span>
+              <Folder className="w-[18px] h-[18px] text-text-muted group-hover:text-text-primary flex-shrink-0 transition-colors" strokeWidth={2} />
+              <span className="truncate">
+                {currentProject ? currentProject.name : "Select Project..."}
+              </span>
+              <ChevronDown className="w-4 h-4 text-text-muted flex-shrink-0" />
             </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-80 p-1.5">
+            <DropdownMenuItem
+              onSelect={onOpenFolder}
+              className="flex items-center gap-2 px-2.5 py-2 cursor-pointer"
+            >
+              <FolderOpen className="w-4 h-4 text-text-muted shrink-0" />
+              <span className="font-medium text-xs">Open Project Folder...</span>
+            </DropdownMenuItem>
 
             {recentProjects.length > 0 && (
               <>
-                <div className="px-3 py-1.5 text-[10px] uppercase font-bold tracking-wider text-text-muted">
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-text-muted">
                   Recent Workspaces
-                </div>
-                <div className="max-h-56 overflow-y-auto">
+                </DropdownMenuLabel>
+                <div className="max-h-56 overflow-y-auto space-y-0.5">
                   {recentProjects.map((p) => (
                     <div
                       key={p.id}
-                      className="w-full flex items-center justify-between px-3 py-2 text-left rounded-lg hover:bg-hover text-text-primary group transition-colors duration-150 cursor-pointer"
+                      className="flex items-center justify-between rounded-sm hover:bg-hover group"
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDropdownOpen(false);
-                          onReopenProject(p.root_path);
-                        }}
-                        className="flex-1 flex flex-col items-start min-w-0 text-left cursor-pointer focus:outline-none"
+                      <DropdownMenuItem
+                        onSelect={() => onReopenProject(p.root_path)}
+                        className="flex-1 flex flex-col items-start min-w-0 cursor-pointer focus:bg-transparent"
                       >
                         <span className="font-medium text-body truncate w-full">{p.name}</span>
-                        <span className="text-caption text-text-muted truncate w-full group-hover:text-text-secondary font-mono">
+                        <span className="text-caption text-text-muted truncate w-full font-mono">
                           {p.root_path.replace(/^(\\\\\?\\|\/\/\?\/)/, "")}
                         </span>
-                      </button>
+                      </DropdownMenuItem>
                       {onRemoveProject && (
                         <button
                           type="button"
@@ -115,7 +107,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                             e.stopPropagation();
                             onRemoveProject(p.id);
                           }}
-                          className="p-1 rounded text-text-muted hover:text-danger hover:bg-surface opacity-0 group-hover:opacity-100 transition-all ml-1 flex-shrink-0 cursor-pointer"
+                          className="p-1.5 mr-1 rounded text-text-muted hover:text-status-danger-text hover:bg-surface opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0 cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -125,8 +117,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </div>
               </>
             )}
-          </div>
-        )}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {/* Calm Offline Indicator */}
         <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-elevated/80 border border-border-subtle text-meta text-text-muted">

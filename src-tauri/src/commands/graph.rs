@@ -81,6 +81,7 @@ pub async fn resolve_and_persist_project_graph(
     project_path: String,
 ) -> Result<DependencyOverview, String> {
     let mut conn = state.conn().map_err(|e| e.to_string())?;
+    let root = crate::commands::project::resolve_verified_project_root(&conn, project_id, &project_path)?;
 
     // 1. Fetch all files for project
     let files = {
@@ -99,8 +100,7 @@ pub async fn resolve_and_persist_project_graph(
         list
     };
 
-    // 2. Read tsconfig if present
-    let root = Path::new(&project_path);
+    // 2. Read tsconfig if present (always confined to DB project root)
     let tsconfig_content = fs::read_to_string(root.join("tsconfig.json")).ok();
 
     // 3. Fetch all raw imports
@@ -144,10 +144,12 @@ pub async fn resolve_and_persist_project_graph(
     let cycles = CycleDetector::find_circular_dependencies(&edges);
 
     // 6. Parse manifests
+    conn.execute("DELETE FROM manifest_dependencies WHERE project_id = ?1", [project_id])
+        .map_err(|e| e.to_string())?;
     let mut manifest_deps = Vec::new();
     for (file_id, rel_path) in &files {
         let abs_path = root.join(rel_path);
-        let content = fs::read_to_string(&abs_path).unwrap_or_default();
+        let content = crate::commands::project::read_bounded_utf8_file(&abs_path).unwrap_or_default();
 
         if rel_path == "package.json" {
             if let Ok(deps) = parse_package_json(&content, rel_path) {
@@ -191,7 +193,7 @@ pub async fn resolve_and_persist_project_graph(
     let mut parsed_results_vec = Vec::new();
     for (_fid, rel_path) in &files {
         let abs_path = root.join(rel_path);
-        let content = fs::read_to_string(&abs_path).unwrap_or_default();
+        let content = crate::commands::project::read_bounded_utf8_file(&abs_path).unwrap_or_default();
         all_files_vec.push((rel_path.clone(), content.clone()));
 
         let ext = abs_path.extension().and_then(|s| s.to_str());
@@ -217,8 +219,8 @@ pub async fn resolve_and_persist_project_graph(
     );
 
     for cycle in cycles {
-        let desc = cycle.cycle_files.join(" -> ");
-        let metadata = serde_json::to_string(&cycle.cycle_files).unwrap_or_default();
+        let desc = cycle.cycle_files.join(" <-> ");
+        let metadata = serde_json::json!({ "cycle": cycle.cycle_files }).to_string();
         let _ = GraphStore::insert_finding(
             &conn,
             project_id,
@@ -226,7 +228,7 @@ pub async fn resolve_and_persist_project_graph(
             "Circular Dependency Cycle",
             &desc,
             "medium",
-            "confirmed",
+            "static",
             None,
             &metadata,
         );
@@ -238,6 +240,13 @@ pub async fn resolve_and_persist_project_graph(
             "Package '{}' is declared in {} but never imported in scanned source files.",
             u.package_name, u.source_file
         );
+        let metadata = serde_json::json!({
+            "package_name": u.package_name,
+            "file": u.source_file,
+            "line": u.line_number.unwrap_or(1),
+            "is_tooling": u.is_likely_tooling,
+        })
+        .to_string();
         let _ = GraphStore::insert_finding(
             &conn,
             project_id,
@@ -247,7 +256,7 @@ pub async fn resolve_and_persist_project_graph(
             if u.is_likely_tooling { "info" } else { "low" },
             "inferred",
             None,
-            "{}",
+            &metadata,
         );
     }
 

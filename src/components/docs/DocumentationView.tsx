@@ -33,6 +33,7 @@ import {
   Button,
   EmptyState,
   SegmentedControl,
+  Textarea,
 } from "@/components/ui";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { NewAdrModal } from "./NewAdrModal";
@@ -40,8 +41,19 @@ import { NewAdrModal } from "./NewAdrModal";
 export interface DocumentationViewProps {
   projectId?: number | null;
   lastAnalysisRunId?: number;
+  requestedDocType?: DocumentType | null;
+  theme?: "dark" | "light";
   onNavigateToFileLine?: (filePath: string, line: number) => void;
   initialDocument?: GeneratedDocument | null;
+}
+
+function escapeHtmlText(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 interface DocumentItemConfig {
@@ -111,11 +123,13 @@ const DOCUMENT_ITEMS: DocumentItemConfig[] = [
 export const DocumentationView: React.FC<DocumentationViewProps> = ({
   projectId,
   lastAnalysisRunId,
+  requestedDocType,
+  theme = "dark",
   onNavigateToFileLine,
   initialDocument,
 }) => {
   const [selectedType, setSelectedType] = useState<DocumentType>(
-    initialDocument?.doc_type ?? "project_overview"
+    requestedDocType ?? initialDocument?.doc_type ?? "project_overview"
   );
   const [document, setDocument] = useState<GeneratedDocument | null>(
     initialDocument ?? null
@@ -138,6 +152,13 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({
 
   // New ADR Modal State
   const [isNewAdrOpen, setIsNewAdrOpen] = useState(false);
+
+  // Sync externally requested document type (e.g. ReportsView -> Documentation)
+  useEffect(() => {
+    if (requestedDocType) {
+      setSelectedType(requestedDocType);
+    }
+  }, [requestedDocType]);
 
   // Load document on change
   useEffect(() => {
@@ -252,11 +273,12 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({
       a.click();
       URL.revokeObjectURL(url);
     } else {
+      const safeTitle = escapeHtmlText(document.title);
       const htmlContent = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>${document.title}</title>
+<title>${safeTitle}</title>
 <style>
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #24292f; }
 pre { background: #f6f8fa; padding: 16px; border-radius: 6px; overflow-x: auto; }
@@ -266,8 +288,8 @@ th { background: #f6f8fa; }
 </style>
 </head>
 <body>
-<h1>${document.title}</h1>
-<pre>${fullMd.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre>
+<h1>${safeTitle}</h1>
+<pre>${escapeHtmlText(fullMd)}</pre>
 </body>
 </html>`;
       const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
@@ -333,7 +355,7 @@ th { background: #f6f8fa; }
       {/* Main Document Workspace */}
       <main className="flex-1 flex flex-col min-h-0 min-w-0 bg-canvas overflow-hidden">
         {/* Document Header & Actions */}
-        <header className="px-6 py-3.5 border-b border-border-default bg-surface flex items-center justify-between gap-4 flex-shrink-0">
+        <header className="px-6 py-3.5 border-b border-border-default bg-surface flex flex-wrap items-center justify-between gap-4 flex-shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
               <h1 className="text-subheading font-semibold text-text-primary truncate">
@@ -408,7 +430,7 @@ th { background: #f6f8fa; }
 
         {/* Error notification */}
         {error && (
-          <div className="px-6 py-2 bg-danger-subtle text-danger-text border-b border-danger/30 text-meta flex items-center justify-between">
+          <div className="px-6 py-2 bg-status-danger-bg text-status-danger-text border-b border-status-danger-border text-meta flex items-center justify-between">
             <span>{error}</span>
             <button
               type="button"
@@ -446,7 +468,7 @@ th { background: #f6f8fa; }
                 </Button>
               </div>
               <div className="py-2">
-                <MarkdownRenderer content={selectedRevision.content_markdown} />
+                <MarkdownRenderer content={selectedRevision.content_markdown} theme={theme} />
               </div>
             </article>
           ) : document && document.sections.length > 0 ? (
@@ -526,9 +548,9 @@ th { background: #f6f8fa; }
                     {/* Section Body */}
                     <div className="p-5">
                       {isEditing ? (
-                        <textarea
+                        <Textarea
                           rows={12}
-                          className="w-full font-mono text-body bg-subtle text-text-primary p-3 rounded border border-border-default focus:border-border-focus focus:outline-none resize-y leading-relaxed"
+                          className="font-mono bg-subtle p-3 resize-y leading-relaxed"
                           value={editedSections[section.section_key] ?? section.content}
                           onChange={(e) =>
                             setEditedSections((prev) => ({
@@ -538,7 +560,7 @@ th { background: #f6f8fa; }
                           }
                         />
                       ) : (
-                        <MarkdownRenderer content={section.content} />
+                        <MarkdownRenderer content={section.content} theme={theme} />
                       )}
 
                       {/* Evidence Traceability Keys */}

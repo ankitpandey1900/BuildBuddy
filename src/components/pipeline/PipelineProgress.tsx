@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, ChevronRight, X, Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { MotionProgressBar } from "@/components/ui/motion";
 
 export type PipelineStage = "scan" | "parse" | "analyze" | "complete" | "error";
 
@@ -134,18 +135,7 @@ export const PipelineProgress: React.FC<PipelineProgressProps> = ({
       </div>
 
       {/* Progress Bar */}
-      {stage !== "error" && (
-        <div className="w-full h-0.5 bg-border-subtle rounded-full overflow-hidden relative">
-          {percent !== null ? (
-            <div
-              className="h-full bg-status-success-text transition-all duration-150 ease-out rounded-full"
-              style={{ width: `${percent}%` }}
-            />
-          ) : (
-            <div className="h-full bg-status-success-text w-1/3 rounded-full animate-pulse" />
-          )}
-        </div>
-      )}
+      {stage !== "error" && <MotionProgressBar percent={percent} />}
 
       {/* Current File Being Processed */}
       {currentFile && stage !== "error" && (

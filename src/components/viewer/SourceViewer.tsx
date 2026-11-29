@@ -22,6 +22,7 @@ import { getFileSymbols, getFileIntelligence } from "@/lib/tauri";
 import type { FileContentDto, FileRecord, SymbolDto, FileIntelligenceDto } from "@/types/ipc";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
 
 interface SourceViewerProps {
   selectedFile: FileRecord | null;
@@ -266,17 +267,17 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
 
               {/* Blast Radius Pill */}
               {intel.blast_radius_level === "critical" ? (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0">
+                <Badge variant="danger" size="sm" className="font-mono shrink-0">
                   <ShieldAlert className="w-3 h-3" /> Critical ({intel.direct_dependants.length} dependents)
-                </span>
+                </Badge>
               ) : intel.blast_radius_level === "warning" ? (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">
+                <Badge variant="warning" size="sm" className="font-mono shrink-0">
                   <AlertTriangle className="w-3 h-3" /> Warning ({intel.direct_dependants.length} dependents)
-                </span>
+                </Badge>
               ) : (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-surface text-text-muted border border-border-subtle shrink-0">
-                  <ShieldCheck className="w-3 h-3 text-emerald-400" /> Low Blast Radius
-                </span>
+                <Badge variant="neutral" size="sm" className="font-mono shrink-0">
+                  <ShieldCheck className="w-3 h-3 text-status-success-text" /> Low Blast Radius
+                </Badge>
               )}
 
               {/* Explanation Summary */}
@@ -303,7 +304,7 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
             <div className="mt-2 pt-2 border-t border-border-subtle/60 grid grid-cols-2 gap-3 text-xs">
               <div>
                 <div className="text-[10px] uppercase font-mono text-text-muted tracking-wider mb-1 flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3 text-amber-400" />
+                  <AlertTriangle className="w-3 h-3 text-text-muted" />
                   <span>Dependent Files ({intel.direct_dependants.length})</span>
                 </div>
                 {intel.direct_dependants.length === 0 ? (
@@ -326,7 +327,7 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
 
               <div>
                 <div className="text-[10px] uppercase font-mono text-text-muted tracking-wider mb-1 flex items-center gap-1">
-                  <Package className="w-3 h-3 text-blue-400" />
+                  <Package className="w-3 h-3 text-text-muted" />
                   <span>External Packages Used ({intel.external_packages_used.length})</span>
                 </div>
                 {intel.external_packages_used.length === 0 ? (

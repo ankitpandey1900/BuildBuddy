@@ -1,12 +1,27 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
-use tauri::{AppHandle, Emitter, State};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Emitter, Manager, State};
 use serde::{Deserialize, Serialize};
 
 use crate::core::parser::{FileToParse, ParserLimits, ParserWorkerPool, WorkerPoolConfig};
 use crate::core::store::projects::get_project_by_id;
 use crate::core::store::symbols::persist_file_parse_result;
 use crate::AppState;
+
+struct ActiveParseGuard<'a> {
+    map: &'a Mutex<HashMap<i64, Arc<AtomicBool>>>,
+    project_id: i64,
+}
+
+impl<'a> Drop for ActiveParseGuard<'a> {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.map.lock() {
+            guard.remove(&self.project_id);
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParseProgressPayload {
@@ -51,6 +66,16 @@ pub async fn start_parse(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
+    {
+        let guard = state
+            .active_parses
+            .lock()
+            .map_err(|_| "Internal lock error".to_string())?;
+        if guard.contains_key(&project_id) {
+            return Err("Parse is already in progress for this project".to_string());
+        }
+    }
+
     let conn = state.conn().map_err(|e| e.to_string())?;
     let project = get_project_by_id(&conn, project_id).map_err(|e| e.to_string())?;
 
@@ -58,8 +83,8 @@ pub async fn start_parse(
     let files_to_parse: Vec<FileToParse> = get_pending_files_to_parse(&conn, project_id)
         .map_err(|e| e.to_string())?;
 
-    let cancel_flag = state.parse_cancel_flag.clone();
-    cancel_flag.store(false, Ordering::Relaxed);
+    let cancel_flag = Arc::new(AtomicBool::new(false));
+    state.parse_cancel_flag.store(false, Ordering::Relaxed);
 
     let db_path = state.db_path.clone();
     let root_path = PathBuf::from(&project.root_path);
@@ -74,6 +99,14 @@ pub async fn start_parse(
         return Ok(());
     }
 
+    {
+        let mut guard = state
+            .active_parses
+            .lock()
+            .map_err(|_| "Internal lock error".to_string())?;
+        guard.insert(project_id, cancel_flag.clone());
+    }
+
     let num_threads = concurrency.unwrap_or_else(|| {
         std::thread::available_parallelism()
             .map(|n| n.get())
@@ -81,6 +114,11 @@ pub async fn start_parse(
     });
 
     std::thread::spawn(move || {
+        let managed_state = app_handle.state::<AppState>();
+        let _active_guard = ActiveParseGuard {
+            map: &managed_state.active_parses,
+            project_id,
+        };
         let pool = ParserWorkerPool::new(WorkerPoolConfig {
             concurrency: num_threads,
             limits: ParserLimits::default(),
@@ -105,35 +143,53 @@ pub async fn start_parse(
             Ok(r) => r,
             Err(e) => {
                 eprintln!("Parse worker pool failed: {}", e);
+                app_handle.emit("parse:complete", ParseCompletePayload {
+                    project_id,
+                    total_parsed: 0,
+                    status: "failed".to_string(),
+                }).ok();
                 return;
             }
         };
 
         // Persist results in SQLite
-        if let Ok(mut db_conn) = crate::core::store::connection::open_database(&db_path) {
-            for (file_id, result) in &parsed_results {
-                if let Err(e) = persist_file_parse_result(&mut db_conn, project_id, *file_id, result) {
-                    eprintln!("Failed to persist parsed symbols for {}: {}", result.relative_path, e);
-                    let err_msg = format!("Failed to persist symbols: {}", e);
-                    let _ = db_conn.execute(
-                        "UPDATE files SET status = 'error', error_message = ?1 WHERE id = ?2",
-                        rusqlite::params![err_msg, *file_id],
-                    );
+        let db_ok = match crate::core::store::connection::open_database(&db_path) {
+            Ok(mut db_conn) => {
+                for (file_id, result) in &parsed_results {
+                    if let Err(e) = persist_file_parse_result(&mut db_conn, project_id, *file_id, result) {
+                        eprintln!("Failed to persist parsed symbols for {}: {}", result.relative_path, e);
+                        let err_msg = format!("Failed to persist symbols: {}", e);
+                        let _ = db_conn.execute(
+                            "UPDATE files SET status = 'error', error_message = ?1 WHERE id = ?2",
+                            rusqlite::params![err_msg, *file_id],
+                        );
+                    }
                 }
-            }
 
-            // Resolve calls and project-wide callers
-            if let Err(e) = crate::core::graph::CallResolver::resolve_project_calls(&db_conn, project_id) {
-                eprintln!("Failed to resolve project calls: {}", e);
+                // Resolve calls and project-wide callers
+                if let Err(e) = crate::core::graph::CallResolver::resolve_project_calls(&db_conn, project_id) {
+                    eprintln!("Failed to resolve project calls: {}", e);
+                }
+                true
             }
-        }
+            Err(e) => {
+                eprintln!("Failed to open database for parsed symbols: {}", e);
+                false
+            }
+        };
 
         let is_cancelled = cancel_flag.load(Ordering::Relaxed);
-        let final_status = if is_cancelled { "cancelled" } else { "completed" };
+        let final_status = if is_cancelled {
+            "cancelled"
+        } else if !db_ok {
+            "failed"
+        } else {
+            "completed"
+        };
 
         app_handle.emit("parse:complete", ParseCompletePayload {
             project_id,
-            total_parsed: parsed_results.len(),
+            total_parsed: if db_ok { parsed_results.len() } else { 0 },
             status: final_status.to_string(),
         }).ok();
     });
@@ -142,8 +198,21 @@ pub async fn start_parse(
 }
 
 #[tauri::command]
-pub fn cancel_parse(state: State<'_, AppState>) {
-    state.parse_cancel_flag.store(true, Ordering::Relaxed);
+pub fn cancel_parse(project_id: Option<i64>, state: State<'_, AppState>) {
+    if let Some(pid) = project_id {
+        if let Ok(guard) = state.active_parses.lock() {
+            if let Some(flag) = guard.get(&pid) {
+                flag.store(true, Ordering::Relaxed);
+            }
+        }
+    } else {
+        state.parse_cancel_flag.store(true, Ordering::Relaxed);
+        if let Ok(guard) = state.active_parses.lock() {
+            for flag in guard.values() {
+                flag.store(true, Ordering::Relaxed);
+            }
+        }
+    }
 }
 
 #[cfg(test)]

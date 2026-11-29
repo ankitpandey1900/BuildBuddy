@@ -76,12 +76,12 @@ export const NavRail: React.FC<NavRailProps> = ({
     <aside
       aria-label="Main Navigation Sidebar"
       data-testid="app-sidebar"
-      className={`bg-surface border-r border-border-default flex flex-col justify-between py-2 select-none flex-shrink-0 z-30 transition-all duration-150 ease-out ${
+      className={`bg-surface border-r border-border-default flex flex-col py-2 select-none flex-shrink-0 z-30 transition-all duration-150 ease-out ${
         isCollapsed ? "w-14" : "w-60"
       }`}
     >
       {/* Top Brand Logo / Header */}
-      <div className={`flex items-center px-3 pb-2 mb-2 border-b border-border-subtle ${isCollapsed ? "justify-center" : "justify-between"}`}>
+      <div className={`flex items-center px-3 pb-2 mb-2 border-b border-border-subtle flex-shrink-0 ${isCollapsed ? "justify-center" : "justify-between"}`}>
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden shadow-xs">
             <img src="/app-icon.png" alt="BuildBuddy" className="w-full h-full object-contain rounded-lg" />
@@ -96,7 +96,7 @@ export const NavRail: React.FC<NavRailProps> = ({
       </div>
 
       {/* Groups & Navigation Items */}
-      <nav className="flex flex-col gap-4 px-2 w-full overflow-y-auto">
+      <nav className="flex-1 min-h-0 flex flex-col gap-4 px-2 w-full overflow-y-auto">
         {NAV_GROUPS.map((group) => (
           <div key={group.title} className="flex flex-col gap-0.5">
             {/* Group Title (hidden when collapsed) */}

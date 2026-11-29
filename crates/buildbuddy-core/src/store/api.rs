@@ -77,7 +77,7 @@ impl ApiStore {
     }
 
     pub fn get_endpoints(conn: &Connection, project_id: i64) -> Result<Vec<StoredApiEndpoint>> {
-        let mut client_calls_map: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+        let mut client_calls: Vec<(String, i64, String, Option<String>)> = Vec::new();
         let has_calls_table: bool = conn.query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='api_client_calls'",
             [],
@@ -86,14 +86,19 @@ impl ApiStore {
 
         if has_calls_table {
             let mut call_stmt = conn.prepare(
-                "SELECT caller_file, line_number, route FROM api_client_calls WHERE project_id = ?1 ORDER BY caller_file ASC, line_number ASC"
+                "SELECT caller_file, line_number, route, method FROM api_client_calls WHERE project_id = ?1 ORDER BY caller_file ASC, line_number ASC"
             )?;
             let call_rows = call_stmt.query_map([project_id], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?))
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                ))
             })?;
             for r in call_rows {
-                if let Ok((cf, ln, rt)) = r {
-                    client_calls_map.entry(rt).or_default().push(format!("{}:{}", cf, ln));
+                if let Ok(item) = r {
+                    client_calls.push(item);
                 }
             }
         }
@@ -111,6 +116,22 @@ impl ApiStore {
                 if let Ok(name) = r {
                     db_tables.push(name);
                 }
+            }
+        }
+
+        let mut file_imports_map: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+        let mut imp_stmt = conn.prepare(
+            "SELECT f.relative_path, i.imported_name, i.source_module
+             FROM imports i JOIN files f ON f.id = i.file_id
+             WHERE i.project_id = ?1"
+        )?;
+        if let Ok(imp_rows) = imp_stmt.query_map([project_id], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        }) {
+            for r in imp_rows.flatten() {
+                let entry = file_imports_map.entry(r.0).or_default();
+                entry.push(r.1);
+                entry.push(r.2);
             }
         }
 
@@ -134,9 +155,9 @@ impl ApiStore {
             let source_evidence_id: i64 = row.get(10)?;
 
             let mut callers = Vec::new();
-            for (call_route, caller_list) in &client_calls_map {
-                if call_route == &route || call_route.starts_with(&format!("{}/", route.trim_end_matches('/'))) {
-                    callers.extend(caller_list.clone());
+            for (cf, ln, call_route, call_method) in &client_calls {
+                if Self::route_matches_call(&route, &method, call_route, call_method.as_deref()) {
+                    callers.push(format!("{}:{}", cf, ln));
                 }
             }
             callers.sort();
@@ -145,9 +166,17 @@ impl ApiStore {
             let mut affected = Vec::new();
             let route_lower = route.to_lowercase();
             let snippet_lower = snippet.to_lowercase();
+            let path_lower = file_path.to_lowercase();
+            let file_imports = file_imports_map.get(&file_path);
             for tbl in &db_tables {
                 let tbl_lower = tbl.to_lowercase();
-                if route_lower.contains(&tbl_lower) || snippet_lower.contains(&tbl_lower) {
+                let in_route = Self::has_token(&route_lower, &tbl_lower);
+                let in_snippet = Self::has_token(&snippet_lower, &tbl_lower);
+                let in_path = Self::has_token(&path_lower, &tbl_lower);
+                let in_imports = file_imports
+                    .map(|list| list.iter().any(|imp| Self::has_token(&imp.to_lowercase(), &tbl_lower)))
+                    .unwrap_or(false);
+                if in_route || in_snippet || in_path || in_imports {
                     affected.push(tbl.clone());
                 }
             }
@@ -183,6 +212,89 @@ impl ApiStore {
 
         Ok(endpoints)
     }
+
+    fn is_param_segment(seg: &str) -> bool {
+        seg.starts_with(':')
+            || (seg.starts_with('{') && seg.ends_with('}'))
+            || (seg.starts_with('[') && seg.ends_with(']'))
+    }
+
+    fn is_catchall_segment(seg: &str) -> bool {
+        (seg.starts_with("[...") && seg.ends_with(']'))
+            || (seg.starts_with("[[...") && seg.ends_with("]]"))
+    }
+
+    fn route_matches_call(
+        endpoint_route: &str,
+        endpoint_method: &str,
+        call_route: &str,
+        call_method: Option<&str>,
+    ) -> bool {
+        if let Some(cm) = call_method {
+            let ep_m = endpoint_method.to_ascii_uppercase();
+            let cl_m = cm.to_ascii_uppercase();
+            if ep_m != "ALL" && ep_m != cl_m {
+                return false;
+            }
+        }
+
+        let ep_clean = endpoint_route.trim().trim_end_matches('/');
+        let call_clean = call_route.trim().trim_end_matches('/');
+        if ep_clean.is_empty() {
+            // Root endpoint "/" only matches root calls "/", never arbitrary "/api/*" calls.
+            return call_clean.is_empty();
+        }
+        if ep_clean == call_clean {
+            return true;
+        }
+
+        let ep_segs: Vec<&str> = ep_clean.split('/').filter(|s| !s.is_empty()).collect();
+        let call_segs: Vec<&str> = call_clean.split('/').filter(|s| !s.is_empty()).collect();
+
+        // Catch-all route e.g. `/api/auth/[...better-auth]` matches any `/api/auth/*` call
+        if let Some((last_idx, last_seg)) = ep_segs.split_last().map(|(l, rest)| (rest.len(), *l)) {
+            if Self::is_catchall_segment(last_seg) {
+                return call_segs.len() >= last_idx && call_segs[..last_idx] == ep_segs[..last_idx];
+            }
+        }
+
+        // Prefix match when client template literal truncated before dynamic param (e.g. fetch(`/api/users/${id}`) -> `/api/users` vs `/api/users/:id`)
+        if call_segs.len() == ep_segs.len().saturating_sub(1)
+            && ep_segs.last().is_some_and(|s| Self::is_param_segment(s))
+        {
+            return call_segs[..] == ep_segs[..call_segs.len()];
+        }
+
+        if ep_segs.len() != call_segs.len() {
+            return false;
+        }
+
+        ep_segs.iter().zip(call_segs.iter()).all(|(ep_s, cl_s)| {
+            ep_s == cl_s || Self::is_param_segment(ep_s)
+        })
+    }
+
+    fn has_token(haystack: &str, token: &str) -> bool {
+        if token.len() < 3 {
+            return false;
+        }
+        let mut offset = 0;
+        while let Some(pos) = haystack[offset..].find(token) {
+            let abs = offset + pos;
+            let prev_ok = if abs > 0 {
+                haystack[..abs].chars().next_back().is_none_or(|c| !c.is_ascii_alphanumeric() && c != '_')
+            } else {
+                true
+            };
+            let end = abs + token.len();
+            let next_ok = haystack[end..].chars().next().is_none_or(|c| !c.is_ascii_alphanumeric() && c != '_');
+            if prev_ok && next_ok {
+                return true;
+            }
+            offset = end;
+        }
+        false
+    }
 }
 
 #[cfg(test)]
@@ -210,5 +322,56 @@ mod tests {
         assert!(endpoints[0].source_evidence_id > 0);
         assert_eq!(endpoints[0].caller_files, vec!["src/client.ts:12"]);
         assert_eq!(endpoints[0].blast_radius, "warning");
+    }
+
+    #[test]
+    fn matches_dynamic_catchall_routes_and_avoids_root_false_matches() {
+        let mut conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute("INSERT INTO projects (id, name, root_path) VALUES (1, 'fixture', '/fixture')", []).unwrap();
+        ApiStore::replace_endpoints(
+            &mut conn,
+            1,
+            &[
+                ApiEndpoint {
+                    framework: "Flask".into(), method: "GET".into(), route: "/".into(), controller_name: None,
+                    file_path: "app.py".into(), start_line: 1, end_line: 1, snippet: "@app.route('/')".into(), confidence: "static".into(),
+                },
+                ApiEndpoint {
+                    framework: "Next.js (App Router)".into(), method: "POST".into(), route: "/api/auth/[...better-auth]".into(), controller_name: None,
+                    file_path: "src/app/api/auth/[...better-auth]/route.ts".into(), start_line: 1, end_line: 1, snippet: "export const { POST } = toNextJsHandler(auth);".into(), confidence: "confirmed".into(),
+                },
+                ApiEndpoint {
+                    framework: "Express".into(), method: "DELETE".into(), route: "/api/posts/:id".into(), controller_name: None,
+                    file_path: "src/server.ts".into(), start_line: 10, end_line: 10, snippet: "app.delete('/api/posts/:id', removePost)".into(), confidence: "static".into(),
+                },
+            ],
+            &[
+                ClientApiCall {
+                    caller_file: "src/Login.tsx".into(),
+                    line_number: 22,
+                    route: "/api/auth/sign-in".into(),
+                    method: Some("POST".into()),
+                    snippet: "fetch('/api/auth/sign-in', { method: 'POST' })".into(),
+                },
+                ClientApiCall {
+                    caller_file: "src/PostCard.tsx".into(),
+                    line_number: 18,
+                    route: "/api/posts".into(),
+                    method: Some("DELETE".into()),
+                    snippet: "axios.delete(`/api/posts/${id}`)".into(),
+                },
+            ],
+        ).unwrap();
+
+        let endpoints = ApiStore::get_endpoints(&conn, 1).unwrap();
+        let root_ep = endpoints.iter().find(|e| e.route == "/").unwrap();
+        assert!(root_ep.caller_files.is_empty());
+
+        let auth_ep = endpoints.iter().find(|e| e.route == "/api/auth/[...better-auth]").unwrap();
+        assert_eq!(auth_ep.caller_files, vec!["src/Login.tsx:22"]);
+
+        let post_ep = endpoints.iter().find(|e| e.route == "/api/posts/:id").unwrap();
+        assert_eq!(post_ep.caller_files, vec!["src/PostCard.tsx:18"]);
     }
 }

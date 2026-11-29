@@ -7,12 +7,11 @@ import {
   Boxes,
   Lock,
   ExternalLink,
-  X,
   RotateCcw,
 } from "lucide-react";
 import { getFindings } from "@/lib/tauri";
 import type { Finding } from "@/types/ipc";
-import { Badge, Button, EmptyState, SearchInput, Toolbar, ToolbarGroup } from "@/components/ui";
+import { Badge, Button, EmptyState, SearchInput, Select, Skeleton, Toolbar, ToolbarGroup } from "@/components/ui";
 
 export interface FindingsViewProps {
   projectId?: number | null;
@@ -160,11 +159,19 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-canvas">
-        <EmptyState
-          title="Scanning security posture"
-          description="Reading evidence-backed results and evaluating rule violations from local analysis."
-        />
+      <div className="flex-1 flex flex-col p-6 gap-4 bg-canvas" aria-label="Loading security posture">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+        </div>
+        <div className="space-y-3">
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-28 w-full" />
+        </div>
       </div>
     );
   }
@@ -184,20 +191,19 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
     >
       {/* Executive Security Header & Posture Status */}
       <header className="px-6 py-4 border-b border-border-default bg-surface flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-elevated border border-border-default text-accent">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-2 rounded-lg bg-elevated border border-border-default text-text-secondary shrink-0">
             <ShieldAlert className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-base font-semibold text-text-primary tracking-tight">
                 Security & Code Health
               </h1>
               {metrics.criticalHigh === 0 && metrics.total > 0 && (
-                <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-status-success-bg text-status-success-text border border-status-success-text/30 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3" />
+                <Badge size="sm" variant="neutral">
                   No Critical Risks
-                </span>
+                </Badge>
               )}
             </div>
             <p className="mt-0.5 text-xs text-text-muted">
@@ -206,7 +212,7 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             variant="plain"
             size="sm"
@@ -221,17 +227,17 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
       </header>
 
       {/* KPI Posture Banner */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 p-6 border-b border-border-default bg-surface/50">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 p-6 border-b border-border-default bg-surface/50">
         {/* Card 1: Total Issues */}
         <div
           onClick={() => {
             setSeverityFilter("all");
             setCategoryFilter("all");
           }}
-          className={`p-3.5 rounded-xl border transition-colors cursor-pointer ${
+          className={`p-3.5 rounded-lg border transition-colors cursor-pointer ${
             severityFilter === "all" && categoryFilter === "all"
-              ? "bg-elevated border-border-strong shadow-xs"
-              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
+              ? "bg-elevated border-border-strong"
+              : "bg-surface border-border-default hover:border-border-strong hover:bg-hover"
           }`}
           title="Click to view all findings"
         >
@@ -253,21 +259,16 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
             setSeverityFilter("critical_high");
             setCategoryFilter("all");
           }}
-          className={`p-3.5 rounded-xl border transition-colors cursor-pointer ${
+          className={`p-3.5 rounded-lg border transition-colors cursor-pointer ${
             severityFilter === "critical_high"
-              ? "bg-status-danger-bg/20 border-status-danger-text/40 shadow-xs"
-              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
+              ? "bg-elevated border-border-strong"
+              : "bg-surface border-border-default hover:border-border-strong hover:bg-hover"
           }`}
           title="Click to isolate critical and high severity issues"
         >
           <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-            <span className="flex items-center gap-1.5">
-              <span>Critical & High</span>
-              {metrics.criticalHigh > 0 && (
-                <span className="w-2 h-2 rounded-full bg-status-danger-text inline-block" />
-              )}
-            </span>
-            <Lock className="w-4 h-4 text-status-danger-text" />
+            <span>Critical & High</span>
+            <Lock className="w-4 h-4 text-text-muted" />
           </div>
           <div className="mt-1.5 text-2xl font-mono font-bold text-text-primary tabular-nums">
             {metrics.criticalHigh}
@@ -285,16 +286,16 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
             setSeverityFilter("all");
             setCategoryFilter("complexity");
           }}
-          className={`p-3.5 rounded-xl border transition-colors cursor-pointer ${
+          className={`p-3.5 rounded-lg border transition-colors cursor-pointer ${
             categoryFilter === "complexity"
-              ? "bg-elevated border-border-strong shadow-xs"
-              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
+              ? "bg-elevated border-border-strong"
+              : "bg-surface border-border-default hover:border-border-strong hover:bg-hover"
           }`}
           title="Click to isolate cyclomatic complexity hotspots"
         >
           <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
             <span>Complexity Hotspots</span>
-            <Code className="w-4 h-4 text-status-warning-text" />
+            <Code className="w-4 h-4 text-text-muted" />
           </div>
           <div className="mt-1.5 text-2xl font-mono font-bold text-text-primary tabular-nums">
             {metrics.complexityCount}
@@ -310,22 +311,22 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
             setSeverityFilter("all");
             setCategoryFilter("circular_dependency");
           }}
-          className={`p-3.5 rounded-xl border transition-colors cursor-pointer ${
+          className={`p-3.5 rounded-lg border transition-colors cursor-pointer ${
             categoryFilter === "circular_dependency"
-              ? "bg-elevated border-border-strong shadow-xs"
-              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
+              ? "bg-elevated border-border-strong"
+              : "bg-surface border-border-default hover:border-border-strong hover:bg-hover"
           }`}
           title="Click to isolate circular dependencies and structural debt"
         >
           <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
             <span>Structural Debt</span>
-            <Boxes className="w-4 h-4 text-accent" />
+            <Boxes className="w-4 h-4 text-text-muted" />
           </div>
           <div className="mt-1.5 text-2xl font-mono font-bold text-text-primary tabular-nums">
             {metrics.cycleCount + metrics.deadCodeCount}
           </div>
           <div className="mt-0.5 text-caption text-text-secondary truncate">
-            {metrics.cycleCount} circular cycles • {metrics.deadCodeCount} dead exports
+            {metrics.cycleCount} circular cycles • {metrics.deadCodeCount} dead code
           </div>
         </div>
       </div>
@@ -339,28 +340,18 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
               size="sm"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onClear={() => setQuery("")}
               placeholder="Search findings, files, or rules..."
-              suffix={
-                query ? (
-                  <button
-                    onClick={() => setQuery("")}
-                    className="text-text-muted hover:text-text-primary"
-                    title="Clear search"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                ) : null
-              }
             />
           </div>
 
           {/* Severity Pills */}
-          <div className="flex items-center gap-1 bg-elevated/50 p-0.5 rounded-md border border-border-subtle text-caption">
+          <div className="flex items-center flex-wrap gap-1 bg-elevated/50 p-0.5 rounded-md border border-border-subtle text-caption">
             <button
               onClick={() => setSeverityFilter("all")}
               className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
                 severityFilter === "all"
-                  ? "bg-elevated text-text-primary shadow-2xs font-semibold"
+                  ? "bg-elevated text-text-primary font-semibold border border-border-default"
                   : "text-text-secondary hover:text-text-primary hover:bg-hover"
               }`}
             >
@@ -370,7 +361,7 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
               onClick={() => setSeverityFilter("critical_high")}
               className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
                 severityFilter === "critical_high"
-                  ? "bg-status-danger-bg text-status-danger-text border border-status-danger-text/30 font-semibold"
+                  ? "bg-elevated text-text-primary border border-border-strong font-semibold"
                   : "text-text-secondary hover:text-text-primary hover:bg-hover"
               }`}
             >
@@ -380,7 +371,7 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
               onClick={() => setSeverityFilter("medium")}
               className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
                 severityFilter === "medium"
-                  ? "bg-status-warning-bg text-status-warning-text border border-status-warning-text/30 font-semibold"
+                  ? "bg-elevated text-text-primary border border-border-strong font-semibold"
                   : "text-text-secondary hover:text-text-primary hover:bg-hover"
               }`}
             >
@@ -390,7 +381,7 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
               onClick={() => setSeverityFilter("low")}
               className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
                 severityFilter === "low"
-                  ? "bg-elevated text-text-primary font-semibold"
+                  ? "bg-elevated text-text-primary border border-border-strong font-semibold"
                   : "text-text-secondary hover:text-text-primary hover:bg-hover"
               }`}
             >
@@ -399,18 +390,21 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
           </div>
 
           {/* Category Dropdown */}
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="bg-elevated border border-border-default rounded-md px-2.5 py-1 text-caption text-text-primary focus-ring"
-            data-testid="category-filter-select"
-          >
-            <option value="all">All Categories</option>
-            <option value="security">Security & Secrets</option>
-            <option value="complexity">Complexity Hotspots</option>
-            <option value="circular_dependency">Circular Dependencies</option>
-            <option value="dead_code">Dead Code</option>
-          </select>
+          <div className="w-48">
+            <Select
+              size="sm"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              data-testid="category-filter-select"
+              aria-label="Filter by category"
+            >
+              <option value="all">All Categories</option>
+              <option value="security">Security & Secrets</option>
+              <option value="complexity">Complexity Hotspots</option>
+              <option value="circular_dependency">Circular Dependencies</option>
+              <option value="dead_code">Dead Code</option>
+            </Select>
+          </div>
         </ToolbarGroup>
 
         <div className="flex items-center gap-2">
@@ -460,23 +454,14 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
             }
           />
         ) : (
-          <div className="max-w-5xl space-y-3.5">
+          <div className="max-w-5xl space-y-3">
             {filtered.map((finding) => {
-              const isUrgent = finding.severity === "critical" || finding.severity === "high";
-              const isMedium = finding.severity === "medium";
-
-              const borderAccent = isUrgent
-                ? "border-l-4 border-l-status-danger-text"
-                : isMedium
-                ? "border-l-4 border-l-status-warning-text"
-                : "border-l-4 border-l-border-strong";
-
               return (
                 <article
                   key={finding.id}
-                  className={`border border-border-default bg-surface rounded-xl p-5 shadow-xs hover:border-border-strong transition-all duration-150 ${borderAccent}`}
+                  className="border border-border-default bg-surface rounded-lg p-4 hover:border-border-strong transition-colors"
                 >
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
                     <div className="min-w-0 flex-1">
                       {/* Top Badges & Meta */}
                       <div className="flex flex-wrap items-center gap-2">
@@ -505,8 +490,7 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
                       </p>
 
                       {/* Actionable Remediation Box */}
-                      <div className="mt-3 p-2.5 rounded-lg bg-canvas border border-border-subtle text-caption text-text-secondary flex items-start gap-2">
-                        <div className="w-1.5 h-1.5 rounded-full bg-accent/70 mt-1.5 flex-shrink-0" />
+                      <div className="mt-3 px-3 py-2 rounded-md bg-canvas border border-border-default text-caption text-text-secondary">
                         <span className="text-xs">
                           {getRemediationAdvice(finding.category, finding.title)}
                         </span>
@@ -515,17 +499,17 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
 
                     {/* File Provenance Button */}
                     {finding.file_path && finding.start_line && (
-                      <div className="flex-shrink-0">
+                      <div className="flex-shrink-0 max-w-full">
                         <button
                           type="button"
                           onClick={() =>
                             onNavigateToFileLine?.(finding.file_path!, finding.start_line!)
                           }
-                          className="px-2.5 py-1 text-xs font-mono bg-elevated hover:bg-hover border border-border-default rounded-md text-accent-text hover:underline focus-ring inline-flex items-center gap-1.5 transition-colors"
+                          className="max-w-full px-2.5 py-1 text-xs font-mono bg-elevated hover:bg-hover border border-border-default rounded text-text-primary hover:underline focus-ring inline-flex items-center gap-1.5 transition-colors"
                           title="Click to jump directly to this source code line"
                         >
-                          <ExternalLink className="w-3 h-3 flex-shrink-0" />
-                          <span>
+                          <ExternalLink className="w-3 h-3 flex-shrink-0 text-text-muted" />
+                          <span className="truncate">
                             {finding.file_path}:{finding.start_line}
                           </span>
                         </button>

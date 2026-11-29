@@ -160,45 +160,45 @@
     --ring: 211 100% 50%;
     /* #007AFF */
 
-    /* Semantic Workbench Mappings */
-    --bg-canvas: #F5F5F7;
+    /* Semantic Workbench Mappings (High-Contrast Clarity Light) */
+    --bg-canvas: #F3F4F6;
     --bg-surface: #FFFFFF;
-    --bg-elevated: #FFFFFF;
-    --bg-subtle: #F0F1F3;
-    --bg-hover: rgba(0, 0, 0, 0.04);
-    --bg-active: rgba(0, 0, 0, 0.07);
+    --bg-elevated: #E5E7EB;
+    --bg-subtle: #EAECEF;
+    --bg-hover: rgba(15, 23, 42, 0.055);
+    --bg-active: rgba(15, 23, 42, 0.09);
 
-    --text-primary: #1D1D1F;
-    --text-secondary: #6E6E73;
-    --text-muted: #8E8E93;
-    --text-faint: #AEAEB2;
+    --text-primary: #111827;
+    --text-secondary: #4B5563;
+    --text-muted: #5C626E;
+    --text-faint: #9CA3AF;
 
-    --border-subtle: #EFEFF4;
-    --border-default: #E5E5EA;
-    --border-strong: #D1D1D6;
+    --border-subtle: #E5E7EB;
+    --border-default: #D1D5DB;
+    --border-strong: #9CA3AF;
     --border-focus: #007AFF;
 
-    --accent-default: #007AFF;
-    --accent-hover: #0062CC;
-    --accent-subtle: rgba(0, 122, 255, 0.08);
-    --accent-text: #007AFF;
+    --accent-default: #0066D6;
+    --accent-hover: #0051A8;
+    --accent-subtle: rgba(0, 102, 214, 0.10);
+    --accent-text: #0066D6;
 
-    /* Semantic Status Colors */
-    --status-success-bg: rgba(52, 199, 89, 0.10);
-    --status-success-text: #34C759;
-    --status-success-border: rgba(52, 199, 89, 0.22);
+    /* Semantic Status Colors (Readable on Light Surfaces) */
+    --status-success-bg: rgba(21, 128, 61, 0.10);
+    --status-success-text: #15803D;
+    --status-success-border: rgba(21, 128, 61, 0.28);
 
-    --status-warning-bg: rgba(255, 149, 0, 0.10);
-    --status-warning-text: #FF9500;
-    --status-warning-border: rgba(255, 149, 0, 0.22);
+    --status-warning-bg: rgba(180, 83, 9, 0.10);
+    --status-warning-text: #B45309;
+    --status-warning-border: rgba(180, 83, 9, 0.28);
 
-    --status-danger-bg: rgba(255, 59, 48, 0.10);
-    --status-danger-text: #FF3B30;
-    --status-danger-border: rgba(255, 59, 48, 0.22);
+    --status-danger-bg: rgba(185, 28, 28, 0.10);
+    --status-danger-text: #B91C1C;
+    --status-danger-border: rgba(185, 28, 28, 0.28);
 
-    --status-info-bg: rgba(0, 122, 255, 0.10);
-    --status-info-text: #007AFF;
-    --status-info-border: rgba(0, 122, 255, 0.22);
+    --status-info-bg: rgba(0, 102, 214, 0.10);
+    --status-info-text: #0066D6;
+    --status-info-border: rgba(0, 102, 214, 0.28);
 
     /* Architectural Layer Tokens */
     --domain-frontend-bg: rgba(0, 122, 255, 0.06);
@@ -220,22 +220,6 @@
   }
 }
 
-/* React Flow MiniMap Theme Integration */
-.react-flow__minimap {
-  background-color: var(--bg-surface) !important;
-  border-color: var(--border-default) !important;
-}
-
-.dark .react-flow__minimap-mask,
-[data-theme='dark'] .react-flow__minimap-mask {
-  fill: rgba(17, 18, 20, 0.75) !important;
-}
-
-.light .react-flow__minimap-mask,
-[data-theme='light'] .react-flow__minimap-mask {
-  fill: rgba(245, 245, 247, 0.75) !important;
-}
-
 /* Apple System Typography and Selection */
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
@@ -251,84 +235,6 @@ body {
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--border-default);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--border-strong);
-}
-
-/* Accessible Focus Ring: 2px solid on :focus-visible only */
-:focus {
-  outline: none;
-}
-
-:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
-}
-
-.focus-ring {
-  outline: none;
-}
-
-.focus-ring:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
-}
-
-/* Respect Prefers Reduced Motion */
-@media (prefers-reduced-motion: reduce) {
-
-  *,
-  ::before,
-  ::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* React Flow MiniMap Theme Integration */
-.react-flow__minimap {
-  background-color: var(--bg-surface) !important;
-  border-color: var(--border-default) !important;
-}
-
-.dark .react-flow__minimap-mask,
-[data-theme='dark'] .react-flow__minimap-mask {
-  fill: rgba(14, 15, 19, 0.75) !important;
-}
-
-.light .react-flow__minimap-mask,
-[data-theme='light'] .react-flow__minimap-mask {
-  fill: rgba(248, 250, 252, 0.75) !important;
-}
-
-/* System Typography and Selection */
-body {
-  font-family: "Segoe UI Variable", "SF Pro", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--text-primary);
-  background-color: var(--bg-canvas);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* Minimal Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
 }
 
 ::-webkit-scrollbar-track {

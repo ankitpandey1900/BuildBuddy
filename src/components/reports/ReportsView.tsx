@@ -4,15 +4,29 @@ import {
   ShieldAlert,
   AlertTriangle,
   RotateCcw,
-  Search,
   ChevronRight,
   Code,
   Boxes,
   Zap,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import type { Finding } from "@/types/ipc";
 import { getFindings } from "@/lib/tauri";
-import { Badge, Button, EmptyState, SegmentedControl } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  SearchInput,
+  SegmentedControl,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui";
 
 export interface ReportsViewProps {
   projectId?: number | null;
@@ -33,6 +47,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"severity" | "category" | "title" | "file">("severity");
+  const [sortDesc, setSortDesc] = useState(false);
+
+  const toggleSort = (col: "severity" | "category" | "title" | "file") => {
+    if (sortBy === col) {
+      setSortDesc((d) => !d);
+    } else {
+      setSortBy(col);
+      setSortDesc(false);
+    }
+  };
 
   const loadReportData = async () => {
     if (!projectId) return;
@@ -78,7 +103,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   }, [findings]);
 
   const filteredFindings = useMemo(() => {
-    return findings.filter((item) => {
+    const severityOrder: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+    const base = findings.filter((item) => {
       if (selectedCategory !== "all" && item.category !== selectedCategory) {
         return false;
       }
@@ -91,7 +117,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       }
       return true;
     });
-  }, [findings, selectedCategory, searchQuery]);
+    return [...base].sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === "severity") {
+        cmp = (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9);
+      } else if (sortBy === "category") {
+        cmp = a.category.localeCompare(b.category);
+      } else if (sortBy === "title") {
+        cmp = a.title.localeCompare(b.title);
+      } else {
+        cmp = (a.file_path || "").localeCompare(b.file_path || "");
+      }
+      return sortDesc ? -cmp : cmp;
+    });
+  }, [findings, selectedCategory, searchQuery, sortBy, sortDesc]);
 
   if (!projectId && !initialFindings) {
     return (
@@ -108,12 +147,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="flex-1 flex flex-col h-full bg-canvas overflow-hidden select-text">
       {/* Header bar */}
-      <div className="px-6 py-4 border-b border-border-default bg-surface flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-md bg-elevated border border-border-default text-accent">
+      <div className="px-6 py-4 border-b border-border-default bg-surface flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-2 rounded-md bg-elevated border border-border-default text-text-secondary shrink-0">
             <FileBarChart className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-base font-semibold text-text-primary tracking-tight">
               Engineering Health & Quality Audit
             </h1>
@@ -123,7 +162,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {onNavigateToDocs && (
             <>
               <Button
@@ -132,7 +171,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 onClick={() => onNavigateToDocs("security_report")}
                 className="gap-1.5"
               >
-                <ShieldAlert className="w-3.5 h-3.5 text-danger" />
+                <ShieldAlert className="w-3.5 h-3.5 text-text-secondary" />
                 Security Report
               </Button>
               <Button
@@ -141,7 +180,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 onClick={() => onNavigateToDocs("tech_debt_report")}
                 className="gap-1.5"
               >
-                <FileBarChart className="w-3.5 h-3.5 text-accent" />
+                <FileBarChart className="w-3.5 h-3.5 text-text-secondary" />
                 Debt Report
               </Button>
             </>
@@ -160,11 +199,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* Metric Cards Banner */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-6 border-b border-border-default bg-canvas">
-        <div className="p-4 rounded-xl bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-all shadow-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-6 border-b border-border-default bg-canvas">
+        <div className="p-4 rounded-lg bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-colors">
           <div className="flex items-center justify-between text-text-muted text-xs font-medium">
             <span>Critical / High Issues</span>
-            <AlertTriangle className="w-4 h-4 text-status-danger-text" />
+            <AlertTriangle className="w-4 h-4 text-text-muted" />
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-text-primary">
             {metrics.criticalHigh}
@@ -172,10 +211,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="text-[11px] text-text-muted mt-1">Requires immediate attention</div>
         </div>
 
-        <div className="p-4 rounded-xl bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-all shadow-xs">
+        <div className="p-4 rounded-lg bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-colors">
           <div className="flex items-center justify-between text-text-muted text-xs font-medium">
             <span>Complexity Hotspots</span>
-            <Code className="w-4 h-4 text-status-warning-text" />
+            <Code className="w-4 h-4 text-text-muted" />
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-text-primary">
             {metrics.complexityCount}
@@ -183,10 +222,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="text-[11px] text-text-muted mt-1">Functions with Cyclomatic ≥ 10</div>
         </div>
 
-        <div className="p-4 rounded-xl bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-all shadow-xs">
+        <div className="p-4 rounded-lg bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-colors">
           <div className="flex items-center justify-between text-text-muted text-xs font-medium">
             <span>Dependency Loops</span>
-            <Boxes className="w-4 h-4 text-accent" />
+            <Boxes className="w-4 h-4 text-text-muted" />
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-text-primary">
             {metrics.circularCount}
@@ -194,10 +233,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="text-[11px] text-text-muted mt-1">Circular import cycles</div>
         </div>
 
-        <div className="p-4 rounded-xl bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-all shadow-xs">
+        <div className="p-4 rounded-lg bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-colors">
           <div className="flex items-center justify-between text-text-muted text-xs font-medium">
             <span>Security Alerts</span>
-            <ShieldAlert className="w-4 h-4 text-status-danger-text" />
+            <ShieldAlert className="w-4 h-4 text-text-muted" />
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-text-primary">
             {metrics.securityCount}
@@ -208,26 +247,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Toolbar / Filters */}
       <div className="px-6 py-3 border-b border-border-default bg-surface flex flex-wrap items-center justify-between gap-4">
-        <SegmentedControl
-          value={selectedCategory}
-          onChange={setSelectedCategory}
-          items={[
-            { id: "all", label: `All (${metrics.total})` },
-            { id: "security", label: `Security (${metrics.securityCount})` },
-            { id: "complexity", label: `Complexity (${metrics.complexityCount})` },
-            { id: "circular_dependency", label: `Cycles (${metrics.circularCount})` },
-            { id: "dead_code", label: `Dead Code (${metrics.deadCodeCount})` },
-          ]}
-        />
+        <div className="overflow-x-auto max-w-full">
+          <SegmentedControl
+            value={selectedCategory}
+            onChange={setSelectedCategory}
+            items={[
+              { id: "all", label: `All (${metrics.total})` },
+              { id: "security", label: `Security (${metrics.securityCount})` },
+              { id: "complexity", label: `Complexity (${metrics.complexityCount})` },
+              { id: "circular_dependency", label: `Cycles (${metrics.circularCount})` },
+              { id: "dead_code", label: `Dead Code (${metrics.deadCodeCount})` },
+            ]}
+          />
+        </div>
 
-        <div className="relative w-72">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-          <input
-            type="text"
+        <div className="w-72 max-w-full">
+          <SearchInput
+            size="sm"
             placeholder="Search report items..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md bg-elevated border border-border-default text-text-primary focus:outline-none focus:ring-1 focus:ring-accent placeholder:text-text-muted"
+            onClear={() => setSearchQuery("")}
           />
         </div>
       </div>
@@ -241,19 +281,45 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             description="The selected filter or search query yielded no active codebase health issues."
           />
         ) : (
-          <div className="border border-border-default rounded-xl overflow-hidden bg-surface shadow-xs">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-border-default bg-elevated text-text-muted font-medium">
-                  <th className="py-2.5 px-4 w-28">Severity</th>
-                  <th className="py-2.5 px-4 w-32">Category</th>
-                  <th className="py-2.5 px-4">Finding Description</th>
-                  <th className="py-2.5 px-4 w-64">File Location</th>
-                  <th className="py-2.5 px-4 w-28">Confidence</th>
-                  <th className="py-2.5 px-4 w-20 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle font-mono text-[11px]">
+          <div className="border border-border-default rounded-lg overflow-hidden bg-surface">
+            <Table className="min-w-[680px]">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  {(
+                    [
+                      { id: "severity", label: "Severity", cls: "w-28 px-4" },
+                      { id: "category", label: "Category", cls: "w-32 px-4" },
+                      { id: "title", label: "Finding Description", cls: "px-4" },
+                      { id: "file", label: "File Location", cls: "w-64 px-4" },
+                    ] as const
+                  ).map((col) => {
+                    const active = sortBy === col.id;
+                    return (
+                      <TableHead
+                        key={col.id}
+                        onClick={() => toggleSort(col.id)}
+                        className={`${col.cls} cursor-pointer hover:text-text-primary`}
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          <span>{col.label}</span>
+                          {active ? (
+                            sortDesc ? (
+                              <ArrowDown className="w-3 h-3 text-text-primary" />
+                            ) : (
+                              <ArrowUp className="w-3 h-3 text-text-primary" />
+                            )
+                          ) : (
+                            <ArrowUpDown className="w-2.5 h-2.5 opacity-40" />
+                          )}
+                        </span>
+                      </TableHead>
+                    );
+                  })}
+                  <TableHead className="w-28 px-4">Confidence</TableHead>
+                  <TableHead className="w-20 px-4 text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="font-mono text-[11px]">
                 {filteredFindings.map((item) => {
                   const sevVariant: "danger" | "warning" | "neutral" =
                     item.severity === "critical" || item.severity === "high"
@@ -263,31 +329,28 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       : "neutral";
 
                   return (
-                    <tr
-                      key={item.id}
-                      className="hover:bg-hover transition-colors group"
-                    >
-                      <td className="py-2.5 px-4">
+                    <TableRow key={item.id} className="group">
+                      <TableCell className="py-2.5 px-4">
                         <Badge variant={sevVariant}>
                           {item.severity.toUpperCase()}
                         </Badge>
-                      </td>
-                      <td className="py-2.5 px-4 font-sans text-xs text-text-secondary">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-4 font-sans text-xs text-text-secondary">
                         {item.category.replace(/_/g, " ")}
-                      </td>
-                      <td className="py-2.5 px-4 font-sans">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-4 font-sans whitespace-normal">
                         <div className="font-medium text-text-primary text-xs">
                           {item.title}
                         </div>
                         <div className="text-text-muted text-[11px] mt-0.5 leading-relaxed line-clamp-2">
                           {item.description}
                         </div>
-                      </td>
-                      <td className="py-2.5 px-4 text-text-secondary truncate max-w-xs">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-4 text-text-secondary truncate max-w-xs">
                         {item.file_path ? (
                           <span
                             title={`${item.file_path}:${item.start_line || 1}`}
-                            className="cursor-pointer hover:underline hover:text-accent"
+                            className="cursor-pointer hover:underline hover:text-text-primary"
                             onClick={() =>
                               onNavigateToFileLine?.(item.file_path!, item.start_line || 1)
                             }
@@ -298,13 +361,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         ) : (
                           <span className="text-text-muted">Repository level</span>
                         )}
-                      </td>
-                      <td className="py-2.5 px-4">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-4">
                         <span className="text-[11px] text-text-muted uppercase tracking-wider">
                           {item.confidence}
                         </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-right">
+                      </TableCell>
+                      <TableCell className="py-2.5 px-4 text-right">
                         {item.file_path && onNavigateToFileLine && (
                           <Button
                             variant="plain"
@@ -318,12 +381,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             <ChevronRight className="w-4 h-4 text-text-muted hover:text-text-primary" />
                           </Button>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </div>

@@ -1,7 +1,6 @@
 import "@testing-library/jest-dom";
-import { vi } from "vitest";
 
-// Polyfills for layout engines (ELK.js, React Flow) in jsdom test environment
+// Polyfills for SVG / Mermaid rendering in jsdom test environment
 if (typeof (globalThis as any).DOMMatrixReadOnly === "undefined") {
   (globalThis as any).DOMMatrixReadOnly = class DOMMatrixReadOnly {
     m22 = 1;
@@ -9,7 +8,6 @@ if (typeof (globalThis as any).DOMMatrixReadOnly === "undefined") {
   };
 }
 
-// Ensure elements in jsdom have non-zero dimensions based on inline styles or default hints
 if (typeof window !== "undefined" && window.HTMLElement) {
   Object.defineProperties(window.HTMLElement.prototype, {
     offsetWidth: {
@@ -43,6 +41,20 @@ if (typeof window !== "undefined" && window.HTMLElement) {
   };
 }
 
+if (typeof window !== "undefined" && typeof (window as any).SVGElement !== "undefined") {
+  const svgProto = (window as any).SVGElement.prototype;
+  if (!svgProto.getBBox) {
+    svgProto.getBBox = function () {
+      return { x: 0, y: 0, width: 120, height: 40 };
+    };
+  }
+  if (!svgProto.getComputedTextLength) {
+    svgProto.getComputedTextLength = function () {
+      return (this.textContent?.length ?? 8) * 7;
+    };
+  }
+}
+
 if (typeof globalThis.ResizeObserver === "undefined") {
   class MockResizeObserver {
     callback: ResizeObserverCallback;
@@ -57,27 +69,3 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   }
   globalThis.ResizeObserver = MockResizeObserver as any;
 }
-
-// Mock @excalidraw/excalidraw in jsdom test environment to bypass Node 24 ESM JSON attribute restrictions
-vi.mock("@excalidraw/excalidraw", () => {
-  const React = require("react");
-  return {
-    Excalidraw: ({ children }: any) => React.createElement("div", { "data-testid": "excalidraw-canvas" }, children),
-    MainMenu: Object.assign(
-      ({ children }: any) => React.createElement("div", null, children),
-      {
-        DefaultItems: {
-          SaveAsImage: () => null,
-          Export: () => null,
-          ToggleTheme: () => null,
-        },
-        Item: ({ children, onSelect }: any) =>
-          React.createElement("button", { onClick: onSelect }, children),
-      }
-    ),
-    convertToExcalidrawElements: (els: any[]) => els,
-  };
-});
-
-
-

@@ -4,7 +4,7 @@ Source of truth: docs/PRD.md. Read the relevant sections before every task.
 
 ## Stack (fixed, do not substitute)
 Tauri 2, Rust backend, React + TypeScript + Vite, Tailwind with custom design tokens,
-Radix UI, TanStack Table, React Flow + ELK.js, SQLite (rusqlite) + FTS5, Tree-sitter.
+Radix UI, TanStack Table, Mermaid, SQLite (rusqlite) + FTS5, Tree-sitter.
 
 ## Hard rules
 - Core analysis must work fully offline with no LLM. Never make it depend on AI.

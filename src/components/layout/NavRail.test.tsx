@@ -61,4 +61,14 @@ describe("NavRail Sidebar Component", () => {
     // But icon buttons with aria-label still exist
     expect(screen.getByRole("button", { name: "Overview" })).toBeInTheDocument();
   });
+
+  it("pins navigation right below the header with flex-1 on nav instead of justify-between gap", () => {
+    const { container } = render(
+      <NavRail activeView="overview" onSelectView={vi.fn()} isCollapsed={false} />
+    );
+    const aside = screen.getByTestId("app-sidebar");
+    const nav = container.querySelector("nav");
+    expect(aside.className).not.toContain("justify-between");
+    expect(nav?.className).toContain("flex-1");
+  });
 });

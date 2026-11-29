@@ -1,9 +1,49 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::core::parser::ParserLimits;
 use crate::core::store::projects::{create_or_get_project, get_project_by_id, list_projects, update_project_settings, Project};
 use crate::AppState;
+
+/// Verifies that an optional frontend-supplied `project_path` matches the registered
+/// `root_path` for `project_id` in SQLite, returning the trusted root path.
+pub(crate) fn resolve_verified_project_root(
+    conn: &rusqlite::Connection,
+    project_id: i64,
+    provided_path: &str,
+) -> Result<PathBuf, String> {
+    let project = get_project_by_id(conn, project_id).map_err(|e| e.to_string())?;
+    let expected_root = PathBuf::from(&project.root_path);
+    let trimmed = provided_path.trim();
+    if !trimmed.is_empty() && Path::new(trimmed) != expected_root.as_path() {
+        let canonical_expected = expected_root
+            .canonicalize()
+            .map_err(|e| format!("Invalid stored project root: {}", e))?;
+        let canonical_req = Path::new(trimmed)
+            .canonicalize()
+            .map_err(|_| "Security violation: invalid project_path".to_string())?;
+        if canonical_req != canonical_expected {
+            return Err("Security violation: project_path does not match registered project root".to_string());
+        }
+    }
+    Ok(expected_root)
+}
+
+/// Reads a bounded UTF-8 source file while skipping oversized or binary files cleanly.
+pub(crate) fn read_bounded_utf8_file(abs_path: &Path) -> Option<String> {
+    let max_file_size = ParserLimits::default().max_file_size_bytes as u64;
+    let meta = fs::metadata(abs_path).ok()?;
+    if !meta.is_file() || meta.len() > max_file_size {
+        return None;
+    }
+    let bytes = fs::read(abs_path).ok()?;
+    if bytes.contains(&0) {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
 
 #[tauri::command]
 pub async fn select_and_open_project(

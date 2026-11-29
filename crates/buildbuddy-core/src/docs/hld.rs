@@ -119,7 +119,7 @@ impl HighLevelDesignGenerator {
 
         let external_deps: Vec<String> = {
             let mut stmt = conn.prepare(
-                "SELECT package_name FROM manifest_dependencies WHERE project_id = ?1 AND dependency_type = 'runtime' ORDER BY package_name ASC LIMIT 10",
+                "SELECT package_name FROM manifest_dependencies WHERE project_id = ?1 AND dependency_type = 'direct' ORDER BY package_name ASC LIMIT 10",
             )?;
             let rows = stmt.query_map(params![project_id], |r| r.get(0))?;
             rows.collect::<Result<Vec<_>>>()?
@@ -209,7 +209,7 @@ impl HighLevelDesignGenerator {
         };
 
         let external_deps: Vec<String> = {
-            let mut stmt = conn.prepare("SELECT package_name FROM manifest_dependencies WHERE project_id = ?1 AND dependency_type = 'runtime' ORDER BY package_name ASC LIMIT 3")?;
+            let mut stmt = conn.prepare("SELECT package_name FROM manifest_dependencies WHERE project_id = ?1 AND dependency_type = 'direct' ORDER BY package_name ASC LIMIT 3")?;
             let rows = stmt.query_map(params![project_id], |r| r.get(0))?;
             rows.collect::<Result<Vec<_>>>().unwrap_or_default()
         };

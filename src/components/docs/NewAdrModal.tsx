@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { Textarea } from "@/components/ui/Textarea";
 import {
   Dialog,
   DialogContent,
@@ -137,19 +140,19 @@ ${consequences.trim() || "No specific negative trade-offs identified at this sta
               <label htmlFor="adr-number" className="block text-meta font-medium text-text-secondary mb-1">
                 Number
               </label>
-              <input
+              <Input
                 id="adr-number"
                 type="text"
                 value={adrNumber}
                 onChange={(e) => setAdrNumber(e.target.value)}
-                className="w-full h-8 px-2.5 bg-canvas border border-border-default rounded-sm font-mono text-body text-text-primary focus:border-border-focus focus:outline-none"
+                className="h-8 bg-canvas font-mono"
               />
             </div>
             <div>
               <label htmlFor="adr-title" className="block text-meta font-medium text-text-secondary mb-1">
                 ADR Title <span className="text-status-danger-text">*</span>
               </label>
-              <input
+              <Input
                 id="adr-title"
                 type="text"
                 required
@@ -157,7 +160,7 @@ ${consequences.trim() || "No specific negative trade-offs identified at this sta
                 placeholder="e.g. Use SQLite with FTS5 for Codebase Intelligence"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full h-8 px-2.5 bg-canvas border border-border-default rounded-sm text-body text-text-primary placeholder:text-text-muted focus:border-border-focus focus:outline-none"
+                className="h-8 bg-canvas"
               />
             </div>
           </div>
@@ -167,17 +170,17 @@ ${consequences.trim() || "No specific negative trade-offs identified at this sta
             <label htmlFor="adr-status" className="block text-meta font-medium text-text-secondary mb-1">
               Decision Status
             </label>
-            <select
+            <Select
               id="adr-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as AdrStatus)}
-              className="w-full h-8 px-2.5 bg-canvas border border-border-default rounded-sm text-body text-text-primary focus:border-border-focus focus:outline-none cursor-pointer"
+              className="bg-canvas"
             >
               <option value="Proposed">Proposed</option>
               <option value="Accepted">Accepted</option>
               <option value="Deprecated">Deprecated</option>
               <option value="Superseded">Superseded</option>
-            </select>
+            </Select>
           </div>
 
           {/* Context */}
@@ -185,14 +188,14 @@ ${consequences.trim() || "No specific negative trade-offs identified at this sta
             <label htmlFor="adr-context" className="block text-meta font-medium text-text-secondary mb-1">
               Context & Problem Statement <span className="text-status-danger-text">*</span>
             </label>
-            <textarea
+            <Textarea
               id="adr-context"
               required
               rows={3}
               placeholder="What is the context, architectural constraint, or technical problem being addressed?"
               value={context}
               onChange={(e) => setContext(e.target.value)}
-              className="w-full p-2.5 bg-canvas border border-border-default rounded-sm text-body text-text-primary placeholder:text-text-muted focus:border-border-focus focus:outline-none resize-y"
+              className="bg-canvas resize-y"
             />
           </div>
 
@@ -201,14 +204,14 @@ ${consequences.trim() || "No specific negative trade-offs identified at this sta
             <label htmlFor="adr-decision" className="block text-meta font-medium text-text-secondary mb-1">
               Decision Outcome <span className="text-status-danger-text">*</span>
             </label>
-            <textarea
+            <Textarea
               id="adr-decision"
               required
               rows={3}
               placeholder="What architecture choice was made? What concrete design, pattern, or dependency is chosen?"
               value={decision}
               onChange={(e) => setDecision(e.target.value)}
-              className="w-full p-2.5 bg-canvas border border-border-default rounded-sm text-body text-text-primary placeholder:text-text-muted focus:border-border-focus focus:outline-none resize-y"
+              className="bg-canvas resize-y"
             />
           </div>
 
@@ -217,13 +220,13 @@ ${consequences.trim() || "No specific negative trade-offs identified at this sta
             <label htmlFor="adr-consequences" className="block text-meta font-medium text-text-secondary mb-1">
               Consequences & Trade-offs
             </label>
-            <textarea
+            <Textarea
               id="adr-consequences"
               rows={3}
               placeholder="What are the trade-offs, positive benefits, and operational consequences?"
               value={consequences}
               onChange={(e) => setConsequences(e.target.value)}
-              className="w-full p-2.5 bg-canvas border border-border-default rounded-sm text-body text-text-primary placeholder:text-text-muted focus:border-border-focus focus:outline-none resize-y"
+              className="bg-canvas resize-y"
             />
           </div>
         </form>

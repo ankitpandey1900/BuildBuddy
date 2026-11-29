@@ -15,8 +15,6 @@ import {
   ArrowDown,
   FileCode,
   Filter,
-  ExternalLink,
-  X,
   AlertTriangle,
   GitBranch,
   Layers,
@@ -33,6 +31,9 @@ import { Toolbar, ToolbarGroup } from "@/components/ui/Toolbar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Kbd } from "@/components/ui/Kbd";
 import { Popover } from "@/components/ui/Popover";
+import { Select } from "@/components/ui/Select";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { SymbolDossierDrawer } from "./SymbolDossierDrawer";
 
 export interface CodeIntelligenceViewProps {
   projectId?: number | null;
@@ -377,13 +378,12 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           return (
             <div className="flex items-center justify-center gap-1">
               <span
-                className={`tabular-nums text-caption font-mono font-medium ${
-                  isHigh
-                    ? "text-status-danger-text"
-                    : isMedium
+                className={`tabular-nums text-caption font-mono font-medium ${isHigh
+                  ? "text-status-danger-text"
+                  : isMedium
                     ? "text-status-warning-text"
                     : "text-text-secondary"
-                }`}
+                  }`}
               >
                 {val}
               </span>
@@ -404,9 +404,8 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           const count = info.getValue();
           return (
             <span
-              className={`tabular-nums text-caption text-center block ${
-                count > 0 ? "text-text-primary font-medium" : "text-text-muted"
-              }`}
+              className={`tabular-nums text-caption text-center block ${count > 0 ? "text-text-primary font-medium" : "text-text-muted"
+                }`}
             >
               {count}
             </span>
@@ -420,9 +419,8 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           const count = info.getValue();
           return (
             <span
-              className={`tabular-nums text-caption text-center block ${
-                count > 0 ? "text-text-primary font-medium" : "text-text-muted"
-              }`}
+              className={`tabular-nums text-caption text-center block ${count > 0 ? "text-text-primary font-medium" : "text-text-muted"
+                }`}
             >
               {count}
             </span>
@@ -541,6 +539,18 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         return next;
       });
     } else if (e.key === "Enter") {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        tag === "BUTTON" ||
+        target?.isContentEditable ||
+        target?.closest('[role="dialog"]')
+      ) {
+        return;
+      }
       e.preventDefault();
       const current = selectedRecord || rows[selectedIndex]?.original;
       if (current && onNavigateToFileLine) {
@@ -557,10 +567,16 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
   // Global keydown for "/" shortcut to focus search
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
+      const active = document.activeElement as HTMLElement | null;
+      const activeTag = active?.tagName;
       if (
         e.key === "/" &&
-        document.activeElement !== searchInputRef.current &&
-        document.activeElement?.tagName !== "INPUT"
+        active !== searchInputRef.current &&
+        activeTag !== "INPUT" &&
+        activeTag !== "TEXTAREA" &&
+        activeTag !== "SELECT" &&
+        !active?.isContentEditable &&
+        !document.querySelector('[role="dialog"]')
       ) {
         e.preventDefault();
         searchInputRef.current?.focus();
@@ -569,9 +585,6 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
     window.addEventListener("keydown", onGlobalKey);
     return () => window.removeEventListener("keydown", onGlobalKey);
   }, []);
-
-  const fieldClass =
-    "bg-elevated border border-border-default rounded-sm px-2 py-1 text-caption text-text-primary focus-ring w-full";
 
   // Check how many custom filters are applied
   const activeCustomFilterCount = useMemo(() => {
@@ -618,23 +631,23 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
       </div>
       <label className="flex flex-col gap-1 text-text-muted">
         Language
-        <select
+        <Select
+          size="sm"
           value={languageFilter}
           onChange={(e) => setLanguageFilter(e.target.value)}
-          className={fieldClass}
           data-testid="filter-language"
         >
           <option value="all">All Languages</option>
           <option value="typescript">TypeScript / JS</option>
           <option value="python">Python</option>
-        </select>
+        </Select>
       </label>
       <label className="flex flex-col gap-1 text-text-muted">
         Kind
-        <select
+        <Select
+          size="sm"
           value={kindFilter}
           onChange={(e) => setKindFilter(e.target.value)}
-          className={fieldClass}
           data-testid="filter-kind"
         >
           <option value="all">All Kinds</option>
@@ -644,38 +657,37 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           <option value="interface">Interface</option>
           <option value="variable">Variable</option>
           <option value="constant">Constant</option>
-        </select>
+        </Select>
       </label>
       <label className="flex flex-col gap-1 text-text-muted">
         Path prefix
-        <input
-          type="text"
+        <SearchInput
+          size="sm"
           placeholder="e.g. src/"
           value={pathPrefix}
           onChange={(e) => setPathPrefix(e.target.value)}
-          className={fieldClass}
+          onClear={() => setPathPrefix("")}
           data-testid="filter-path-prefix"
         />
       </label>
       <label className="flex flex-col gap-1 text-text-muted">
         Minimum complexity
-        <select
+        <Select
+          size="sm"
           value={minComplexity}
           onChange={(e) =>
             setMinComplexity(e.target.value === "all" ? "all" : Number(e.target.value))
           }
-          className={fieldClass}
           data-testid="filter-min-complexity"
         >
           <option value="all">All</option>
           <option value="2">≥ 2</option>
           <option value="5">≥ 5</option>
           <option value="10">≥ 10 (Hotspot)</option>
-        </select>
+        </Select>
       </label>
       <label className="flex items-center gap-2 text-text-secondary cursor-pointer">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={isExportedOnly}
           onChange={(e) => setIsExportedOnly(e.target.checked)}
           data-testid="filter-exported"
@@ -683,8 +695,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         Exported only
       </label>
       <label className="flex items-center gap-2 text-text-secondary cursor-pointer">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={hasErrorHandlingOnly}
           onChange={(e) => setHasErrorHandlingOnly(e.target.checked)}
           data-testid="filter-error-handling"
@@ -692,8 +703,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         Has error handling
       </label>
       <label className="flex items-center gap-2 text-text-secondary cursor-pointer">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={hasSideEffectsOnly}
           onChange={(e) => setHasSideEffectsOnly(e.target.checked)}
           data-testid="filter-side-effects"
@@ -716,11 +726,10 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           {/* Card 1: Symbol Scale */}
           <div
             onClick={() => handleSelectPerspective("all")}
-            className={`p-3 rounded border transition-colors cursor-pointer ${
-              activePerspective === "all"
-                ? "bg-elevated border-border-strong shadow-xs"
-                : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
-            }`}
+            className={`p-3 rounded border transition-colors cursor-pointer ${activePerspective === "all"
+              ? "bg-elevated border-border-strong shadow-xs"
+              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
+              }`}
             data-testid="kpi-card-total"
             title="Click to view all symbols"
           >
@@ -739,22 +748,16 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           {/* Card 2: Complexity Hotspots */}
           <div
             onClick={() => handleSelectPerspective("hotspots")}
-            className={`p-3 rounded border transition-colors cursor-pointer ${
-              activePerspective === "hotspots"
-                ? "bg-elevated border-status-warning-text/40 shadow-xs"
-                : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
-            }`}
+            className={`p-3 rounded border transition-colors cursor-pointer ${activePerspective === "hotspots"
+              ? "bg-elevated border-border-strong"
+              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
+              }`}
             data-testid="kpi-card-hotspots"
             title="Click to isolate high-complexity functions needing refactoring or testing"
           >
             <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-              <span className="flex items-center gap-1.5">
-                <span>Complexity Hotspots</span>
-                {stats.hotspots > 0 && (
-                  <span className="w-2 h-2 rounded-full bg-status-danger-text inline-block" />
-                )}
-              </span>
-              <AlertTriangle className="w-3.5 h-3.5 text-status-warning-text" />
+              <span>Complexity Hotspots</span>
+              <AlertTriangle className="w-3.5 h-3.5 text-text-muted" />
             </div>
             <div className="mt-1 text-xl font-mono font-bold text-text-primary tabular-nums flex items-baseline gap-2">
               <span>{stats.hotspots}</span>
@@ -794,11 +797,10 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           {/* Card 4: Public Surface & I/O */}
           <div
             onClick={() => handleSelectPerspective("exports")}
-            className={`p-3 rounded border transition-colors cursor-pointer ${
-              activePerspective === "exports"
-                ? "bg-elevated border-border-strong shadow-xs"
-                : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
-            }`}
+            className={`p-3 rounded border transition-colors cursor-pointer ${activePerspective === "exports"
+              ? "bg-elevated border-border-strong shadow-xs"
+              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
+              }`}
             data-testid="kpi-card-exports"
             title="Click to view exported module API surface"
           >
@@ -826,91 +828,74 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
               placeholder='Search symbols with FTS ("/" to focus)...'
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onClear={() => setSearchQuery("")}
               size="sm"
               data-testid="symbol-search-input"
-              suffix={
-                searchQuery ? (
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="text-text-muted hover:text-text-primary"
-                    title="Clear search"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                ) : (
-                  <Kbd>/</Kbd>
-                )
-              }
+              suffix={<Kbd>/</Kbd>}
             />
           </div>
 
           {/* Instant Perspective Pills (1-Click Filters) */}
-          <div className="flex items-center gap-1 overflow-x-auto py-0.5" data-testid="perspective-pills">
+          <div className="flex items-center gap-1 overflow-x-auto py-0.5 max-w-full" data-testid="perspective-pills">
             <button
               onClick={() => handleSelectPerspective("all")}
-              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
-                activePerspective === "all"
-                  ? "bg-elevated text-text-primary border border-border-strong"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
+              className={`px-2.5 py-1 rounded text-caption font-medium whitespace-nowrap shrink-0 transition-colors ${activePerspective === "all"
+                ? "bg-elevated text-text-primary border border-border-strong"
+                : "text-text-secondary hover:text-text-primary hover:bg-hover"
+                }`}
             >
               All
             </button>
             <button
               onClick={() => handleSelectPerspective("hotspots")}
-              className={`px-2.5 py-1 rounded text-caption font-medium flex items-center gap-1.5 transition-colors ${
-                activePerspective === "hotspots"
-                  ? "bg-status-danger-bg text-status-danger-text border border-status-danger-text/40"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
+              className={`px-2.5 py-1 rounded text-caption font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors ${activePerspective === "hotspots"
+                ? "bg-elevated text-text-primary border border-border-strong font-semibold"
+                : "text-text-secondary hover:text-text-primary hover:bg-hover"
+                }`}
             >
               <Zap className="w-3 h-3" />
               Hotspots (CC ≥ 10)
               {stats.hotspots > 0 && (
-                <span className="text-micro font-mono bg-status-danger-text/10 px-1 rounded">
+                <span className="text-micro font-mono bg-elevated px-1 rounded border border-border-subtle">
                   {stats.hotspots}
                 </span>
               )}
             </button>
             <button
               onClick={() => handleSelectPerspective("functions")}
-              className={`px-2.5 py-1 rounded text-caption font-medium flex items-center gap-1.5 transition-colors ${
-                activePerspective === "functions"
-                  ? "bg-elevated text-text-primary border border-border-strong"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
+              className={`px-2.5 py-1 rounded text-caption font-medium flex items-center gap-1.5 transition-colors ${activePerspective === "functions"
+                ? "bg-elevated text-text-primary border border-border-strong"
+                : "text-text-secondary hover:text-text-primary hover:bg-hover"
+                }`}
             >
               <Code className="w-3 h-3" />
               Functions
             </button>
             <button
               onClick={() => handleSelectPerspective("classes")}
-              className={`px-2.5 py-1 rounded text-caption font-medium flex items-center gap-1.5 transition-colors ${
-                activePerspective === "classes"
-                  ? "bg-elevated text-text-primary border border-border-strong"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
+              className={`px-2.5 py-1 rounded text-caption font-medium flex items-center gap-1.5 transition-colors ${activePerspective === "classes"
+                ? "bg-elevated text-text-primary border border-border-strong"
+                : "text-text-secondary hover:text-text-primary hover:bg-hover"
+                }`}
             >
               <Layers className="w-3 h-3" />
               Classes & Types
             </button>
             <button
               onClick={() => handleSelectPerspective("exports")}
-              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
-                activePerspective === "exports"
-                  ? "bg-elevated text-text-primary border border-border-strong"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
+              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${activePerspective === "exports"
+                ? "bg-elevated text-text-primary border border-border-strong"
+                : "text-text-secondary hover:text-text-primary hover:bg-hover"
+                }`}
             >
               Exports
             </button>
             <button
               onClick={() => handleSelectPerspective("side_effects")}
-              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
-                activePerspective === "side_effects"
-                  ? "bg-elevated text-text-primary border border-border-strong"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
+              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${activePerspective === "side_effects"
+                ? "bg-elevated text-text-primary border border-border-strong"
+                : "text-text-secondary hover:text-text-primary hover:bg-hover"
+                }`}
             >
               Side Effects (I/O)
             </button>
@@ -939,8 +924,8 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           </Popover>
         </ToolbarGroup>
 
-        <div className="flex items-center gap-2">
-          <div className="text-caption text-text-muted tabular-nums" data-testid="result-count">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="text-caption text-text-muted tabular-nums whitespace-nowrap" data-testid="result-count">
             {isLoading
               ? "Loading..."
               : `${rows.length.toLocaleString()} symbol${rows.length === 1 ? "" : "s"}`}
@@ -1022,22 +1007,21 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
                               header.id === "name"
                                 ? "24%"
                                 : header.id === "kind"
-                                ? "10%"
-                                : header.id === "file"
-                                ? "26%"
-                                : header.id === "line"
-                                ? "8%"
-                                : header.id === "complexity"
-                                ? "10%"
-                                : header.id === "callers"
-                                ? "7%"
-                                : header.id === "callees"
-                                ? "7%"
-                                : "14%",
+                                  ? "10%"
+                                  : header.id === "file"
+                                    ? "26%"
+                                    : header.id === "line"
+                                      ? "8%"
+                                      : header.id === "complexity"
+                                        ? "10%"
+                                        : header.id === "callers"
+                                          ? "7%"
+                                          : header.id === "callees"
+                                            ? "7%"
+                                            : "14%",
                           }}
-                          className={`py-2 px-3 font-medium ${
-                            canSort ? "cursor-pointer hover:text-text-primary hover:bg-hover" : ""
-                          }`}
+                          className={`py-2 px-3 font-medium ${canSort ? "cursor-pointer hover:text-text-primary hover:bg-hover" : ""
+                            }`}
                         >
                           <div className="flex items-center gap-1.5">
                             {flexRender(
@@ -1101,11 +1085,10 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
                         height: `${virtualRow.size}px`,
                         transform: `translateY(${virtualRow.start}px)`,
                       }}
-                      className={`h-9 border-b border-border-subtle cursor-pointer transition-colors ${
-                        isSelected
-                          ? "bg-accent-subtle text-text-primary"
-                          : "hover:bg-hover text-text-secondary"
-                      }`}
+                      className={`h-9 border-b border-border-subtle cursor-pointer transition-colors ${isSelected
+                        ? "bg-accent-subtle text-text-primary"
+                        : "hover:bg-hover text-text-secondary"
+                        }`}
                       data-testid={`symbol-row-${virtualRow.index}`}
                     >
                       {row.getVisibleCells().map((cell) => (
@@ -1116,18 +1099,18 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
                               cell.column.id === "name"
                                 ? "24%"
                                 : cell.column.id === "kind"
-                                ? "10%"
-                                : cell.column.id === "file"
-                                ? "26%"
-                                : cell.column.id === "line"
-                                ? "8%"
-                                : cell.column.id === "complexity"
-                                ? "10%"
-                                : cell.column.id === "callers"
-                                ? "7%"
-                                : cell.column.id === "callees"
-                                ? "7%"
-                                : "14%",
+                                  ? "10%"
+                                  : cell.column.id === "file"
+                                    ? "26%"
+                                    : cell.column.id === "line"
+                                      ? "8%"
+                                      : cell.column.id === "complexity"
+                                        ? "10%"
+                                        : cell.column.id === "callers"
+                                          ? "7%"
+                                          : cell.column.id === "callees"
+                                            ? "7%"
+                                            : "14%",
                           }}
                           className="py-1.5 px-3 truncate text-xs align-middle"
                         >
@@ -1147,178 +1130,12 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
 
         {/* Selected Symbol Intelligence Dossier (Split Drawer / Inspector) */}
         {!isLoading && !error && selectedRecord && showDetailDrawer && (
-          <div
-            className="border-t border-border-default bg-surface flex flex-col max-h-56 overflow-hidden flex-shrink-0"
-            data-testid="symbol-detail-drawer"
-          >
-            {/* Dossier Header */}
-            <div className="flex items-center justify-between px-3 py-1.5 border-b border-border-subtle bg-elevated/40 text-caption font-sans">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-micro uppercase font-mono font-bold text-text-muted">
-                  Symbol Dossier
-                </span>
-                <span className="text-text-muted">•</span>
-                <Badge variant="neutral" size="sm">
-                  {selectedRecord.kind}
-                </Badge>
-                <span
-                  className="font-mono font-semibold text-text-primary truncate"
-                  data-testid="dossier-symbol-title"
-                  title={selectedRecord.name}
-                >
-                  Symbol: {selectedRecord.parent_name ? `${selectedRecord.parent_name}.${selectedRecord.name}` : selectedRecord.name}
-                </span>
-                <Badge variant={selectedRecord.confidence} size="sm">
-                  {selectedRecord.confidence}
-                </Badge>
-                <span className="text-text-muted text-micro font-mono truncate">
-                  {selectedRecord.file_path}:{selectedRecord.start_line}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() =>
-                    onNavigateToFileLine?.(selectedRecord.file_path, selectedRecord.start_line)
-                  }
-                  icon={<ExternalLink className="w-3 h-3" />}
-                  data-testid="dossier-jump-btn"
-                >
-                  Jump to Code
-                </Button>
-                <button
-                  onClick={() => setShowDetailDrawer(false)}
-                  className="p-1 text-text-muted hover:text-text-primary rounded transition-colors"
-                  title="Close Preview Drawer"
-                  data-testid="close-detail-drawer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Dossier Grid Body */}
-            <div className="p-3 overflow-y-auto grid grid-cols-1 md:grid-cols-3 gap-3 text-caption font-sans">
-              {/* Column 1: Signature & Docstring */}
-              <div className="flex flex-col gap-1.5 md:col-span-1 min-w-0">
-                <span className="text-micro font-mono uppercase text-text-muted">Signature & Purpose</span>
-                <div className="bg-canvas border border-border-subtle rounded p-2 text-micro font-mono text-text-primary overflow-x-auto whitespace-pre max-h-16">
-                  {selectedRecord.signature || `${selectedRecord.kind} ${selectedRecord.name}`}
-                </div>
-                <div className="text-caption text-text-secondary text-xs line-clamp-2" title={selectedRecord.docstring || ""}>
-                  {selectedRecord.docstring ? (
-                    selectedRecord.docstring
-                  ) : (
-                    <span className="text-text-muted italic">No inline documentation comment.</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Column 2: Complexity & Risk Assessment */}
-              <div className="flex flex-col gap-1.5 md:col-span-1">
-                <span className="text-micro font-mono uppercase text-text-muted">Complexity & Health</span>
-                <div className="bg-canvas border border-border-subtle rounded p-2 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`font-mono text-base font-bold ${
-                        (selectedRecord.complexity ?? 0) >= 10
-                          ? "text-status-danger-text"
-                          : (selectedRecord.complexity ?? 0) >= 5
-                          ? "text-status-warning-text"
-                          : "text-status-success-text"
-                      }`}
-                    >
-                      CC {selectedRecord.complexity ?? "—"}
-                    </span>
-                    <span className="text-micro text-text-muted">
-                      {(selectedRecord.complexity ?? 0) >= 10
-                        ? "High branch density"
-                        : (selectedRecord.complexity ?? 0) >= 5
-                        ? "Moderate branching"
-                        : "Linear flow"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    {selectedRecord.is_exported && (
-                      <Badge variant="neutral" size="sm">
-                        Exported
-                      </Badge>
-                    )}
-                    {selectedRecord.has_side_effects && (
-                      <Badge variant="neutral" size="sm">
-                        Side Effects
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 text-micro text-text-muted">
-                  <span>Lines: {selectedRecord.start_line} – {selectedRecord.end_line}</span>
-                  <span>•</span>
-                  <span>
-                    {selectedRecord.has_error_handling ? "Handled Errors" : "No Error Blocks"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Column 3: Call Graph Fan-in / Fan-out */}
-              <div className="flex flex-col gap-1.5 md:col-span-1 min-w-0">
-                <span className="text-micro font-mono uppercase text-text-muted">
-                  Call Graph Relationships
-                </span>
-                <div className="flex flex-col gap-1 text-xs">
-                  <div className="flex items-center gap-1.5 overflow-hidden">
-                    <span className="text-text-muted text-micro w-14 flex-shrink-0">Callers:</span>
-                    {selectedRecord.callers && selectedRecord.callers.length > 0 ? (
-                      <div className="flex items-center gap-1 overflow-x-auto truncate">
-                        {selectedRecord.callers.slice(0, 3).map((caller) => (
-                          <button
-                            key={caller}
-                            onClick={() => setSearchQuery(caller)}
-                            className="bg-elevated hover:bg-hover border border-border-subtle rounded px-1.5 py-0.2 text-micro font-mono text-text-primary"
-                            title={`Click to filter by ${caller}`}
-                          >
-                            @{caller}
-                          </button>
-                        ))}
-                        {selectedRecord.callers.length > 3 && (
-                          <span className="text-micro text-text-muted">
-                            +{selectedRecord.callers.length - 3}
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-text-muted italic text-micro">None detected</span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5 overflow-hidden">
-                    <span className="text-text-muted text-micro w-14 flex-shrink-0">Callees:</span>
-                    {selectedRecord.callees && selectedRecord.callees.length > 0 ? (
-                      <div className="flex items-center gap-1 overflow-x-auto truncate">
-                        {selectedRecord.callees.slice(0, 3).map((callee) => (
-                          <button
-                            key={callee}
-                            onClick={() => setSearchQuery(callee)}
-                            className="bg-elevated hover:bg-hover border border-border-subtle rounded px-1.5 py-0.2 text-micro font-mono text-text-primary"
-                            title={`Click to filter by ${callee}`}
-                          >
-                            @{callee}
-                          </button>
-                        ))}
-                        {selectedRecord.callees.length > 3 && (
-                          <span className="text-micro text-text-muted">
-                            +{selectedRecord.callees.length - 3}
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-text-muted italic text-micro">None detected</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <SymbolDossierDrawer
+            record={selectedRecord}
+            onFilterBySymbol={setSearchQuery}
+            onNavigateToFileLine={onNavigateToFileLine}
+            onClose={() => setShowDetailDrawer(false)}
+          />
         )}
       </div>
 

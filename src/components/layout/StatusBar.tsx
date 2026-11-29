@@ -1,5 +1,6 @@
 import React from "react";
 import { HardDrive, CheckCircle2 } from "lucide-react";
+import { Kbd } from "@/components/ui/Kbd";
 import type { FileRecord, Project } from "@/types/ipc";
 
 interface StatusBarProps {
@@ -39,22 +40,22 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       {/* Center: Quick Keyboard Navigation Hints */}
       <div className="hidden lg:flex items-center gap-3 text-[11px] text-text-muted">
         <span className="flex items-center gap-1">
-          <kbd className="px-1 py-0.2 rounded bg-subtle border border-border-subtle font-mono text-[10px]">Ctrl+K</kbd>
+          <Kbd className="px-1 py-0 text-[10px] font-mono">Ctrl+K</Kbd>
           <span>Palette</span>
         </span>
         <span className="flex items-center gap-1">
-          <kbd className="px-1 py-0.2 rounded bg-subtle border border-border-subtle font-mono text-[10px]">Ctrl+B</kbd>
+          <Kbd className="px-1 py-0 text-[10px] font-mono">Ctrl+B</Kbd>
           <span>Nav</span>
         </span>
         <span className="flex items-center gap-1">
-          <kbd className="px-1 py-0.2 rounded bg-subtle border border-border-subtle font-mono text-[10px]">Ctrl+I</kbd>
+          <Kbd className="px-1 py-0 text-[10px] font-mono">Ctrl+I</Kbd>
           <span>Inspector</span>
         </span>
       </div>
 
       <div className="flex items-center gap-3">
         {isScanning ? (
-          <span className="text-accent animate-pulse">Analyzing codebase...</span>
+          <span className="text-text-primary font-medium">Analyzing codebase...</span>
         ) : (
           <div className="flex items-center gap-1 text-status-success-text font-medium">
             <CheckCircle2 className="w-3 h-3" />

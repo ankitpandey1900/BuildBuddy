@@ -6,6 +6,20 @@ export interface MarkdownRendererProps {
   theme?: "dark" | "light";
 }
 
+function isSafeHref(rawHref: string): boolean {
+  const trimmed = rawHref.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("#") || trimmed.startsWith("/")) return true;
+  // Relative paths without explicit URI scheme are safe
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return true;
+  const lower = trimmed.toLowerCase();
+  return (
+    lower.startsWith("http://") ||
+    lower.startsWith("https://") ||
+    lower.startsWith("mailto:")
+  );
+}
+
 // Inline formatting parser: handles **bold**, *italic*, `code`, and [links](url)
 function renderInlineFormatting(text: string): React.ReactNode {
   // Split by inline code: `...`
@@ -43,6 +57,13 @@ function renderInlineFormatting(text: string): React.ReactNode {
               {linkParts.map((lPart, k) => {
                 const linkMatch = lPart.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
                 if (linkMatch) {
+                  if (!isSafeHref(linkMatch[2])) {
+                    return (
+                      <span key={k} className="text-text-muted underline decoration-dotted">
+                        {linkMatch[1]}
+                      </span>
+                    );
+                  }
                   return (
                     <a
                       key={k}
@@ -66,7 +87,7 @@ function renderInlineFormatting(text: string): React.ReactNode {
 }
 
 // Block parser: parses text into paragraphs, headings, tables, code blocks, and lists
-function renderMarkdownBlocks(markdown: string): React.ReactNode {
+function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"): React.ReactNode {
   const lines = markdown.split("\n");
   const elements: React.ReactNode[] = [];
   let i = 0;
@@ -140,7 +161,7 @@ function renderMarkdownBlocks(markdown: string): React.ReactNode {
       if (lang === "mermaid") {
         elements.push(
           <div key={`mermaid-${i}`} className="my-4 rounded-lg bg-surface border border-border-default p-2 overflow-hidden shadow-xs">
-            <MermaidViewer code={codeContent} />
+            <MermaidViewer code={codeContent} theme={theme} />
           </div>
         );
         continue;
@@ -386,7 +407,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, the
           return <MermaidViewer key={idx} code={part.content} title={part.title} theme={theme} />;
         }
 
-        return <div key={idx}>{renderMarkdownBlocks(part.content)}</div>;
+        return <div key={idx}>{renderMarkdownBlocks(part.content, theme)}</div>;
       })}
     </div>
   );

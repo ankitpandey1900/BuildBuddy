@@ -50,7 +50,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           </button>
         )}
 
-        {suffix && !onClear && (
+        {suffix && !(hasValue && onClear) && (
           <span className="absolute right-2 flex items-center text-text-muted pointer-events-none">
             {suffix}
           </span>

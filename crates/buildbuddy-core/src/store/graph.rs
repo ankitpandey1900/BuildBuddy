@@ -344,11 +344,11 @@ impl GraphStore {
 
     pub fn get_package_inventory(conn: &Connection, project_id: i64) -> Result<Vec<PackageInventoryItem>> {
         let mut stmt = conn.prepare(
-            "SELECT md.name, md.version_spec, md.dep_type, f.relative_path
+            "SELECT md.package_name, md.version_spec, md.dependency_type, f.relative_path
              FROM manifest_dependencies md
-             JOIN files f ON f.id = md.file_id
+             JOIN files f ON f.id = md.manifest_file_id
              WHERE md.project_id = ?1
-             ORDER BY md.name ASC, f.relative_path ASC",
+             ORDER BY md.package_name ASC, f.relative_path ASC",
         )?;
 
         let mut manifest_map: std::collections::HashMap<String, (Option<String>, String, String)> = std::collections::HashMap::new();
@@ -382,7 +382,22 @@ impl GraphStore {
 
         for r in imp_rows {
             let (target_mod, source_file) = r?;
-            let root_name = if target_mod.starts_with('@') {
+            let is_python = source_file.ends_with(".py")
+                || source_file.ends_with(".pyw")
+                || source_file.ends_with(".pyi");
+            let root_name = if is_python {
+                let top = target_mod.split('.').next().unwrap_or(&target_mod);
+                if manifest_map.contains_key(top) {
+                    top.to_string()
+                } else {
+                    let hyphenated = top.replace('_', "-");
+                    if manifest_map.contains_key(&hyphenated) {
+                        hyphenated
+                    } else {
+                        top.to_string()
+                    }
+                }
+            } else if target_mod.starts_with('@') {
                 let parts: Vec<&str> = target_mod.split('/').collect();
                 if parts.len() >= 2 {
                     format!("{}/{}", parts[0], parts[1])
@@ -838,5 +853,46 @@ mod tests {
         // Also test Windows backslash matching
         let intel_win = GraphStore::get_file_intelligence(&conn, project_id, "apps\\api\\src\\app\\api\\academies\\[id]\\route.ts").unwrap();
         assert!(intel_win.is_some());
+    }
+
+    #[test]
+    fn test_get_package_inventory_schema_and_python_dotted() {
+        let conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let project_id = create_or_get_project(&conn, "/tmp/py-inv", "py-inv").unwrap().id;
+
+        conn.execute(
+            "INSERT INTO files (id, project_id, relative_path, file_name, extension, size_bytes, content_hash, status)
+             VALUES (10, ?1, 'requirements.txt', 'requirements.txt', 'txt', 32, 'h1', 'parsed'),
+                    (11, ?1, 'app/main.py', 'main.py', 'py', 64, 'h2', 'parsed')",
+            params![project_id],
+        ).unwrap();
+
+        conn.execute(
+            "INSERT INTO manifest_dependencies (project_id, manifest_file_id, package_name, version_spec, dependency_type)
+             VALUES (?1, 10, 'fastapi', '>=0.110.0', 'direct'),
+                    (?1, 10, 'uvicorn', '>=0.29.0', 'direct')",
+            params![project_id],
+        ).unwrap();
+
+        conn.execute(
+            "INSERT INTO source_evidence (id, project_id, file_path, start_line, end_line, start_column, end_column, snippet, confidence, evidence_type)
+             VALUES (99, ?1, 'app/main.py', 1, 1, 0, 0, 'from fastapi.responses import JSONResponse', 'static', 'import_stmt')",
+            params![project_id],
+        ).unwrap();
+
+        conn.execute(
+            "INSERT INTO import_edges (project_id, source_file_id, target_file_id, target_module, imported_name, is_type_only, line_number, resolution_status, source_evidence_id)
+             VALUES (?1, 11, NULL, 'fastapi.responses', 'JSONResponse', 0, 1, 'external', 99)",
+            params![project_id],
+        ).unwrap();
+
+        let inv = GraphStore::get_package_inventory(&conn, project_id).unwrap();
+        assert_eq!(inv.len(), 2);
+        let fastapi = inv.iter().find(|p| p.name == "fastapi").unwrap();
+        assert_eq!(fastapi.dep_type, "direct");
+        assert_eq!(fastapi.manifest_file, "requirements.txt");
+        assert_eq!(fastapi.usage_count, 1);
+        assert_eq!(fastapi.usage_files, vec!["app/main.py"]);
     }
 }

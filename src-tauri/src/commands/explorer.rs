@@ -30,6 +30,7 @@ pub async fn get_files(
     project_id: i64,
     search: Option<String>,
     extension: Option<String>,
+    status: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Vec<FileRecord>, String> {
     let conn = state.conn().map_err(|e| e.to_string())?;
@@ -38,6 +39,7 @@ pub async fn get_files(
         project_id,
         search.as_deref(),
         extension.as_deref(),
+        status.as_deref(),
     ).map_err(|e| e.to_string())
 }
 
@@ -59,6 +61,10 @@ pub async fn read_file_content(
     let conn = state.conn().map_err(|e| e.to_string())?;
     let project = get_project_by_id(&conn, project_id).map_err(|e| e.to_string())?;
 
+    if relative_path.trim().is_empty() {
+        return Err("File path must not be empty".to_string());
+    }
+
     let root_path = PathBuf::from(&project.root_path);
     let target_path = root_path.join(&relative_path);
 
@@ -72,6 +78,10 @@ pub async fn read_file_content(
 
     if !canonical_target.starts_with(&canonical_root) {
         return Err("Security violation: path traversal outside project root is forbidden".to_string());
+    }
+
+    if !canonical_target.is_file() {
+        return Err("Target path is not a regular file".to_string());
     }
 
     let metadata = std::fs::metadata(&canonical_target)
