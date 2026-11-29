@@ -16,3 +16,4 @@ export * from "./Kbd";
 export * from "./dialog";
 export * from "./dropdown-menu";
 export * from "./motion";
+export * from "./Toast";

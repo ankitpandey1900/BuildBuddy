@@ -533,6 +533,9 @@ pub fn run_migrations(conn: &Connection) -> Result<()> {
         [],
     );
 
+    // Snapshot of each completed run, used to show what changed since the previous analysis.
+    conn.execute("ALTER TABLE analysis_runs ADD COLUMN snapshot_json TEXT", []).ok();
+
     // Findings minus those the user dismissed in project settings. Generated reports read this;
     // the key must match getFindingTriageKey in src/lib/projectSettings.ts.
     conn.execute_batch(

@@ -15,6 +15,7 @@ use crate::graph::call_resolver::CallResolver;
 use crate::graph::FileImportItem;
 use crate::graph::ProjectGraphResolver;
 use crate::graph::{CycleDetector, UnusedDependencyDetector, UnusedExportDetector};
+use crate::manifest::go_mod::parse_go_mod;
 use crate::manifest::package_json::parse_package_json;
 use crate::manifest::python::{parse_pyproject_toml, parse_requirements_txt};
 use crate::manifest::ManifestDependency;
@@ -67,6 +68,24 @@ pub struct PipelineProgress {
 
 pub struct PipelineRunner;
 
+/// User ignore patterns from a project's settings JSON (also used by the file watcher).
+pub fn ignore_patterns_from_settings(settings: &serde_json::Value) -> Vec<String> {
+    let mut ignores = Vec::new();
+    for key in ["ignore_patterns", "ignorePatterns", "exclude_patterns", "excludes"] {
+        if let Some(arr) = settings.get(key).and_then(|v| v.as_array()) {
+            for item in arr {
+                if let Some(s) = item.as_str() {
+                    let trimmed = s.trim();
+                    if !trimmed.is_empty() {
+                        ignores.push(trimmed.to_string());
+                    }
+                }
+            }
+        }
+    }
+    ignores
+}
+
 impl PipelineRunner {
     pub fn run<F>(
         conn: &mut Connection,
@@ -95,19 +114,7 @@ impl PipelineRunner {
             .ok()
             .and_then(|proj| serde_json::from_str::<serde_json::Value>(&proj.settings_json).ok())
             .map(|val| {
-                let mut ignores = Vec::new();
-                for key in ["ignore_patterns", "ignorePatterns", "exclude_patterns", "excludes"] {
-                    if let Some(arr) = val.get(key).and_then(|v| v.as_array()) {
-                        for item in arr {
-                            if let Some(s) = item.as_str() {
-                                let trimmed = s.trim();
-                                if !trimmed.is_empty() {
-                                    ignores.push(trimmed.to_string());
-                                }
-                            }
-                        }
-                    }
-                }
+                let ignores = ignore_patterns_from_settings(&val);
                 let threshold = val
                     .get("complexity_threshold")
                     .and_then(|v| v.as_i64())
@@ -142,6 +149,16 @@ impl PipelineRunner {
         // Apply incremental plan
         let plan = IncrementalEngine::compute_plan(conn, project_id, &scanned_files)
             .map_err(|e| e.to_string())?;
+        // File change lists for the "what changed" snapshot; deleted paths must be read before deletion.
+        let changed_added: Vec<String> = plan.added.iter().map(|f| f.relative_path.clone()).collect();
+        let changed_modified: Vec<String> = plan.modified.iter().map(|(_, f)| f.relative_path.clone()).collect();
+        let changed_deleted: Vec<String> = plan
+            .deleted_file_ids
+            .iter()
+            .filter_map(|id| {
+                conn.query_row("SELECT relative_path FROM files WHERE id = ?1", params![id], |r| r.get(0)).ok()
+            })
+            .collect();
         IncrementalEngine::apply_plan_deletions(conn, &plan)
             .map_err(|e| e.to_string())?;
 
@@ -347,6 +364,8 @@ impl PipelineRunner {
                 || (rel_path.ends_with("/requirements.txt") || rel_path.ends_with(r"\requirements.txt"));
             let is_pyproject = rel_path == "pyproject.toml" 
                 || (rel_path.ends_with("/pyproject.toml") || rel_path.ends_with(r"\pyproject.toml"));
+            let is_go_mod = rel_path == "go.mod"
+                || rel_path.ends_with("/go.mod") || rel_path.ends_with(r"\go.mod");
 
             if is_package_json {
                 if let Ok(deps) = parse_package_json(&content, rel_path) {
@@ -363,11 +382,15 @@ impl PipelineRunner {
                     GraphStore::insert_manifest_dependencies(conn, project_id, *file_id, &deps).ok();
                     manifest_deps.extend(deps);
                 }
+            } else if is_go_mod {
+                let deps = parse_go_mod(&content, rel_path);
+                GraphStore::insert_manifest_dependencies(conn, project_id, *file_id, &deps).ok();
+                manifest_deps.extend(deps);
             }
 
             let ext = abs_path.extension().and_then(|s| s.to_str());
             if let Some(e) = ext {
-                if matches!(e, "ts" | "tsx" | "js" | "jsx" | "py") {
+                if matches!(e, "ts" | "tsx" | "js" | "jsx" | "py" | "go") {
                     let parsed_opt = if let Some(existing) = stage2_parsed_map.remove(file_id) {
                         Some(existing)
                     } else {
@@ -392,7 +415,9 @@ impl PipelineRunner {
         }
 
         let tsconfig_content = fs::read_to_string(root_path.join("tsconfig.json")).ok();
-        let resolver = ProjectGraphResolver::new(&files, tsconfig_content.as_deref());
+        let go_mod_content = fs::read_to_string(root_path.join("go.mod")).ok();
+        let resolver = ProjectGraphResolver::new(&files, tsconfig_content.as_deref())
+            .with_go_mod(go_mod_content.as_deref());
         let edges = resolver.resolve_all(&raw_imports);
         GraphStore::insert_import_edges(conn, project_id, &edges).ok();
 
@@ -479,6 +504,16 @@ impl PipelineRunner {
             &report.architecture_model,
         ).map_err(|e| e.to_string())?;
 
+        let snapshot = crate::store::changes::capture_snapshot(
+            conn,
+            project_id,
+            changed_added,
+            changed_modified,
+            changed_deleted,
+        )
+        .map_err(|e| e.to_string())?;
+        crate::store::changes::save_snapshot(conn, run_id, &snapshot).map_err(|e| e.to_string())?;
+
         // ================= STAGE 4: COMPLETED =================
         let duration_ms = start_time.elapsed().as_millis() as u64;
         conn.execute(
@@ -519,6 +554,91 @@ mod tests {
     use crate::store::migrations::run_migrations;
     use crate::store::projects::{create_or_get_project, update_project_settings};
     use tempfile::tempdir;
+
+    #[test]
+    fn second_run_reports_what_changed_since_the_first() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("package.json"), r#"{"name":"c","dependencies":{"react":"^18.0.0"}}"#).unwrap();
+        fs::write(root.join("src/a.ts"), "export function a() { return 1; }
+").unwrap();
+        fs::write(root.join("src/old.ts"), "export const old = 1;
+").unwrap();
+
+        let mut conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let proj = create_or_get_project(&conn, &root.to_string_lossy(), "c").unwrap();
+        let run = |conn: &mut Connection| {
+            conn.execute("INSERT INTO analysis_runs (project_id, status) VALUES (?1, 'in_progress')", params![proj.id]).unwrap();
+            let run_id = conn.last_insert_rowid();
+            PipelineRunner::run(conn, proj.id, run_id, root, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+        };
+
+        run(&mut conn);
+        assert!(crate::store::changes::latest_changes(&conn, proj.id).unwrap().is_none());
+
+        fs::write(root.join("src/a.ts"), "export function a() { return 2; }
+").unwrap();
+        fs::remove_file(root.join("src/old.ts")).unwrap();
+        fs::write(root.join("src/new.ts"), "export const fresh = 1;
+").unwrap();
+        fs::write(root.join("package.json"), r#"{"name":"c","dependencies":{"react":"^18.0.0","zod":"^3"}}"#).unwrap();
+        run(&mut conn);
+
+        let changes = crate::store::changes::latest_changes(&conn, proj.id).unwrap().unwrap();
+        assert_eq!(changes.files_added.paths, vec!["src/new.ts"]);
+        assert!(changes.files_modified.paths.contains(&"src/a.ts".to_string()));
+        assert_eq!(changes.files_deleted.paths, vec!["src/old.ts"]);
+        assert_eq!(changes.added_packages.len(), 1);
+        assert_eq!(changes.added_packages[0].name, "zod");
+    }
+
+    #[test]
+    fn analyzes_a_go_module() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("internal/db")).unwrap();
+        fs::write(
+            root.join("go.mod"),
+            "module example.com/shop\n\ngo 1.22\n\nrequire (\n\tgithub.com/google/uuid v1.6.0\n\tgithub.com/gin-gonic/gin v1.10.0\n\tgolang.org/x/text v0.14.0 // indirect\n)\n",
+        ).unwrap();
+        fs::write(
+            root.join("main.go"),
+            "package main\n\nimport (\n\t\"fmt\"\n\t\"example.com/shop/internal/db\"\n\t\"github.com/google/uuid/v2x\"\n)\n\nfunc main() { fmt.Println(db.Open(), uuid.New()) }\n",
+        ).unwrap();
+        fs::write(root.join("internal/db/db.go"), "package db\n\n// Open connects.\nfunc Open() string { return \"ok\" }\n").unwrap();
+
+        let mut conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let proj = create_or_get_project(&conn, &root.to_string_lossy(), "shop").unwrap();
+        conn.execute("INSERT INTO analysis_runs (project_id, status) VALUES (?1, 'in_progress')", params![proj.id]).unwrap();
+        let run_id = conn.last_insert_rowid();
+        PipelineRunner::run(&mut conn, proj.id, run_id, root, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+
+        let open_symbol: (String, i64) = conn.query_row(
+            "SELECT kind, is_exported FROM symbols WHERE project_id = ?1 AND name = 'Open'",
+            params![proj.id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        ).unwrap();
+        assert_eq!(open_symbol, ("function".to_string(), 1));
+
+        let internal_target: String = conn.query_row(
+            "SELECT f.relative_path FROM import_edges e JOIN files f ON f.id = e.target_file_id
+             WHERE e.project_id = ?1 AND e.target_module = 'example.com/shop/internal/db' AND e.resolution_status = 'internal'",
+            params![proj.id],
+            |r| r.get(0),
+        ).unwrap();
+        assert_eq!(internal_target, "internal/db/db.go");
+
+        let mut stmt = conn.prepare(
+            "SELECT json_extract(metadata_json, '$.package_name') FROM findings
+             WHERE project_id = ?1 AND category = 'unused_dependency' ORDER BY 1",
+        ).unwrap();
+        let unused: Vec<String> = stmt.query_map(params![proj.id], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+        // gin is never imported; uuid is (via a sub-path); x/text is indirect and never reported.
+        assert_eq!(unused, vec!["github.com/gin-gonic/gin"]);
+    }
 
     #[test]
     fn fail_interrupted_runs_only_touches_unfinished_runs() {

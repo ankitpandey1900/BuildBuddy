@@ -1,0 +1,8 @@
+# Store and check out text files with LF on every OS.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary

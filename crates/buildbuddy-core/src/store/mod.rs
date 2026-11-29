@@ -2,6 +2,7 @@ pub mod arch;
 pub mod api;
 pub mod database;
 pub mod calls;
+pub mod changes;
 pub mod connection;
 pub mod files;
 pub mod graph;

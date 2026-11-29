@@ -32,6 +32,8 @@ impl<'a> Drop for ActiveScanGuard<'a> {
 pub struct ScanProgressPayload {
     pub project_id: i64,
     pub files_scanned: usize,
+    /// Files expected in this stage; 0 when not known yet.
+    pub total_files: usize,
     pub current_file: String,
     pub stage: Option<String>,
 }
@@ -120,6 +122,7 @@ pub async fn start_scan(
                 app_progress.emit("scan:progress", ScanProgressPayload {
                     project_id,
                     files_scanned: prog.count,
+                    total_files: prog.total,
                     current_file: prog.message,
                     stage: Some(prog.stage.as_str().to_string()),
                 }).ok();

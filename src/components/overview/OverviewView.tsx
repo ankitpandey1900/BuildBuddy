@@ -23,6 +23,8 @@ import type {
 import { getOverviewData, getPackageInventory, getApiEndpoints, getDatabaseTables } from "@/lib/tauri";
 import { getHttpMethodBadgeClass } from "@/lib/httpMethod";
 import { FrameworkEvidenceModal } from "./FrameworkEvidenceModal";
+import { GettingStarted } from "./GettingStarted";
+import { ChangesSinceLastScan } from "./ChangesSinceLastScan";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -360,6 +362,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           )}
         </div>
       </div>
+
+      <GettingStarted onNavigateToView={onNavigateToView} />
+      <ChangesSinceLastScan
+        projectId={projectId}
+        lastAnalysisRunId={lastAnalysisRunId}
+        initialChanges={initialData ? null : undefined}
+        onNavigateToFileLine={onNavigateToFileLine}
+      />
 
       {/* Prominent banner if last analysis failed */}
       {completion?.status === "failed" && (

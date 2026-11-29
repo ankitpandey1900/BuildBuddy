@@ -1,4 +1,8 @@
 import "@testing-library/jest-dom";
+import { afterEach } from "vitest";
+
+// Remembered UI preferences must not leak between tests.
+afterEach(() => localStorage.clear());
 
 // Polyfills for SVG / Mermaid rendering in jsdom test environment
 if (typeof (globalThis as any).DOMMatrixReadOnly === "undefined") {

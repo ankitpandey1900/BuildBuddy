@@ -15,6 +15,7 @@ pub struct ActiveScanEntry {
 pub struct AppState {
     pub db_path: PathBuf,
     pub active_scans: Mutex<HashMap<i64, ActiveScanEntry>>,
+    pub watcher: Mutex<Option<commands::watcher::ProjectWatcher>>,
 }
 
 impl AppState {
@@ -22,6 +23,7 @@ impl AppState {
         Self {
             db_path,
             active_scans: Mutex::new(HashMap::new()),
+            watcher: Mutex::new(None),
         }
     }
 
@@ -57,6 +59,8 @@ pub fn run() {
             commands::project::remove_project,
             commands::scanner::start_scan,
             commands::scanner::cancel_scan,
+            commands::watcher::watch_project,
+            commands::watcher::unwatch_project,
             commands::explorer::get_files,
             commands::explorer::read_file_content,
             commands::explorer::get_file_symbols,
@@ -64,6 +68,7 @@ pub fn run() {
             commands::explorer::get_symbol_detail,
             commands::explorer::get_class_detail,
             commands::graph::get_findings,
+            commands::graph::get_scan_changes,
             commands::graph::get_package_inventory,
             commands::graph::get_file_intelligence,
             commands::arch::get_overview_data,

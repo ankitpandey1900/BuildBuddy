@@ -138,10 +138,31 @@ describe("Dependencies Metrics Computation", () => {
     const react = rows.find((r) => r.name === "react");
     expect(react?.kind).toBe("external");
     expect(react?.version).toBe("^18.3.1");
+    expect(react?.filePath).toBe("package.json");
 
     // src/index.ts normalizes external subpaths without duplicate fan-out
     const idx = rows.find((r) => r.name === "src/index.ts");
     expect(idx?.fan_out).toBe(3);
+  });
+
+  it("does not guess dev packages from their name when no manifest declares them", () => {
+    const rows = computeDependencyRows([
+      {
+        source_file_id: 1,
+        source_file_path: "src/index.ts",
+        target_file_id: null,
+        target_file_path: null,
+        target_module: "attestation-lint",
+        imported_name: "check",
+        is_type_only: false,
+        line_number: 1,
+        resolution_status: "external",
+        source_evidence_id: null,
+      },
+    ]);
+    const pkg = rows.find((r) => r.name === "attestation-lint");
+    expect(pkg?.kind).toBe("external");
+    expect(pkg?.filePath).toBeUndefined();
   });
 });
 

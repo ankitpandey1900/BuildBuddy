@@ -10,6 +10,7 @@ import type { DocumentType } from "@/types/ipc";
 import { WorkbenchMotionConfig } from "@/components/ui/motion";
 import { WorkbenchTooltipProvider } from "@/components/ui/Tooltip";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Toaster } from "@/components/ui/Toast";
 
 const ExplorerView = React.lazy(() =>
   import("@/components/explorer/ExplorerView").then((m) => ({ default: m.ExplorerView }))
@@ -65,7 +66,7 @@ const ViewLoadingFallback: React.FC = () => (
 
 export const App: React.FC = () => {
   const project = useProjectState();
-  const ui = useUIState();
+  const ui = useUIState(project.currentProject?.id);
   const [selectedDiagramElement, setSelectedDiagramElement] = useState<SelectedDiagramElement | null>(null);
   const [requestedDocType, setRequestedDocType] = useState<DocumentType | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -260,6 +261,7 @@ export const App: React.FC = () => {
         onOpenFolder={project.openFolder}
         onReopenProject={project.reopenProject}
         onRemoveProject={project.removeRecentProject}
+        onCloseProject={project.closeProject}
         onTriggerScan={project.triggerScan}
         onCancelScan={project.abortScan}
         onToggleTheme={ui.toggleTheme}
@@ -317,6 +319,7 @@ export const App: React.FC = () => {
           await project.triggerScan();
         }}
       />
+      <Toaster />
       </WorkbenchTooltipProvider>
     </WorkbenchMotionConfig>
   );

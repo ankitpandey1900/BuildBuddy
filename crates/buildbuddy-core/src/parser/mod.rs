@@ -1,5 +1,6 @@
 pub mod ast_py;
 pub mod ast_ts;
+pub mod go;
 pub mod manager;
 pub mod python;
 pub mod side_effects;

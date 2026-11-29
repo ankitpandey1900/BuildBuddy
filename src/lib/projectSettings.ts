@@ -13,6 +13,8 @@ export interface ProjectSettingsData {
   ignore_patterns: string[];
   complexity_threshold: number;
   dismissed_findings: DismissedFindingRecord[];
+  /** Re-run the analysis automatically when project files change. Default on. */
+  auto_rescan: boolean;
   [key: string]: unknown;
 }
 
@@ -62,6 +64,7 @@ export function parseProjectSettings(settingsJson?: string | null): ProjectSetti
     ignore_patterns,
     complexity_threshold: thresholdNum,
     dismissed_findings,
+    auto_rescan: raw.auto_rescan !== false,
   };
 }
 

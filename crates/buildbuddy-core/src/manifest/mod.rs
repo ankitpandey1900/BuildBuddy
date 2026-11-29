@@ -35,6 +35,7 @@ pub enum ManifestType {
     PyProjectToml,
 }
 
+pub mod go_mod;
 pub mod package_json;
 pub mod python;
 

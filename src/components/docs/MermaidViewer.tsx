@@ -155,6 +155,16 @@ function matchMermaidElementToNodeId(
   return null;
 }
 
+let renderCounter = 0;
+
+/** Renders Mermaid code to an SVG string (used for exported reports). */
+export async function renderMermaidSvg(code: string, theme: "dark" | "light" = "light"): Promise<string> {
+  ensureMermaidInitialized(theme);
+  renderCounter += 1;
+  const { svg } = await mermaid.render(`bb-export-${renderCounter}`, code);
+  return svg;
+}
+
 export const MermaidViewer: React.FC<MermaidViewerProps> = ({
   code,
   title,

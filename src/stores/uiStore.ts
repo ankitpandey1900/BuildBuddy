@@ -1,8 +1,14 @@
 import { useState, useEffect } from "react";
-import type { ViewType } from "@/types/ipc";
+import { isViewType, type ViewType } from "@/types/ipc";
+import { projectPrefKey, usePersistentState } from "@/lib/usePersistentState";
 
-export function useUIState() {
-  const [activeView, setActiveView] = useState<ViewType>("overview");
+/** UI state. The active screen is remembered per project. */
+export function useUIState(projectId?: number | null) {
+  const [activeView, setActiveView] = usePersistentState<ViewType>(
+    projectPrefKey(projectId, "view"),
+    "overview",
+    isViewType,
+  );
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("buildbuddy-theme");

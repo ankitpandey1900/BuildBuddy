@@ -21,6 +21,7 @@ import type {
   DocumentExportResult,
   PackageInventoryItem,
   FileIntelligenceDto,
+  ScanChanges,
 } from "@/types/ipc";
 import type {
   DiagramDirection,
@@ -33,7 +34,7 @@ export const isTauri = () => {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 };
 
-const DESKTOP_ONLY = "BuildBuddy must run inside the desktop app to open projects.";
+const DESKTOP_ONLY = "BuildBuddy must run inside the desktop app.";
 
 export async function selectAndOpenProject(): Promise<Project | null> {
   if (!isTauri()) throw new Error(DESKTOP_ONLY);
@@ -96,6 +97,25 @@ export async function readFileContent(
   });
 }
 
+export async function watchProject(projectId: number): Promise<void> {
+  if (!isTauri()) return;
+  return await tauriInvoke<void>("watch_project", { projectId });
+}
+
+export async function unwatchProject(): Promise<void> {
+  if (!isTauri()) return;
+  return await tauriInvoke<void>("unwatch_project");
+}
+
+export async function onProjectChanged(
+  callback: (payload: { project_id: number }) => void,
+): Promise<UnlistenFn> {
+  if (!isTauri()) return () => {};
+  return await tauriListen<{ project_id: number }>("project:changed", (event) => {
+    callback(event.payload);
+  });
+}
+
 export async function onScanProgress(
   callback: (payload: ScanProgressPayload) => void,
 ): Promise<UnlistenFn> {
@@ -153,28 +173,8 @@ export async function getClassDetail(symbolId: number): Promise<ClassDetailRespo
 }
 
 export async function getOverviewData(projectId: number): Promise<OverviewDataDto> {
-  if (!isTauri()) {
-    return {
-      project_name: "Mock Project",
-      root_path: "/mock/project",
-      metrics: {
-        total_files: 0,
-        total_modules: 0,
-        total_symbols: 0,
-        total_functions: 0,
-        total_classes: 0,
-        total_entry_points: 0,
-        total_dependencies: 0,
-        unsupported_files_count: 0,
-        partial_files_count: 0,
-      },
-      languages: [],
-      frameworks: [],
-      entry_points: [],
-      modules: [],
-      completion: null,
-    };
-  }
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
+
   return await tauriInvoke<OverviewDataDto>("get_overview_data", { projectId });
 }
 
@@ -186,6 +186,12 @@ export async function getDatabaseTables(projectId: number): Promise<DatabaseTabl
 export async function getFindings(projectId: number): Promise<Finding[]> {
   if (!isTauri()) return [];
   return tauriInvoke<Finding[]>("get_findings", { projectId });
+}
+
+/** Changes between the last two completed analyses; null until there are two. */
+export async function getScanChanges(projectId: number): Promise<ScanChanges | null> {
+  if (!isTauri()) return null;
+  return tauriInvoke<ScanChanges | null>("get_scan_changes", { projectId });
 }
 
 export async function getDiagram(
@@ -212,23 +218,8 @@ export async function getDiagram(
 }
 
 export async function getDocument(projectId: number, docType: DocumentType): Promise<GeneratedDocument> {
-  if (!isTauri()) {
-    return {
-      doc_type: docType,
-      title: `${docType} Document`,
-      sections: [
-        {
-          section_key: "overview",
-          title: "Overview",
-          sort_order: 10,
-          content: "Mock document content for offline preview.",
-          content_hash: "mock",
-          state: "generated",
-          evidence_keys: [],
-        },
-      ],
-    };
-  }
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
+
   return await tauriInvoke<GeneratedDocument>("get_document", { projectId, docType });
 }
 
@@ -283,7 +274,7 @@ export async function exportDiagramFile(
   projectId: number,
   content: string
 ): Promise<string> {
-  if (!isTauri()) return targetPath;
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
   return await tauriInvoke<string>("export_diagram_file", {
     targetPath,
     projectId,

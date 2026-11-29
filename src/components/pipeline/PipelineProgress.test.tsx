@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { PipelineProgress } from "./PipelineProgress";
+import { PipelineProgress, formatTimeLeft } from "./PipelineProgress";
 
 describe("PipelineProgress Component", () => {
   it("renders calm 3-stage progress for scanning", () => {
@@ -72,5 +72,24 @@ describe("PipelineProgress Component", () => {
     expect(disclosure).toBeInTheDocument();
     expect(screen.getByText("Show details")).toBeInTheDocument();
     expect(screen.getByText(/SyntaxError: Unexpected end of input/i)).toBeInTheDocument();
+  });
+  it("shows counts, percent and a time estimate while parsing", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const { rerender } = render(<PipelineProgress stage="parse" filesProcessed={0} totalFiles={400} />);
+    expect(screen.queryByTestId("pipeline-time-left")).not.toBeInTheDocument();
+
+    vi.setSystemTime(10_000);
+    rerender(<PipelineProgress stage="parse" filesProcessed={100} totalFiles={400} />);
+    expect(screen.getByText("Parsing symbols & AST (100 of 400 files)")).toBeInTheDocument();
+    expect(screen.getByText("25%")).toBeInTheDocument();
+    expect(screen.getByTestId("pipeline-time-left")).toHaveTextContent("less than a minute left");
+    vi.useRealTimers();
+  });
+
+  it("formats longer estimates in minutes", () => {
+    expect(formatTimeLeft(30_000)).toBe("less than a minute left");
+    expect(formatTimeLeft(70_000)).toBe("about 1 minute left");
+    expect(formatTimeLeft(5 * 60_000)).toBe("about 5 minutes left");
   });
 });

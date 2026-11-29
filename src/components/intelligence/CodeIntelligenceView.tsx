@@ -279,6 +279,9 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         if (languageFilter === "python" && ext !== "py") {
           return false;
         }
+        if (languageFilter === "go" && ext !== "go") {
+          return false;
+        }
       }
       if (kindFilter !== "all" && sym.kind.toLowerCase() !== kindFilter.toLowerCase()) {
         return false;
@@ -640,6 +643,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           <option value="all">All Languages</option>
           <option value="typescript">TypeScript / JS</option>
           <option value="python">Python</option>
+          <option value="go">Go</option>
         </Select>
       </label>
       <label className="flex flex-col gap-1 text-text-muted">

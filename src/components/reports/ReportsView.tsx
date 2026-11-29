@@ -14,7 +14,17 @@ import {
   Download,
 } from "lucide-react";
 import type { Finding } from "@/types/ipc";
-import { getFindings } from "@/lib/tauri";
+import {
+  exportDiagramFile,
+  getApiEndpoints,
+  getDatabaseTables,
+  getDiagram,
+  getFindings,
+  getOverviewData,
+  getPackageInventory,
+} from "@/lib/tauri";
+import { buildHtmlReport } from "@/lib/htmlReport";
+import { version as APP_VERSION } from "../../../package.json";
 import { exportFindingsToCsv } from "@/lib/csvExport";
 import { getFindingTriageKey, parseProjectSettings } from "@/lib/projectSettings";
 import {
@@ -30,6 +40,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui";
+import { toast } from "@/components/ui/Toast";
+import { projectPrefKey, usePersistentState } from "@/lib/usePersistentState";
 
 export interface ReportsViewProps {
   projectId?: number | null;
@@ -57,8 +69,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return allFindings.filter((f) => !dismissed.has(getFindingTriageKey(f)));
   }, [allFindings, projectSettingsJson]);
   const [loading, setLoading] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [exportingHtml, setExportingHtml] = useState(false);
+  const [selectedCategory, setSelectedCategory] = usePersistentState(projectPrefKey(projectId, "reports.category"), "all");
+  const [searchQuery, setSearchQuery] = usePersistentState(projectPrefKey(projectId, "reports.query"), "");
   const [sortBy, setSortBy] = useState<"severity" | "category" | "title" | "file">("severity");
   const [sortDesc, setSortDesc] = useState(false);
 
@@ -78,9 +91,57 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const data = await getFindings(projectId);
       setFindings(data);
     } catch (err) {
-      console.error("Failed to load report data:", err);
+      toast.error("Could not load report data", err, { label: "Retry", onClick: () => void loadReportData() });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const exportHtmlReport = async () => {
+    if (!projectId) return;
+    setExportingHtml(true);
+    try {
+      const [overview, allProjectFindings, packages, endpoints, tables] = await Promise.all([
+        getOverviewData(projectId),
+        getFindings(projectId),
+        getPackageInventory(projectId),
+        getApiEndpoints(projectId),
+        getDatabaseTables(projectId),
+      ]);
+      let diagramSvg: string | null = null;
+      try {
+        const diagram = await getDiagram("architecture_overview", projectId, "LR");
+        if (diagram.nodes.length > 0) {
+          const { renderMermaidSvg } = await import("@/components/docs/MermaidViewer");
+          diagramSvg = await renderMermaidSvg(diagram.code);
+        }
+      } catch {
+        diagramSvg = null; // the report is still useful without the diagram
+      }
+      const html = buildHtmlReport({
+        overview,
+        findings: allProjectFindings,
+        packages,
+        endpoints,
+        tables,
+        diagramSvg,
+        appVersion: APP_VERSION,
+        generatedAt: new Date(),
+        settingsJson: projectSettingsJson,
+      });
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const base = (projectName || "buildbuddy").toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
+      const target = await save({
+        defaultPath: `${base}-report.html`,
+        filters: [{ name: "HTML report", extensions: ["html"] }],
+      });
+      if (!target) return;
+      const savedPath = await exportDiagramFile(target, projectId, html);
+      toast.success(`Report saved to ${savedPath}`);
+    } catch (err) {
+      toast.error("Could not export the HTML report", err);
+    } finally {
+      setExportingHtml(false);
     }
   };
 
@@ -208,6 +269,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <Download className="w-3.5 h-3.5 text-text-secondary" />
             Export CSV
           </Button>
+          {projectId && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void exportHtmlReport()}
+              disabled={exportingHtml}
+              className="gap-1.5"
+              data-testid="export-reports-html"
+              title="One HTML file with the overview, architecture diagram, findings, packages, routes and tables"
+            >
+              <FileBarChart className="w-3.5 h-3.5 text-text-secondary" />
+              {exportingHtml ? "Exporting..." : "Export HTML report"}
+            </Button>
+          )}
           <Button
             variant="plain"
             size="sm"
@@ -300,8 +375,26 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {filteredFindings.length === 0 ? (
           <EmptyState
             icon={<Zap className="w-6 h-6" />}
-            title="No Matching Findings"
-            description="The selected filter or search query yielded no active codebase health issues."
+            title={findings.length ? "No findings match the current filters" : "No issues found"}
+            description={
+              findings.length
+                ? "Change the category or search to see more findings."
+                : "The last analysis found no security, dependency, complexity or dead-code issues."
+            }
+            action={
+              findings.length > 0 && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedCategory("all");
+                    setSearchQuery("");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )
+            }
           />
         ) : (
           <div className="border border-border-default rounded-lg overflow-hidden bg-surface">

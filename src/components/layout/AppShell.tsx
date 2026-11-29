@@ -4,6 +4,7 @@ import { NavRail } from "./NavRail";
 import { InspectorPanel } from "./InspectorPanel";
 import { StatusBar } from "./StatusBar";
 import { PipelineProgress } from "@/components/pipeline/PipelineProgress";
+import { ShortcutsDialog, VIEW_SHORTCUTS, isTypingTarget } from "./ShortcutsDialog";
 import type { FileRecord, Project, ScanProgressPayload, SymbolRecord, ViewType } from "@/types/ipc";
 import type { SelectedDiagramElement } from "@/types/diagram";
 
@@ -26,6 +27,7 @@ export interface AppShellProps {
   onOpenFolder: () => void;
   onReopenProject: (path: string) => void;
   onRemoveProject?: (projectId: number) => void;
+  onCloseProject?: () => void;
   onTriggerScan: () => void;
   onCancelScan: () => void;
   onToggleTheme: () => void;
@@ -56,6 +58,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenFolder,
   onReopenProject,
   onRemoveProject,
+  onCloseProject,
   onTriggerScan,
   onCancelScan,
   onToggleTheme,
@@ -67,21 +70,16 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   useEffect(() => {
-    const VIEW_SHORTCUTS: Record<string, ViewType> = {
-      "1": "overview",
-      "2": "explorer",
-      "3": "architecture",
-      "4": "dependencies",
-      "5": "intelligence",
-      "6": "apis",
-      "7": "database",
-      "8": "documentation",
-      "9": "security",
-    };
-
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Shortcut list with "?" (not while typing in a field)
+      if (e.key === "?" && !e.metaKey && !e.ctrlKey && !e.altKey && !isTypingTarget(e.target)) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
       // Toggle nav sidebar with Cmd/Ctrl + B
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
@@ -125,6 +123,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         onOpenFolder={onOpenFolder}
         onReopenProject={onReopenProject}
         onRemoveProject={onRemoveProject}
+        onCloseProject={onCloseProject}
         onTriggerScan={onTriggerScan}
         onCancelScan={onCancelScan}
         onToggleTheme={onToggleTheme}
@@ -142,6 +141,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               : "scan"
           }
           filesProcessed={scanProgress?.files_scanned || 0}
+          totalFiles={scanProgress?.total_files || undefined}
           currentFile={scanProgress?.current_file}
           onCancel={onCancelScan}
         />
@@ -179,6 +179,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         files={files}
         isScanning={isScanning}
       />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 };

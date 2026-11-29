@@ -129,16 +129,15 @@ export function computeDependencyRows(
   for (const [pkg, inbounds] of externalInbound) {
     const count = externalImportCounts.get(pkg) || 0;
     const manifestMeta = packageMetaMap.get(pkg);
-    const isDev = manifestMeta
-      ? manifestMeta.dep_type === "dev"
-      : pkg.includes("test") || pkg.includes("vite") || pkg.includes("lint");
+    // Only the manifest says whether a package is a dev dependency; never guess from its name.
     rowMap.set(pkg, {
       name: pkg,
-      kind: isDev ? "dev" : "external",
+      kind: manifestMeta?.dep_type === "dev" ? "dev" : "external",
       version: manifestMeta?.version ?? "*",
       import_count: count,
       fan_in: inbounds.size,
       fan_out: 0,
+      filePath: manifestMeta?.manifest_file,
     });
   }
 
@@ -179,8 +178,21 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
               <FileCode className="w-3 h-3 text-text-muted flex-shrink-0" />
               <span className="truncate font-mono text-caption">{row.name}</span>
             </button>
+          ) : row.filePath ? (
+            <button
+              type="button"
+              onClick={() => onSelectFile?.(row.filePath!)}
+              className="font-semibold text-text-primary hover:underline flex items-center gap-1.5 truncate text-left"
+              title={`Declared in ${row.filePath}`}
+            >
+              <ExternalLink className="w-3 h-3 text-text-muted flex-shrink-0" />
+              <span className="truncate">{row.name}</span>
+            </button>
           ) : (
-            <span className="font-semibold text-text-primary flex items-center gap-1.5 truncate">
+            <span
+              className="font-semibold text-text-primary flex items-center gap-1.5 truncate"
+              title="Imported but not declared in a manifest"
+            >
               <ExternalLink className="w-3 h-3 text-text-muted flex-shrink-0" />
               <span className="truncate">{row.name}</span>
             </span>

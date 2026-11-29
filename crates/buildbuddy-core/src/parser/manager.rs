@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::parser::go::GoAdapter;
 use crate::parser::python::PythonAdapter;
 use crate::parser::traits::{FileParseResult, LanguageAdapter, ParseError, ParseStatus, ParserLimits};
 use crate::parser::typescript::TypeScriptAdapter;
@@ -29,6 +30,11 @@ impl ParserManager {
         let py_adapter: Arc<dyn LanguageAdapter> = Arc::new(PythonAdapter::new());
         for ext in py_adapter.supported_extensions() {
             manager.adapters.insert(ext.to_string(), py_adapter.clone());
+        }
+
+        let go_adapter: Arc<dyn LanguageAdapter> = Arc::new(GoAdapter::new());
+        for ext in go_adapter.supported_extensions() {
+            manager.adapters.insert(ext.to_string(), go_adapter.clone());
         }
 
         manager

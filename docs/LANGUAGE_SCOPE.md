@@ -1,8 +1,9 @@
 # BuildBuddy MVP Language Scope Specification
 
 **Status:** Approved Language Support Contract  
-**Reference:** [PRD.md Section 5.3 & 15](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/docs/PRD.md#L235-L259), [AGENTS.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/AGENTS.md)  
-**Selected Languages for MVP:** **TypeScript / JavaScript** and **Python**
+**Reference:** [AGENTS.md](../AGENTS.md)  
+**Full analysis:** **TypeScript / JavaScript** and **Python**  
+**Structural analysis:** **Go** (see section 4b)
 
 ---
 
@@ -11,7 +12,7 @@
 For the BuildBuddy MVP, we recommend deep, first-class static analysis for **TypeScript/JavaScript** and **Python** for three decisive reasons:
 
 1. **Market Prevalence in Target Audience:**
-   The primary users identified in PRD Section 3 are developers building applications with AI coding tools (Claude, Cursor, Copilot) or inheriting modern full-stack web and API repositories. Over 85% of AI-generated projects use TypeScript/JavaScript (Next.js, React, Node, Express, NestJS) or Python (FastAPI, Django, Flask, LangChain, PyTorch).
+   The primary users are developers building applications with AI coding tools (Claude, Cursor, Copilot) or inheriting modern full-stack web and API repositories. Over 85% of AI-generated projects use TypeScript/JavaScript (Next.js, React, Node, Express, NestJS) or Python (FastAPI, Django, Flask, LangChain, PyTorch).
 2. **Complementary Ecosystem Archetypes:**
    - *TypeScript/JavaScript* provides a representative model for typed OOP/functional hybrid languages, module bundlers, path aliases, nested directory imports, and interface/type contracts.
    - *Python* provides a representative model for package/module resolution (`__init__.py`, relative dotted imports), decorator-driven frameworks (FastAPI routes, Pydantic models), and script-to-service structures.
@@ -22,13 +23,14 @@ For the BuildBuddy MVP, we recommend deep, first-class static analysis for **Typ
 
 ## 2. Tree-sitter Grammar Dependencies
 
-In `src-tauri/Cargo.toml`:
+In `crates/buildbuddy-core/Cargo.toml`:
 
 ```toml
 [dependencies]
 tree-sitter = "0.22"
 tree-sitter-typescript = "0.21"
 tree-sitter-python = "0.21"
+tree-sitter-go = "0.21"
 ```
 
 ---
@@ -127,6 +129,29 @@ BuildBuddy extracts and resolves both ES Modules and CommonJS:
   - Class instantiation: `model = NeuralNet()` -> constructor `"NeuralNet"`
 - **Resolution:**
   - Match callee against imported symbols, locally defined functions in module scope, or class definitions.
+
+---
+
+## 4b. Go Scope Definition
+
+Go support covers project structure. It does not yet include behaviour analysis.
+
+| Feature | Go |
+|---|---|
+| Files (`.go`) counted, classified and parsed | Yes |
+| Symbols: functions, methods (with receiver type), structs, interfaces, type aliases, constants, variables | Yes |
+| Exported symbols (capitalised names), doc comments, parameters and result types | Yes |
+| Imports, including aliases and grouped imports | Yes |
+| Import resolution: paths under the `module` declared in the root `go.mod` resolve to that package's directory; standard library and other modules are external | Yes |
+| `go.mod` requirements as packages (`// indirect` ones are listed as optional and never reported as unused) | Yes |
+| Import cycles and unused-package findings | Yes |
+| Call graph, callers/callees, cyclomatic complexity | **Not yet** |
+| Framework, API route and database detection | **Not yet** |
+
+Notes:
+- A Go import names a package (a directory), while the dependency graph links files. The edge points at the first non-test file of the package, in path order.
+- Only the root `go.mod` is read. Repositories with several Go modules resolve imports of the root module only.
+- `_test.go` files are parsed for symbols but are not used as import targets.
 
 ---
 

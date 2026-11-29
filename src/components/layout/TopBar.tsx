@@ -10,6 +10,7 @@ import {
   XCircle,
   X,
   Settings,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Kbd } from "@/components/ui/Kbd";
@@ -32,6 +33,7 @@ interface TopBarProps {
   onOpenFolder: () => void;
   onReopenProject: (path: string) => void;
   onRemoveProject?: (projectId: number) => void;
+  onCloseProject?: () => void;
   onTriggerScan: () => void;
   onCancelScan: () => void;
   onToggleTheme: () => void;
@@ -48,6 +50,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenFolder,
   onReopenProject,
   onRemoveProject,
+  onCloseProject,
   onTriggerScan,
   onCancelScan,
   onToggleTheme,
@@ -79,6 +82,15 @@ export const TopBar: React.FC<TopBarProps> = ({
               <FolderOpen className="w-4 h-4 text-text-muted shrink-0" />
               <span className="font-medium text-xs">Open Project Folder...</span>
             </DropdownMenuItem>
+            {currentProject && onCloseProject && (
+              <DropdownMenuItem
+                onSelect={onCloseProject}
+                className="flex items-center gap-2 px-2.5 py-2 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 text-text-muted shrink-0" />
+                <span className="font-medium text-xs">Close Project</span>
+              </DropdownMenuItem>
+            )}
 
             {recentProjects.length > 0 && (
               <>

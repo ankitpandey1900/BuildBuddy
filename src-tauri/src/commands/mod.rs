@@ -7,3 +7,4 @@ pub mod explorer;
 pub mod graph;
 pub mod project;
 pub mod scanner;
+pub mod watcher;

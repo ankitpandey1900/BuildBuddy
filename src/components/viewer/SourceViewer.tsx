@@ -23,6 +23,7 @@ import type { FileContentDto, FileRecord, SymbolDto, FileIntelligenceDto } from 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { toast } from "@/components/ui/Toast";
 
 interface SourceViewerProps {
   selectedFile: FileRecord | null;
@@ -60,14 +61,14 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
     getFileSymbols(selectedFile.id)
       .then((data: SymbolDto[]) => setSymbols(data || []))
       .catch((err: unknown) => {
-        console.error("Failed to load symbols:", err);
+        toast.error("Could not load symbols for this file", err);
         setSymbols([]);
       });
 
     getFileIntelligence(selectedFile.project_id, selectedFile.relative_path)
       .then((data) => setIntel(data))
       .catch((err: unknown) => {
-        console.error("Failed to load file intelligence:", err);
+        toast.error("Could not load file details", err);
         setIntel(null);
       });
   }, [selectedFile?.id, selectedFile?.project_id, selectedFile?.relative_path]);

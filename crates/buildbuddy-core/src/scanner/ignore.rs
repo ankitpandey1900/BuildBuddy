@@ -93,12 +93,39 @@ impl IgnoreFilter {
             ignore::Match::None => false,
         }
     }
+
+    /// True when a changed path is inside the project and neither it nor any parent folder
+    /// is ignored. Used to decide whether a file-system event should trigger a re-scan.
+    pub fn is_change_relevant(&self, path: &Path) -> bool {
+        // matched_path_or_any_parents panics for paths outside the matcher root.
+        if !path.starts_with(self.matcher.path()) {
+            return false;
+        }
+        !matches!(
+            self.matcher.matched_path_or_any_parents(path, path.is_dir()),
+            ignore::Match::Ignore(_)
+        )
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn change_relevance_checks_parent_folders_and_root() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        let filter = IgnoreFilter::new(root, &["generated/**".to_string()]);
+
+        assert!(filter.is_change_relevant(&root.join("src/app.ts")));
+        assert!(!filter.is_change_relevant(&root.join("node_modules/react/index.js")));
+        assert!(!filter.is_change_relevant(&root.join("target/debug/build/x.o")));
+        assert!(!filter.is_change_relevant(&root.join(".git/index")));
+        assert!(!filter.is_change_relevant(&root.join("generated/api.ts")));
+        assert!(!filter.is_change_relevant(&std::env::temp_dir().join("elsewhere.ts")));
+    }
 
     #[test]
     fn test_default_ignores() {

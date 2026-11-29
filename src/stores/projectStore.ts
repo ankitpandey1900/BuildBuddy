@@ -4,6 +4,7 @@ import {
   cancelScan,
   getFiles,
   getRecentProjects,
+  onProjectChanged,
   onScanComplete,
   onScanProgress,
   openProjectByPath,
@@ -12,7 +13,32 @@ import {
   selectAndOpenProject,
   setProjectSettings,
   startScan,
+  unwatchProject,
+  watchProject,
 } from "@/lib/tauri";
+import { parseProjectSettings } from "@/lib/projectSettings";
+import { toast } from "@/components/ui/Toast";
+import { projectPrefKey, usePersistentState } from "@/lib/usePersistentState";
+
+const LAST_PROJECT_KEY = "buildbuddy-last-project";
+
+/** Remembers which project to reopen on next launch. Storage may be unavailable; that only skips the reopen. */
+function rememberLastProject(rootPath: string | null) {
+  try {
+    if (rootPath) localStorage.setItem(LAST_PROJECT_KEY, rootPath);
+    else localStorage.removeItem(LAST_PROJECT_KEY);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+function readLastProject(): string | null {
+  try {
+    return localStorage.getItem(LAST_PROJECT_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export function useProjectState() {
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
@@ -27,19 +53,23 @@ export function useProjectState() {
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState<ScanProgressPayload | null>(null);
   const [scanSummary, setScanSummary] = useState<ScanCompletePayload | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [languageFilter, setLanguageFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  // Explorer filters are remembered per project and reload when the project changes.
+  const pid = currentProject?.id;
+  const [searchQuery, setSearchQuery] = usePersistentState(projectPrefKey(pid, "explorer.search"), "");
+  const [languageFilter, setLanguageFilter] = usePersistentState(projectPrefKey(pid, "explorer.language"), "all");
+  const [statusFilter, setStatusFilter] = usePersistentState(projectPrefKey(pid, "explorer.status"), "all");
 
-  const latestRef = useRef({ currentProject, searchQuery, languageFilter, statusFilter });
-  latestRef.current = { currentProject, searchQuery, languageFilter, statusFilter };
+  const latestRef = useRef({ currentProject, searchQuery, languageFilter, statusFilter, isScanning });
+  latestRef.current = { currentProject, searchQuery, languageFilter, statusFilter, isScanning };
+  // Files changed while a scan was running: run one more scan when it finishes.
+  const rescanPending = useRef(false);
 
   const refreshRecent = useCallback(async () => {
     try {
       const recents = await getRecentProjects();
       setRecentProjects(recents);
     } catch (e) {
-      console.error("Failed to load recent projects", e);
+      toast.error("Could not load recent projects", e);
     }
   }, []);
 
@@ -48,7 +78,33 @@ export function useProjectState() {
       const records = await getFiles(projectId, search, ext, status);
       setFiles(records);
     } catch (e) {
-      console.error("Failed to fetch files", e);
+      toast.error("Could not load the file list", e);
+    }
+  }, []);
+
+  /** Clears everything tied to the open project. */
+  const resetWorkspace = useCallback(() => {
+    rescanPending.current = false;
+    setFiles([]);
+    setSelectedFile(null);
+    setSelectedSymbol(null);
+    setTargetLine(null);
+    setFileContent(null);
+    setIsScanning(false);
+    setScanProgress(null);
+    setScanSummary(null);
+  }, []);
+
+  const beginScan = useCallback(async (projectId: number) => {
+    setIsScanning(true);
+    try {
+      await startScan(projectId);
+    } catch (e) {
+      setIsScanning(false);
+      toast.error("Could not start the analysis", e, {
+        label: "Retry",
+        onClick: () => void beginScan(projectId),
+      });
     }
   }, []);
 
@@ -56,60 +112,39 @@ export function useProjectState() {
     try {
       const proj = await selectAndOpenProject();
       if (proj) {
+        resetWorkspace();
         setCurrentProject(proj);
-        setSelectedFile(null);
-        setSelectedSymbol(null);
-        setTargetLine(null);
-        setFileContent(null);
-        setFiles([]);
-        setSearchQuery("");
-        setLanguageFilter("all");
-        setStatusFilter("all");
-        setScanProgress(null);
-        setScanSummary(null);
+        rememberLastProject(proj.root_path);
         await refreshRecent();
-        // Automatically start initial scan
-        setIsScanning(true);
-        try {
-          await startScan(proj.id);
-        } catch (scanErr) {
-          console.error("Failed to start scan", scanErr);
-          setIsScanning(false);
-        }
+        await beginScan(proj.id);
       }
     } catch (e) {
-      console.error("Failed to open project folder", e);
+      toast.error("Could not open the folder", e);
       setIsScanning(false);
     }
-  }, [refreshRecent]);
+  }, [refreshRecent, beginScan, resetWorkspace]);
 
   const reopenProject = useCallback(async (path: string) => {
     try {
       const proj = await openProjectByPath(path);
+      resetWorkspace();
       setCurrentProject(proj);
-      setSelectedFile(null);
-      setSelectedSymbol(null);
-      setTargetLine(null);
-      setFileContent(null);
-      setSearchQuery("");
-      setLanguageFilter("all");
-      setStatusFilter("all");
-      setScanProgress(null);
-      setScanSummary(null);
+      rememberLastProject(proj.root_path);
       await refreshRecent();
       await refreshFiles(proj.id);
-      setIsScanning(true);
-      try {
-        await startScan(proj.id);
-      } catch (scanErr) {
-        console.error("Failed to start scan", scanErr);
-        setIsScanning(false);
-      }
+      await beginScan(proj.id);
     } catch (e) {
-      console.error("Failed to reopen project", e);
+      rememberLastProject(null);
+      toast.error("Could not open the project. The folder may have been moved or deleted.", e);
       setIsScanning(false);
     }
-  }, [refreshRecent, refreshFiles]);
+  }, [refreshRecent, refreshFiles, beginScan, resetWorkspace]);
+
+  const closeProject = useCallback(() => {
+    rememberLastProject(null);
+    setCurrentProject(null);
+    resetWorkspace();
+  }, [resetWorkspace]);
 
   const removeRecentProject = useCallback(async (projectId: number) => {
     setRecentError(null);
@@ -117,43 +152,28 @@ export function useProjectState() {
       await removeProject(projectId);
       setRecentProjects((prev) => prev.filter((p) => p.id !== projectId));
       if (latestRef.current.currentProject?.id === projectId) {
+        rememberLastProject(null);
         setCurrentProject(null);
-        setFiles([]);
-        setSelectedFile(null);
-        setSelectedSymbol(null);
-        setTargetLine(null);
-        setFileContent(null);
-        setIsScanning(false);
-        setScanProgress(null);
-        setScanSummary(null);
-        setSearchQuery("");
-        setLanguageFilter("all");
-        setStatusFilter("all");
+        resetWorkspace();
       }
     } catch (e) {
       console.error("Failed to remove recent project", e);
       setRecentError(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [resetWorkspace]);
 
   const triggerScan = useCallback(async () => {
     if (!currentProject) return;
-    setIsScanning(true);
     setScanProgress(null);
     setScanSummary(null);
-    try {
-      await startScan(currentProject.id);
-    } catch (e) {
-      console.error("Failed to start scan", e);
-      setIsScanning(false);
-    }
-  }, [currentProject]);
+    await beginScan(currentProject.id);
+  }, [currentProject, beginScan]);
 
   const abortScan = useCallback(async () => {
     try {
       await cancelScan();
     } catch (e) {
-      console.error("Failed to cancel scan", e);
+      toast.error("Could not cancel the analysis", e);
     }
   }, []);
 
@@ -204,10 +224,23 @@ export function useProjectState() {
     await loadFileContent(file, null);
   }, [loadFileContent]);
 
-  // Initial load of recent projects
+  // Initial load: recent projects, then reopen the project that was open at last exit.
+  const didAutoReopen = useRef(false);
   useEffect(() => {
-    refreshRecent();
-  }, [refreshRecent]);
+    if (didAutoReopen.current) return; // StrictMode runs effects twice in development
+    didAutoReopen.current = true;
+    void (async () => {
+      const recents = await getRecentProjects().catch((e) => {
+        toast.error("Could not load recent projects", e);
+        return [];
+      });
+      setRecentProjects(recents);
+      const last = readLastProject();
+      if (last && recents.some((p) => p.root_path === last)) {
+        await reopenProject(last);
+      }
+    })();
+  }, [reopenProject]);
 
   // Setup event listeners for background scanning (subscribed once to avoid listener churn/leaks)
   useEffect(() => {
@@ -235,6 +268,22 @@ export function useProjectState() {
       setIsScanning(false);
       setScanSummary(payload);
       refreshFiles(proj.id, sq, lf, sf);
+      if (rescanPending.current) {
+        rescanPending.current = false;
+        // A user cancel means stop; otherwise pick up the edits made during this scan.
+        if (payload.status !== "cancelled") {
+          void beginScan(proj.id);
+          return;
+        }
+      }
+      if (payload.status === "failed") {
+        toast.error("Analysis failed. Results may be incomplete.", undefined, {
+          label: "Run again",
+          onClick: () => void beginScan(proj.id),
+        });
+      } else if (payload.status === "cancelled") {
+        toast.info("Analysis cancelled.");
+      }
     }).then((unlisten) => {
       if (isCancelled) {
         unlisten();
@@ -248,7 +297,44 @@ export function useProjectState() {
       if (unlistenProgress) unlistenProgress();
       if (unlistenComplete) unlistenComplete();
     };
-  }, [refreshFiles]);
+  }, [refreshFiles, beginScan]);
+
+  // Watch the open project's folder when auto re-scan is on.
+  const autoRescan = currentProject ? parseProjectSettings(currentProject.settings_json).auto_rescan : false;
+  useEffect(() => {
+    if (!pid) {
+      void unwatchProject().catch(() => {});
+      return;
+    }
+    if (!autoRescan) {
+      void unwatchProject().catch(() => {});
+      return;
+    }
+    watchProject(pid).catch((e) =>
+      toast.error("Automatic re-analysis is off: the project folder could not be watched", e),
+    );
+  }, [pid, autoRescan, currentProject?.settings_json]);
+
+  useEffect(() => {
+    let isCancelled = false;
+    let unlisten: (() => void) | undefined;
+    onProjectChanged((payload) => {
+      const { currentProject: proj, isScanning: scanning } = latestRef.current;
+      if (isCancelled || !proj || payload.project_id !== proj.id) return;
+      if (scanning) {
+        rescanPending.current = true;
+      } else {
+        void beginScan(proj.id);
+      }
+    }).then((fn) => {
+      if (isCancelled) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      isCancelled = true;
+      if (unlisten) unlisten();
+    };
+  }, [beginScan]);
 
   // Filter re-query
   useEffect(() => {
@@ -271,11 +357,14 @@ export function useProjectState() {
           setStatusFilter("all");
         }
       } catch (e) {
-        console.error("Failed to resolve file for navigation", e);
+        toast.error("Could not look up the file", e);
+        return;
       }
     }
     if (match) {
       await loadFileContent(match, line);
+    } else {
+      toast.info(`${filePath} is not part of the scanned files.`);
     }
   }, [files, currentProject, loadFileContent]);
 
@@ -304,6 +393,7 @@ export function useProjectState() {
     setStatusFilter,
     openFolder,
     reopenProject,
+    closeProject,
     removeRecentProject,
     triggerScan,
     abortScan,

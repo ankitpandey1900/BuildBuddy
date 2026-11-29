@@ -219,6 +219,8 @@ export interface SymbolDetail {
 export interface ScanProgressPayload {
   project_id: number;
   files_scanned: number;
+  /** Files expected in this stage; 0 when not known yet. */
+  total_files?: number;
   current_file: string;
   stage?: string;
 }
@@ -231,17 +233,24 @@ export interface ScanCompletePayload {
   status: "completed" | "cancelled" | "failed";
 }
 
-export type ViewType =
-  | "overview"
-  | "explorer"
-  | "architecture"
-  | "dependencies"
-  | "apis"
-  | "database"
-  | "intelligence"
-  | "security"
-  | "reports"
-  | "documentation";
+export const VIEW_TYPES = [
+  "overview",
+  "explorer",
+  "architecture",
+  "dependencies",
+  "apis",
+  "database",
+  "intelligence",
+  "security",
+  "reports",
+  "documentation",
+] as const;
+
+export type ViewType = (typeof VIEW_TYPES)[number];
+
+export function isViewType(value: unknown): value is ViewType {
+  return typeof value === "string" && (VIEW_TYPES as readonly string[]).includes(value);
+}
 
 export interface DependencyOverview {
   internal_edges_count: number;
@@ -455,3 +464,35 @@ export interface PackageInventoryItem {
   usage_files: string[];
 }
 
+/** Mirrors buildbuddy_core::store::changes (what changed between the last two analyses). */
+export interface FileChangeList {
+  count: number;
+  paths: string[];
+}
+
+export interface FindingRef {
+  category: string;
+  title: string;
+  severity: string;
+  file_path: string | null;
+  start_line: number | null;
+}
+
+export interface PackageChange {
+  name: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface ScanChanges {
+  previous_completed_at: string | null;
+  current_completed_at: string | null;
+  files_added: FileChangeList;
+  files_modified: FileChangeList;
+  files_deleted: FileChangeList;
+  new_findings: FindingRef[];
+  resolved_findings: FindingRef[];
+  added_packages: PackageChange[];
+  removed_packages: PackageChange[];
+  changed_packages: PackageChange[];
+}

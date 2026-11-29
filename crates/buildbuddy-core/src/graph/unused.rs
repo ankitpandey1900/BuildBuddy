@@ -20,9 +20,11 @@ impl UnusedDependencyDetector {
         edges: &[ImportEdge],
     ) -> Vec<UnusedDependencyFinding> {
         let mut imported_packages = HashSet::new();
+        let mut external_modules = Vec::new();
 
         for edge in edges {
             if edge.resolution_status == ResolutionStatus::External {
+                external_modules.push(edge.target_module.as_str());
                 let pkg = extract_root_package_name(&edge.target_module);
                 imported_packages.insert(pkg.to_lowercase());
                 // Also store normalized with hyphens/underscores
@@ -34,6 +36,26 @@ impl UnusedDependencyDetector {
         let mut findings = Vec::new();
 
         for dep in manifest_deps {
+            if is_go_mod(&dep.source_file) {
+                // Indirect requirements exist for other modules, not for this code to import.
+                if dep.dep_type == DependencyType::Optional {
+                    continue;
+                }
+                // A Go module is used when any of its packages is imported: the module path or a sub-path.
+                let prefix = format!("{}/", dep.name);
+                if external_modules.iter().any(|m| *m == dep.name || m.starts_with(&prefix)) {
+                    continue;
+                }
+                findings.push(UnusedDependencyFinding {
+                    package_name: dep.name.clone(),
+                    dep_type: dep.dep_type.clone(),
+                    source_file: dep.source_file.clone(),
+                    line_number: dep.line_number,
+                    is_likely_tooling: false,
+                });
+                continue;
+            }
+
             let dep_lower = dep.name.to_lowercase();
             let dep_normalized_hyphen = dep_lower.replace('_', "-");
             let dep_normalized_underscore = dep_lower.replace('-', "_");
@@ -81,6 +103,10 @@ fn extract_root_package_name(spec: &str) -> String {
     } else {
         trimmed.to_string()
     }
+}
+
+fn is_go_mod(path: &str) -> bool {
+    path == "go.mod" || path.ends_with("/go.mod") || path.ends_with("\\go.mod")
 }
 
 fn is_common_tooling_dep(name: &str) -> bool {

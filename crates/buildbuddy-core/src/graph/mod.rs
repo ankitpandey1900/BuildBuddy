@@ -1,6 +1,7 @@
 pub mod call_resolver;
 pub mod model;
 pub mod resolver;
+pub mod resolver_go;
 pub mod resolver_py;
 pub mod resolver_ts;
 pub mod topology;

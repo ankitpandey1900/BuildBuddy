@@ -2,6 +2,7 @@ import React from "react";
 import { HardDrive, CheckCircle2 } from "lucide-react";
 import { Kbd } from "@/components/ui/Kbd";
 import type { FileRecord, Project } from "@/types/ipc";
+import { version as APP_VERSION } from "../../../package.json";
 
 interface StatusBarProps {
   currentProject: Project | null;
@@ -63,7 +64,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           </div>
         )}
         <span className="text-border-strong">•</span>
-        <span>BuildBuddy v1.0.0</span>
+        <span>BuildBuddy v{APP_VERSION}</span>
       </div>
     </footer>
   );

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import { AlertCircle, ChevronRight, X, Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { MotionProgressBar } from "@/components/ui/motion";
@@ -22,6 +22,24 @@ const STAGES: { id: PipelineStage; label: string }[] = [
   { id: "analyze", label: "Analyze" },
 ];
 
+/** Rough remaining time for the current stage, from its own progress rate. Null until it is meaningful. */
+function useTimeLeft(stage: PipelineStage, done: number, total?: number): string | null {
+  const started = useRef<{ stage: PipelineStage; at: number } | null>(null);
+  if (started.current?.stage !== stage) started.current = { stage, at: Date.now() };
+  if (!total || done <= 0 || done >= total) return null;
+  const elapsedMs = Date.now() - started.current.at;
+  // Need some progress before extrapolating, or the estimate jumps around.
+  if (done / total < 0.05 || elapsedMs < 2000) return null;
+  return formatTimeLeft((elapsedMs / done) * (total - done));
+}
+
+export function formatTimeLeft(ms: number): string {
+  const sec = Math.ceil(ms / 1000);
+  if (sec < 60) return "less than a minute left";
+  const min = Math.round(sec / 60);
+  return min === 1 ? "about 1 minute left" : `about ${min} minutes left`;
+}
+
 export const PipelineProgress: React.FC<PipelineProgressProps> = ({
   stage,
   filesProcessed = 0,
@@ -32,6 +50,8 @@ export const PipelineProgress: React.FC<PipelineProgressProps> = ({
   errorDetails,
   className = "",
 }) => {
+  const timeLeft = useTimeLeft(stage, filesProcessed, totalFiles);
+
   // If no active pipeline and no error, do not render
   if (stage === "complete" && !error) return null;
 
@@ -115,6 +135,11 @@ export const PipelineProgress: React.FC<PipelineProgressProps> = ({
             {percent !== null && (
               <span className="text-caption text-text-muted flex-shrink-0 font-mono">
                 {percent}%
+              </span>
+            )}
+            {timeLeft && (
+              <span data-testid="pipeline-time-left" className="text-caption text-text-muted flex-shrink-0">
+                · {timeLeft}
               </span>
             )}
           </div>

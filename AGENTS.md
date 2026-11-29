@@ -1,6 +1,6 @@
 # BuildBuddy: Agent Rules
 
-Source of truth: docs/PRD.md. Read the relevant sections before every task.
+Source of truth: this file and docs/ARCHITECTURE.md. Read the relevant sections before every task.
 
 ## Stack (fixed, do not substitute)
 Tauri 2, Rust backend, React + TypeScript + Vite, Tailwind with custom design tokens,
@@ -22,4 +22,4 @@ Radix UI, TanStack Table, Mermaid, SQLite (rusqlite) + FTS5, Tree-sitter.
 - Work only on the phase/task I assign. Do not start later phases.
 - Before coding, produce a short plan listing files to create and acceptance criteria.
 - After coding, report: what works, what is stubbed, how to run it, what is untested.
-- If the PRD is ambiguous, pick the simplest option, note it in docs/DECISIONS.md, and continue.
+- If requirements are ambiguous, pick the simplest option, note the choice in the commit message, and continue.

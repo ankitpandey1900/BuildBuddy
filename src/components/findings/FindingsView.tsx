@@ -22,6 +22,7 @@ import {
 } from "@/lib/projectSettings";
 import type { Finding } from "@/types/ipc";
 import { Badge, Button, EmptyState, SearchInput, Select, Skeleton, Toolbar, ToolbarGroup } from "@/components/ui";
+import { projectPrefKey, usePersistentState } from "@/lib/usePersistentState";
 
 export interface FindingsViewProps {
   projectId?: number | null;
@@ -52,10 +53,10 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
   initialFindings,
 }) => {
   const [findings, setFindings] = useState<Finding[]>(initialFindings ?? []);
-  const [query, setQuery] = useState("");
-  const [severityFilter, setSeverityFilter] = useState<string>("all");
-  const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [showDismissed, setShowDismissed] = useState(false);
+  const [query, setQuery] = usePersistentState(projectPrefKey(projectId, "security.query"), "");
+  const [severityFilter, setSeverityFilter] = usePersistentState(projectPrefKey(projectId, "security.severity"), "all");
+  const [categoryFilter, setCategoryFilter] = usePersistentState(projectPrefKey(projectId, "security.category"), "all");
+  const [showDismissed, setShowDismissed] = usePersistentState(projectPrefKey(projectId, "security.showDismissed"), false);
   const [triageBusyKey, setTriageBusyKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -524,7 +525,7 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
         {filtered.length === 0 ? (
           <EmptyState
             icon={<ShieldCheck className="w-6 h-6 text-status-success-text" />}
-            title="No findings match the current criteria"
+            title={findings.length ? "No findings match the current filters" : "No issues found"}
             description={
               findings.length
                 ? "Try adjusting search terms or clearing the severity and category filters."

@@ -1,7 +1,7 @@
 # BuildBuddy Data Model & SQLite Schema
 
 **Status:** Approved Data Specification  
-**Reference:** [PRD.md Section 9.4](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/docs/PRD.md#L978-L1010), [AGENTS.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/AGENTS.md)  
+**Reference:** [AGENTS.md](../AGENTS.md)  
 **Database Engine:** SQLite 3 (via `rusqlite` with `bundled` and `fts5` features enabled)
 
 ---

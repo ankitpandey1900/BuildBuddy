@@ -1,7 +1,7 @@
 # BuildBuddy Architecture Specification
 
 **Status:** Approved Architectural Blueprint  
-**Reference:** [PRD.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/docs/PRD.md), [AGENTS.md](file:///d:/Projects/Vibe%20Code/13_BuildBuddy/AGENTS.md)  
+**Reference:** [AGENTS.md](../AGENTS.md)  
 **Target Version:** BuildBuddy 1.0 (Local-First Desktop Application)
 
 ---
@@ -66,79 +66,41 @@ BuildBuddy is a local-first software comprehension workbench. It parses, indexes
 BuildBuddy follows a unified workspace layout combining the Tauri 2 Rust desktop backend and the React frontend:
 
 ```text
-13_BuildBuddy/
-├── .github/                      # CI workflows (format, clippy, vitest, cargo test)
-├── docs/                         # Engineering specifications & ADRs
-│   ├── PRD.md                    # Product Requirements Document
-│   ├── ARCHITECTURE.md           # This document
-│   ├── DATA_MODEL.md             # SQLite DDL, indexing, and FTS5 schema
-│   ├── DESIGN_TOKENS.md          # Visual tokens (colors, typography, spacing)
-│   ├── MVP_PLAN.md               # 9-step sequential implementation roadmap
-│   ├── LANGUAGE_SCOPE.md         # TypeScript/JS & Python Tree-sitter contract
-│   └── adr/                      # Architecture Decision Records
-│       └── 0001-sqlite-local-storage.md
-├── fixtures/                     # Deterministic test codebases for golden tests
-│   ├── ts-sample-project/        # TypeScript/React test fixture
-│   └── py-sample-project/        # Python/FastAPI test fixture
-├── src/                          # Frontend Application (React 19 + TypeScript + Vite)
-│   ├── assets/                   # Static icons and fonts
-│   ├── components/               # React components (Radix primitives + Tailwind)
-│   │   ├── ui/                   # Reusable atomic UI (Button, Modal, Input, Badge)
-│   │   ├── layout/               # AppShell, TopBar, NavRail, InspectorPanel
-│   │   ├── explorer/             # File tree, filter controls, file metadata view
-│   │   ├── viewer/               # Code viewer with line highlighting & symbol tags
-│   │   ├── graph/                # React Flow canvas, ELK layout runner, minimap
-│   │   └── docs/                 # Document tree, markdown editor, ADR manager
-│   ├── hooks/                    # Tauri event listeners, store hooks, query hooks
-│   ├── stores/                   # State management (project, active file, ui states)
-│   ├── lib/                      # Tauri command invocations, ELK graph transforms
-│   ├── types/                    # TypeScript interfaces mirroring Rust DTOs
-│   ├── index.css                 # Tailwind directives + design token variables
-│   ├── App.tsx                   # Main layout container & tab routing
-│   └── main.tsx                  # Application entry point
-├── src-tauri/                    # Rust Desktop Backend (Tauri 2)
-│   ├── Cargo.toml                # Rust workspace / dependencies
-│   ├── tauri.conf.json           # Tauri window, capability, and security config
-│   ├── icons/                    # App icons
-│   ├── migrations/               # Versioned SQL migration files
-│   │   ├── 001_initial_schema.sql
-│   │   └── 002_fts5_indexes.sql
-│   └── src/
-│       ├── main.rs               # Application entry point & Tauri builder
-│       ├── lib.rs                # Core library root & command registration
-│       ├── commands/             # Tauri IPC handler modules
-│       │   ├── mod.rs
-│       │   ├── project.rs        # Open folder, workspace state, history
-│       │   ├── scanner.rs        # Scan execution, progress streaming
-│       │   ├── explorer.rs       # Directory listing, file content read
-│       │   ├── graph.rs          # Graph query endpoints (nodes, edges)
-│       │   └── docs.rs           # Deterministic docgen & ADR management
-│       ├── core/                 # Engine A: Core Analysis Engine
-│       │   ├── mod.rs
-│       │   ├── scanner/          # Walkdir, ignore patterns, file classification
-│       │   ├── parser/           # Tree-sitter manager, grammar bindings
-│       │   │   ├── mod.rs
-│       │   │   ├── typescript.rs
-│       │   │   └── python.rs
-│       │   ├── symbols/          # Symbol extractor, signatures, scopes
-│       │   ├── graph/            # Import resolver, call graph builder
-│       │   ├── store/            # SQLite connection, queries, migrations
-│       │   │   ├── mod.rs
-│       │   │   ├── schema.rs
-│       │   │   ├── projects.rs
-│       │   │   ├── files.rs
-│       │   │   ├── symbols.rs
-│       │   │   ├── graph_edges.rs
-│       │   │   └── search.rs     # FTS5 full-text queries
-│       │   └── docgen/           # Deterministic HLD/LLD/ADR generator
-│       └── intelligence/         # Engine B: Optional Local Intelligence Engine
-│           ├── mod.rs
-│           ├── runtime.rs        # llama.cpp process supervisor
-│           └── rag.rs            # Evidence retrieval & context packager
-├── package.json                  # Frontend dependencies and build scripts
-├── tsconfig.json                 # TypeScript compiler configuration
-├── vite.config.ts                # Vite build and Tauri dev server setup
-└── tailwind.config.ts            # Tailwind config using custom design tokens
+BuildBuddy/
+├── .github/workflows/            # CI: typecheck, frontend tests, Rust tests
+├── crates/buildbuddy-core/       # Analysis engine (no UI, testable on its own)
+│   ├── src/
+│   │   ├── scanner/              # Walk the folder, ignore rules, hashing, incremental plan
+│   │   ├── parser/               # Tree-sitter adapters (TS/JS, Python), worker pool
+│   │   ├── symbols/              # Extracted symbol, import and export models
+│   │   ├── graph/                # Import resolution, call graph, cycles, unused code
+│   │   ├── manifest/             # package.json, requirements.txt, pyproject.toml
+│   │   ├── arch/                 # Framework, entry point and module detection
+│   │   ├── api/                  # HTTP route and client call extraction
+│   │   ├── database/             # Schema and model extraction
+│   │   ├── health/               # Secret and risky-code detection
+│   │   ├── diagram/              # Mermaid diagram builders and export
+│   │   ├── docs/                 # Generated documents and reports
+│   │   ├── vcs/                  # Read-only git status
+│   │   ├── store/                # SQLite schema, migrations and queries
+│   │   └── pipeline/             # Runs scan -> parse -> analyze -> persist
+│   └── tests/                    # End-to-end pipeline and diagram tests
+├── src-tauri/                    # Desktop shell (Tauri 2)
+│   ├── src/commands/             # IPC commands called by the frontend
+│   ├── src/lib.rs                # App state, startup, command registration
+│   ├── capabilities/             # Tauri permission configuration
+│   ├── icons/                    # Desktop app icons
+│   └── tauri.conf.json           # Window, security and installer settings
+├── src/                          # Frontend (React 18 + TypeScript + Vite)
+│   ├── components/               # One folder per screen, plus ui/ and layout/
+│   ├── stores/                   # Project and UI state hooks
+│   ├── lib/                      # IPC wrappers and small helpers
+│   ├── types/                    # TypeScript mirrors of Rust DTOs
+│   ├── diagram/                  # Diagram export helpers
+│   └── App.tsx                   # Screen routing
+├── fixtures/                     # Small sample projects used by tests
+├── docs/                         # Architecture, data model, tokens, language scope
+└── public/                       # Static assets copied into the build
 ```
 
 ---
@@ -201,7 +163,7 @@ src-tauri/src/
 
 ## 4. Decoupling Engine A and Engine B
 
-The PRD mandates that **Engine A (Core Analysis Engine)** must remain 100% independent of **Engine B (Local Intelligence Engine)**.
+The design requires that **Engine A (Core Analysis Engine)** must remain 100% independent of **Engine B (Local Intelligence Engine)**.
 
 ### Architectural Boundary Rules
 1. **Zero Dependency Inversion:** `core` never imports from `intelligence`. `core` compiles and runs as a standalone library even if `intelligence` is completely omitted.
@@ -360,7 +322,7 @@ src/
 
 ## 7. Security and Sandboxing Architecture
 
-To comply with the strict non-destructive principles of `AGENTS.md` and `PRD.md`:
+To comply with the strict non-destructive principles of `AGENTS.md`:
 1. **Never Execute Target Code:** BuildBuddy never executes project scripts (`npm install`, `python setup.py`, `cargo check`). All parsing is purely static syntax-tree inspection via Tree-sitter.
 2. **Read-Only Enforced at Backend:** The Rust scanner and reader modules open project files with `read_only = true` file descriptors. No file modification APIs exist in the core analysis commands.
 3. **Symlink Confinement:** The filesystem traversal checks canonical paths. Any symlink pointing outside the active project root directory is ignored to prevent reading sensitive host files (`/etc/passwd`, user SSH keys).

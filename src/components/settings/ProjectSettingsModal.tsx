@@ -9,6 +9,7 @@ import {
 import {
   Badge,
   Button,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -36,6 +37,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
 }) => {
   const [ignoreText, setIgnoreText] = useState("");
   const [threshold, setThreshold] = useState("10");
+  const [autoRescan, setAutoRescan] = useState(true);
   const [dismissed, setDismissed] = useState<DismissedFindingRecord[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -44,6 +46,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
     const parsed = parseProjectSettings(project.settings_json);
     setIgnoreText(parsed.ignore_patterns.join("\n"));
     setThreshold(String(parsed.complexity_threshold));
+    setAutoRescan(parsed.auto_rescan);
     setDismissed(parsed.dismissed_findings);
     setSaving(false);
   }, [isOpen, project]);
@@ -66,6 +69,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
       ignore_patterns,
       complexity_threshold,
       dismissed_findings: dismissed,
+      auto_rescan: autoRescan,
     });
   };
 
@@ -146,6 +150,24 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
                 className="font-mono bg-canvas"
               />
             </div>
+          </div>
+
+          {/* Auto re-scan */}
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="settings-auto-rescan"
+              checked={autoRescan}
+              onChange={(e) => setAutoRescan(e.target.checked)}
+              className="mt-0.5"
+            />
+            <label htmlFor="settings-auto-rescan" className="cursor-pointer">
+              <span className="block text-caption font-semibold text-text-primary">
+                Re-analyze automatically when files change
+              </span>
+              <span className="block text-[11px] text-text-muted">
+                Waits until edits stop for a moment, then updates only what changed. Ignored folders are not watched.
+              </span>
+            </label>
           </div>
 
           {/* Dismissed Findings */}

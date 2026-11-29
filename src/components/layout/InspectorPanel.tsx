@@ -31,6 +31,7 @@ import type { SelectedDiagramElement } from "@/types/diagram";
 import { Badge } from "@/components/ui/Badge";
 import { getHttpMethodBadgeClass } from "@/lib/httpMethod";
 import { getClassDetail, getSymbolDetail, getFileIntelligence } from "@/lib/tauri";
+import { toast } from "@/components/ui/Toast";
 
 export interface InspectorPanelProps {
   isOpen: boolean;
@@ -154,7 +155,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         setClassDetail(cDetail);
       })
       .catch((err) => {
-        console.error("Failed to load symbol inspector details:", err);
+        toast.error("Could not load symbol details", err);
       })
       .finally(() => {
         if (isMounted) setIsLoading(false);

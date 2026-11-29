@@ -1,7 +1,7 @@
 # BuildBuddy Design Tokens & Visual Specification
 
 **Status:** Approved Visual System  
-**Reference:** PRD.md Section 7.5, AGENTS.md  
+**Reference:** [AGENTS.md](../AGENTS.md)  
 **Visual Style:** Native Engineering Workbench (Linear restraint, macOS / Windows 11 system apps)
 
 ---
