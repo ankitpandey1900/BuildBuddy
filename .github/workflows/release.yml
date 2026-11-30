@@ -1,10 +1,11 @@
 name: Release
 
-# Push a tag such as v1.0.0 to build installers for macOS, Linux and Windows
-# and publish them directly to a GitHub Release.
+# Push a tag such as v1.0.0 (or trigger manually) to build installers for
+# macOS, Linux and Windows, attach SHA256SUMS.txt, and publish the release.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -50,9 +51,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: BuildBuddy ${{ github.ref_name }}
-          releaseBody: "What changed: https://ankitpandey1900.github.io/BuildBuddy/changelog.html"
+          tagName: "v__VERSION__"
+          releaseName: "BuildBuddy v__VERSION__"
+          releaseBody: "What changed: https://build-buddy-flax.vercel.app/changelog.html"
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
@@ -61,11 +62,12 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Publish SHA256SUMS.txt for the built installers
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
         run: |
+          TAG="v$(node -p "require('./src-tauri/tauri.conf.json').version")"
           mkdir dist && cd dist
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
             --pattern '*.dmg' --pattern '*.exe' --pattern '*.msi' \

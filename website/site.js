@@ -16,19 +16,63 @@
   }
 
   var primary = document.querySelector("[data-download]");
-  if (!primary) return;
+  var downloadSection = document.getElementById("download");
   var base = "https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/";
-  if (os === "mac") {
-    primary.textContent = "Download for macOS";
-    primary.href = base + "BuildBuddy_1.0.0_universal.dmg";
-  } else if (os === "linux") {
-    primary.textContent = "Download for Linux";
-    primary.href = base + "BuildBuddy_1.0.0_amd64.AppImage";
-  } else if (os === "phone") {
-    // BuildBuddy is a desktop app; show all downloads instead of starting one on a phone.
-    primary.textContent = "See downloads";
-    primary.href = "#download";
+  if (primary) {
+    if (os === "mac") {
+      primary.textContent = "Download for macOS";
+      primary.href = base + "BuildBuddy_1.0.0_universal.dmg";
+    } else if (os === "linux") {
+      primary.textContent = "Download for Linux";
+      primary.href = base + "BuildBuddy_1.0.0_amd64.AppImage";
+    } else if (os === "phone") {
+      // BuildBuddy is a desktop app; show all downloads instead of starting one on a phone.
+      primary.textContent = "See downloads";
+      primary.href = "#download";
+    }
   }
+
+  if (!primary && !downloadSection) return;
+
+  // Resolve exact published asset URLs so downloads track the latest GitHub Release automatically.
+  fetch("https://api.github.com/repos/ankitpandey1900/BuildBuddy/releases/latest")
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (published) {
+      if (!published || published.draft || published.prerelease || !Array.isArray(published.assets) || !published.assets.length) return;
+
+      var publishedVersion = (published.tag_name || "").replace(/^v/i, "");
+      if (publishedVersion) {
+        var dlTitle = document.getElementById("download-title");
+        if (dlTitle) dlTitle.textContent = "Download BuildBuddy " + publishedVersion;
+        var note = document.querySelector("[data-platform-note]");
+        if (note && note.firstChild && note.firstChild.nodeType === 3) {
+          note.firstChild.nodeValue = "Version " + publishedVersion + " for macOS, Windows and Linux. ";
+        }
+      }
+
+      var suffixes = [".dmg", ".exe", ".msi", ".AppImage", ".deb", ".rpm", "SHA256SUMS.txt"];
+      var assetUrls = {};
+      suffixes.forEach(function (suffix) {
+        var match = published.assets.find(function (a) {
+          return a && typeof a.name === "string" && a.name.toLowerCase().endsWith(suffix.toLowerCase()) && a.browser_download_url;
+        });
+        if (match) assetUrls[suffix] = match.browser_download_url;
+      });
+
+      if (primary && os !== "phone") {
+        var primarySuffix = os === "mac" ? ".dmg" : os === "linux" ? ".AppImage" : ".exe";
+        if (assetUrls[primarySuffix]) primary.href = assetUrls[primarySuffix];
+      }
+
+      if (downloadSection) {
+        downloadSection.querySelectorAll('a[href*="releases/latest/download/"]').forEach(function (link) {
+          var href = link.getAttribute("href") || "";
+          var suffix = suffixes.find(function (s) { return href.endsWith(s); });
+          if (suffix && assetUrls[suffix]) link.href = assetUrls[suffix];
+        });
+      }
+    })
+    .catch(function () { /* keep static fallback URLs */ });
 })();
 
 document.querySelectorAll("[data-copy-target]").forEach(function (button) {
@@ -83,7 +127,7 @@ document.querySelectorAll("[data-copy-target]").forEach(function (button) {
     else delete document.documentElement.dataset.theme;
     button.setAttribute("aria-pressed", dark ? "true" : "false");
     button.setAttribute("aria-label", dark ? "Use light theme" : "Use dark theme");
-    if (meta) meta.setAttribute("content", dark ? "#141B22" : "#F5F7FA");
+    if (meta) meta.setAttribute("content", dark ? "#0C0C0E" : "#F5F7FA");
   }
   apply(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
   button.addEventListener("click", function () {
