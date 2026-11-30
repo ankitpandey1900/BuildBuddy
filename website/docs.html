@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting started – BuildBuddy</title>
+  <meta name="description" content="Install BuildBuddy, run your first scan, and learn the settings, shortcuts and exports.">
+  <link rel="icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <meta property="og:title" content="Getting started with BuildBuddy">
+  <meta property="og:image" content="assets/og.png">
+  <meta name="theme-color" content="#F5F7FA">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script>try{if(localStorage.getItem("bb-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="index.html" aria-label="BuildBuddy home">
+        <img src="assets/icon.png" alt="" width="28" height="28">
+        <span>BuildBuddy</span>
+      </a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="docs.html" aria-current="page">Docs</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+          <li><a href="changelog.html">Changelog</a></li>
+          <li><a href="https://github.com/ankitpandey1900/BuildBuddy">GitHub</a></li>
+        </ul>
+      </nav>
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Use dark theme" aria-pressed="false">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <a class="btn btn-small" href="index.html#download">Download</a>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <div class="page-head">
+      <h1>Getting started</h1>
+      <p>Install BuildBuddy, scan a project and find your way around. Most people are reading results within five minutes.</p>
+    </div>
+
+    <div class="doc">
+      <nav class="toc" aria-labelledby="toc-title">
+        <h2 id="toc-title">On this page</h2>
+        <ul>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#first-scan">Your first scan</a></li>
+          <li><a href="#screens">The screens</a></li>
+          <li><a href="#confidence">Confidence labels</a></li>
+          <li><a href="#settings">Project settings</a></li>
+          <li><a href="#exports">Exports</a></li>
+          <li><a href="#shortcuts">Keyboard shortcuts</a></li>
+          <li><a href="#data">Where your data lives</a></li>
+          <li><a href="#uninstall">Uninstall</a></li>
+          <li><a href="#source">Build from source</a></li>
+        </ul>
+      </nav>
+
+      <article class="prose">
+        <section id="install" aria-labelledby="install-title">
+          <h2 id="install-title">Install</h2>
+          <p>BuildBuddy runs on macOS 11 or later, Windows 10 and 11 (64-bit) and 64-bit Linux. Get the file for your system from the <a href="index.html#download">download section</a>.</p>
+          <h3 id="install-mac">macOS</h3>
+          <ol>
+            <li>Open <code>BuildBuddy_1.0.0_universal.dmg</code> and drag BuildBuddy into <strong>Applications</strong>.</li>
+            <li>Open BuildBuddy. Because the app is not notarised yet, macOS may refuse the first time.</li>
+            <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, scroll to the message about BuildBuddy and choose <strong>Open Anyway</strong>.</li>
+            <li>If macOS instead says the app <q>is damaged</q>, remove the download flag in Terminal, then open it again:</li>
+          </ol>
+          <div class="terminal">
+            <button type="button" class="copy" data-copy-target="mac-cmd" aria-label="Copy command">Copy</button>
+            <pre id="mac-cmd"><code>xattr -dr com.apple.quarantine /Applications/BuildBuddy.app</code></pre>
+          </div>
+
+          <h3 id="install-windows">Windows</h3>
+          <ol>
+            <li>Run <code>BuildBuddy_1.0.0_x64-setup.exe</code>.</li>
+            <li>If Windows shows <q>Windows protected your PC</q>, choose <strong>More info</strong>, then <strong>Run anyway</strong>. The warning appears because the installer is not code-signed yet.</li>
+            <li>Follow the installer. It adds Microsoft Edge WebView2 if your system does not have it.</li>
+            <li>Start BuildBuddy from the Start menu.</li>
+          </ol>
+          <p>Use the <code>.msi</code> package instead if you deploy software with Intune, Group Policy or <code>msiexec /quiet</code>.</p>
+
+          <h3 id="install-linux">Linux</h3>
+          <p>The AppImage runs on most distributions without installing:</p>
+          <div class="terminal">
+            <button type="button" class="copy" data-copy-target="linux-cmd" aria-label="Copy commands">Copy</button>
+            <pre id="linux-cmd"><code>chmod +x BuildBuddy_1.0.0_amd64.AppImage
+./BuildBuddy_1.0.0_amd64.AppImage</code></pre>
+          </div>
+          <p>Or install a package: <code>sudo apt install ./BuildBuddy_1.0.0_amd64.deb</code> on Debian and Ubuntu, or <code>sudo dnf install ./BuildBuddy-1.0.0-1.x86_64.rpm</code> on Fedora. BuildBuddy needs WebKitGTK 4.1, which current releases of these distributions include.</p>
+
+          <h3>Check the download</h3>
+          <p>Each release includes <code>SHA256SUMS.txt</code>. Compare the line for your file with the hash of what you downloaded:</p>
+          <table>
+            <thead><tr><th scope="col">System</th><th scope="col">Command</th></tr></thead>
+            <tbody>
+              <tr><td>macOS</td><td><code>shasum -a 256 BuildBuddy_1.0.0_universal.dmg</code></td></tr>
+              <tr><td>Windows</td><td><code>Get-FileHash .\BuildBuddy_1.0.0_x64-setup.exe</code></td></tr>
+              <tr><td>Linux</td><td><code>sha256sum BuildBuddy_1.0.0_amd64.AppImage</code></td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="first-scan" aria-labelledby="first-scan-title">
+          <h2 id="first-scan-title">Your first scan</h2>
+          <ol>
+            <li>Choose <strong>Open Project Folder</strong> on the welcome screen, or press <kbd>Ctrl</kbd> <kbd>O</kbd>.</li>
+            <li>Pick the root of a project, the folder that holds <code>package.json</code>, <code>pyproject.toml</code> or <code>go.mod</code>.</li>
+            <li>The scan starts on its own and moves through three stages: <strong>Scan</strong> finds files, <strong>Parse</strong> reads them, <strong>Analyze</strong> links imports, calls and findings. The bar shows the file count and an estimate of the time left. <strong>Cancel</strong> stops it at any point.</li>
+            <li>When it finishes, you land on the Overview.</li>
+          </ol>
+          <p>BuildBuddy remembers your projects. Next time it reopens the last one and only re-reads files that changed. With <strong>Re-analyze automatically</strong> turned on in project settings, it also re-scans a moment after you save changes in your editor.</p>
+          <h3>What gets skipped</h3>
+          <p>Dependency and build folders such as <code>node_modules</code>, <code>.git</code>, <code>dist</code>, <code>build</code>, <code>target</code> and <code>.venv</code>, minified bundles and lock files are always skipped. So is anything listed in the project's <code>.gitignore</code> or in a <code>.buildbuddyignore</code> file that uses the same syntax. Files over 2 MB are listed but not analysed.</p>
+        </section>
+
+        <section id="screens" aria-labelledby="screens-title">
+          <h2 id="screens-title">The screens</h2>
+          <dl>
+            <dt>Overview</dt>
+            <dd>Languages, frameworks, entry points and what changed since the previous scan.</dd>
+            <dt>Explorer</dt>
+            <dd>The file tree and a read-only source viewer. Every link elsewhere in the app opens here at the right line.</dd>
+            <dt>Architecture</dt>
+            <dd>Diagrams of the system, modules, file dependencies, classes, calls and database relations. Click a box to see where it comes from.</dd>
+            <dt>Dependencies</dt>
+            <dd>Imports between files, external packages with their versions, import cycles and unused packages.</dd>
+            <dt>Code Intel</dt>
+            <dd>Search every function, class and variable. Open one to see its callers, callees and complexity.</dd>
+            <dt>APIs</dt>
+            <dd>Backend routes with their handlers, and the frontend calls that reach them.</dd>
+            <dt>Database</dt>
+            <dd>Tables and fields found in models and schema files.</dd>
+            <dt>Documentation</dt>
+            <dd>Generated documents you can edit, keep revisions of and export.</dd>
+            <dt>Security</dt>
+            <dd>Every finding, filterable by severity and category. Dismiss the ones that do not apply.</dd>
+            <dt>Reports</dt>
+            <dd>Totals by category, a sortable table, and CSV and HTML exports.</dd>
+          </dl>
+        </section>
+
+        <section id="confidence" aria-labelledby="confidence-title">
+          <h2 id="confidence-title">Confidence labels</h2>
+          <p>Every finding, diagram edge and relationship says how it was established, so you know how much to trust it.</p>
+          <dl>
+            <dt>Confirmed</dt>
+            <dd>Read directly from the source, for example a route declared with <code>router.post("/payments")</code>.</dd>
+            <dt>Static</dt>
+            <dd>Worked out from the code's structure, such as an import resolved to a file or a complexity score.</dd>
+            <dt>Inferred</dt>
+            <dd>A likely match based on naming or conventions. Worth checking before you rely on it.</dd>
+            <dt>Unknown</dt>
+            <dd>The code does something BuildBuddy cannot follow without running it, such as a dynamic import built from a variable.</dd>
+          </dl>
+        </section>
+
+        <section id="settings" aria-labelledby="settings-title">
+          <h2 id="settings-title">Project settings</h2>
+          <p>Open them with the settings button in the top bar. Settings are saved per project.</p>
+          <dl>
+            <dt>Ignore patterns</dt>
+            <dd>One pattern per line, in <code>.gitignore</code> syntax, for example <code>legacy/</code> or <code>*.generated.ts</code>.</dd>
+            <dt>Complexity threshold</dt>
+            <dd>Functions at or above this cyclomatic complexity are reported. The default is 10; any value from 3 to 50 works. Findings five or more above the threshold are marked high severity.</dd>
+            <dt>Re-analyze automatically</dt>
+            <dd>Re-scans when project files change. On by default. Ignored folders are not watched.</dd>
+            <dt>Dismissed findings</dt>
+            <dd>Findings you dismissed on the Security screen. They are left out of reports and exports. Restore any of them here.</dd>
+          </dl>
+          <p>Choose <strong>Save &amp; Re-scan</strong> to apply new ignore patterns or a new threshold straight away.</p>
+        </section>
+
+        <section id="exports" aria-labelledby="exports-title">
+          <h2 id="exports-title">Exports</h2>
+          <table>
+            <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">Formats</th></tr></thead>
+            <tbody>
+              <tr><td>Project report</td><td>Reports</td><td>One HTML file</td></tr>
+              <tr><td>Findings</td><td>Security, Reports</td><td>CSV</td></tr>
+              <tr><td>Documents</td><td>Documentation</td><td>Markdown, HTML</td></tr>
+              <tr><td>Diagrams</td><td>Architecture</td><td>Mermaid, SVG, PNG</td></tr>
+            </tbody>
+          </table>
+          <p>Exports cannot be saved inside the project you are analysing, so BuildBuddy never adds files to your repository.</p>
+        </section>
+
+        <section id="shortcuts" aria-labelledby="shortcuts-title">
+          <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+          <p>Press <kbd>?</kbd> in the app to see this list. On macOS, use <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>.</p>
+          <table>
+            <thead><tr><th scope="col">Keys</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>Ctrl</kbd> <kbd>K</kbd></td><td>Command palette: search files, symbols and actions</td></tr>
+              <tr><td><kbd>Ctrl</kbd> <kbd>O</kbd></td><td>Open a project folder</td></tr>
+              <tr><td><kbd>Ctrl</kbd> <kbd>B</kbd></td><td>Show or hide the navigation sidebar</td></tr>
+              <tr><td><kbd>Ctrl</kbd> <kbd>I</kbd></td><td>Show or hide the inspector panel</td></tr>
+              <tr><td><kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>9</kbd></td><td>Overview, Explorer, Architecture, Dependencies, Code Intel, APIs, Database, Documentation, Security</td></tr>
+              <tr><td><kbd>/</kbd></td><td>Focus symbol search in Code Intel</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Close a dialog or the palette</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="data" aria-labelledby="data-title">
+          <h2 id="data-title">Where your data lives</h2>
+          <p>Results are stored in one SQLite database: <code>%APPDATA%\BuildBuddy\buildbuddy.db</code> on Windows, and <code>~/.local/share/BuildBuddy/buildbuddy.db</code> on macOS and Linux. Nothing is sent anywhere. Removing a project from the recent list deletes its results from that database.</p>
+        </section>
+
+        <section id="uninstall" aria-labelledby="uninstall-title">
+          <h2 id="uninstall-title">Uninstall</h2>
+          <dl>
+            <dt>macOS</dt>
+            <dd>Drag BuildBuddy from <strong>Applications</strong> to the Bin.</dd>
+            <dt>Windows</dt>
+            <dd>Open <strong>Settings</strong>, then <strong>Apps</strong>, then <strong>Installed apps</strong>. Find BuildBuddy, open its menu and choose <strong>Uninstall</strong>.</dd>
+            <dt>Linux</dt>
+            <dd>Delete the AppImage, or remove the package with your package manager.</dd>
+          </dl>
+          <p>To remove saved results as well, delete the BuildBuddy folder listed in <a href="#data">Where your data lives</a>.</p>
+        </section>
+
+        <section id="source" aria-labelledby="source-title">
+          <h2 id="source-title">Build from source</h2>
+          <p>Useful for other CPU types or to try unreleased changes. Install Node.js 22, a stable Rust toolchain and the <a href="https://v2.tauri.app/start/prerequisites/">Tauri prerequisites</a> for your system, then:</p>
+          <div class="terminal">
+            <button type="button" class="copy" data-copy-target="src-cmds" aria-label="Copy build commands">Copy</button>
+            <pre id="src-cmds"><code>git clone https://github.com/ankitpandey1900/BuildBuddy.git
+cd BuildBuddy
+npm ci
+npm run tauri build</code></pre>
+          </div>
+          <p>The app and installers are written to <code>target/release/bundle/</code>. Use <code>npm run tauri dev</code> to run it with live reload while you work on it.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <p>BuildBuddy 1.0.0</p>
+      <ul class="nav">
+        <li><a href="docs.html">Docs</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="changelog.html">Changelog</a></li>
+        <li><a href="https://github.com/ankitpandey1900/BuildBuddy">Source</a></li>
+        <li><a href="https://github.com/ankitpandey1900/BuildBuddy/issues">Report a problem</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script src="site.js"></script>
+</body>
+</html>
