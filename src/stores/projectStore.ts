@@ -141,6 +141,7 @@ export function useProjectState() {
   }, [refreshRecent, refreshFiles, beginScan, resetWorkspace]);
 
   const closeProject = useCallback(() => {
+    void cancelScan().catch(() => {});
     rememberLastProject(null);
     setCurrentProject(null);
     resetWorkspace();

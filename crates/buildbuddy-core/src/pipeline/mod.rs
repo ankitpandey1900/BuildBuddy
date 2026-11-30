@@ -262,6 +262,9 @@ impl PipelineRunner {
             ).map_err(|e| e.to_string())?;
 
             for (file_id, result) in parsed_results {
+                if cancel_flag.load(Ordering::Relaxed) {
+                    break;
+                }
                 if let Err(e) = persist_file_parse_result(conn, project_id, file_id, &result) {
                     eprintln!("Failed to persist parsed symbols for {}: {}", result.relative_path, e);
                     let err_msg = format!("Failed to persist symbols: {}", e);

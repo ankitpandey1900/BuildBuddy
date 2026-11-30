@@ -86,6 +86,12 @@ pub async fn remove_project(
     project_id: i64,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
+    if let Ok(mut watcher_guard) = state.watcher.lock() {
+        if watcher_guard.as_ref().map(|w| w.project_id) == Some(project_id) {
+            *watcher_guard = None;
+        }
+    }
+
     if let Ok(guard) = state.active_scans.lock() {
         if let Some(entry) = guard.get(&project_id) {
             entry
@@ -109,26 +115,10 @@ pub async fn remove_project(
 
     let db_path = state.db_path.clone();
     tokio::task::spawn_blocking(move || {
-        let mut last_err = String::new();
-        for attempt in 0..5 {
-            match crate::core::store::connection::open_database(&db_path)
-                .and_then(|conn| crate::core::store::projects::delete_project(&conn, project_id))
-            {
-                Ok(()) => return Ok(()),
-                Err(e) => {
-                    let msg = e.to_string();
-                    last_err = msg.clone();
-                    let is_locked = msg.to_lowercase().contains("locked")
-                        || msg.to_lowercase().contains("busy");
-                    if is_locked && attempt < 4 {
-                        std::thread::sleep(std::time::Duration::from_millis(120 * (attempt + 1) as u64));
-                        continue;
-                    }
-                    return Err(msg);
-                }
-            }
-        }
-        Err(last_err)
+        let conn = crate::core::store::connection::open_database(&db_path)
+            .map_err(|e| e.to_string())?;
+        crate::core::store::projects::delete_project(&conn, project_id)
+            .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| format!("Delete task failed: {}", e))?

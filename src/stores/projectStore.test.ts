@@ -15,6 +15,8 @@ const tauri = vi.hoisted(() => ({
   getRecentProjects: vi.fn(),
   openProjectByPath: vi.fn(),
   startScan: vi.fn(),
+  cancelScan: vi.fn(),
+  removeProject: vi.fn(),
   getFiles: vi.fn(),
   onScanProgress: vi.fn(),
   onScanComplete: vi.fn(),
@@ -25,9 +27,7 @@ const tauri = vi.hoisted(() => ({
 
 vi.mock("@/lib/tauri", () => ({
   ...tauri,
-  cancelScan: vi.fn(),
   readFileContent: vi.fn(),
-  removeProject: vi.fn(),
   selectAndOpenProject: vi.fn(),
   setProjectSettings: vi.fn(),
 }));
@@ -42,6 +42,8 @@ describe("useProjectState last-project reopen", () => {
     tauri.getRecentProjects.mockResolvedValue([recent]);
     tauri.openProjectByPath.mockResolvedValue(recent);
     tauri.startScan.mockResolvedValue(1);
+    tauri.cancelScan.mockResolvedValue(undefined);
+    tauri.removeProject.mockResolvedValue(undefined);
     tauri.getFiles.mockResolvedValue([]);
     tauri.onScanProgress.mockResolvedValue(() => {});
     tauri.onScanComplete.mockResolvedValue(() => {});
@@ -80,6 +82,36 @@ describe("useProjectState last-project reopen", () => {
     expect(result.current.currentProject).toBeNull();
     expect(localStorage.getItem("buildbuddy-last-project")).toBeNull();
   });
+
+  it("cancels active scans when closing a project", async () => {
+    localStorage.setItem("buildbuddy-last-project", recent.root_path);
+    const { result } = renderHook(() => useProjectState());
+    await waitFor(() => expect(result.current.currentProject?.id).toBe(7));
+
+    act(() => result.current.closeProject());
+
+    expect(tauri.cancelScan).toHaveBeenCalledTimes(1);
+    expect(result.current.currentProject).toBeNull();
+  });
+
+  it("removes a recent project or surfaces remove error on failure", async () => {
+    const { result } = renderHook(() => useProjectState());
+    await waitFor(() => expect(result.current.recentProjects).toHaveLength(1));
+
+    tauri.removeProject.mockRejectedValueOnce(new Error("database is locked"));
+    await act(async () => {
+      await result.current.removeRecentProject(7);
+    });
+    expect(result.current.recentError).toBe("database is locked");
+    expect(result.current.recentProjects).toHaveLength(1);
+
+    await act(async () => {
+      await result.current.removeRecentProject(7);
+    });
+    expect(tauri.removeProject).toHaveBeenCalledWith(7);
+    expect(result.current.recentError).toBeNull();
+    expect(result.current.recentProjects).toHaveLength(0);
+  });
 });
 
 describe("useProjectState auto re-scan", () => {
@@ -94,6 +126,8 @@ describe("useProjectState auto re-scan", () => {
     tauri.getRecentProjects.mockResolvedValue([recent]);
     tauri.openProjectByPath.mockResolvedValue(recent);
     tauri.startScan.mockResolvedValue(1);
+    tauri.cancelScan.mockResolvedValue(undefined);
+    tauri.removeProject.mockResolvedValue(undefined);
     tauri.getFiles.mockResolvedValue([]);
     tauri.onScanProgress.mockResolvedValue(() => {});
     tauri.onScanComplete.mockImplementation(async (cb) => {

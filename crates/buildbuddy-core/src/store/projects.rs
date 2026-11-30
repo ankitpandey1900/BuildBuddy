@@ -102,7 +102,9 @@ pub fn update_project_settings(conn: &Connection, id: i64, settings_json: &str) 
 }
 
 pub fn delete_project(conn: &Connection, id: i64) -> Result<()> {
-    conn.execute_batch("SAVEPOINT delete_project_sp;")?;
+    // Acquire the write lock upfront so SQLite waits via busy_timeout instead of
+    // failing immediately when upgrading a deferred read snapshot to a write.
+    conn.execute_batch("BEGIN IMMEDIATE;")?;
 
     let result: Result<()> = (|| {
         let has_client_calls: bool = conn
@@ -149,8 +151,13 @@ pub fn delete_project(conn: &Connection, id: i64) -> Result<()> {
         conn.execute("DELETE FROM exports WHERE project_id = ?1", params![id])?;
         conn.execute("DELETE FROM imports WHERE project_id = ?1", params![id])?;
 
-        // Heal external-content FTS5 index automatically if an older symbol row is out of sync.
-        if conn.execute("DELETE FROM symbols WHERE project_id = ?1", params![id]).is_err() {
+        // Heal external-content FTS5 index automatically if an older symbol row is out of sync,
+        // without masking SQLite lock/busy contention.
+        if let Err(err) = conn.execute("DELETE FROM symbols WHERE project_id = ?1", params![id]) {
+            let msg = err.to_string().to_lowercase();
+            if msg.contains("locked") || msg.contains("busy") {
+                return Err(err);
+            }
             conn.execute("INSERT INTO fts_symbols(fts_symbols) VALUES('rebuild')", [])?;
             conn.execute("DELETE FROM symbols WHERE project_id = ?1", params![id])?;
         }
@@ -164,14 +171,9 @@ pub fn delete_project(conn: &Connection, id: i64) -> Result<()> {
     })();
 
     match result {
-        Ok(()) => {
-            conn.execute_batch("RELEASE SAVEPOINT delete_project_sp;")?;
-            Ok(())
-        }
+        Ok(()) => conn.execute_batch("COMMIT;"),
         Err(err) => {
-            let _ = conn.execute_batch(
-                "ROLLBACK TO SAVEPOINT delete_project_sp; RELEASE SAVEPOINT delete_project_sp;",
-            );
+            let _ = conn.execute_batch("ROLLBACK;");
             Err(err)
         }
     }
@@ -230,6 +232,41 @@ mod tests {
 
         delete_project(&conn, proj.id).unwrap();
         assert!(list_projects(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn test_delete_project_waits_for_concurrent_wal_writer_instead_of_locking() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("concurrent_delete.db");
+
+        let conn1 = crate::store::connection::open_database(&db_path).unwrap();
+        run_migrations(&conn1).unwrap();
+        let proj = create_or_get_project(&conn1, "/path/to/concurrent-repo", "concurrent-repo").unwrap();
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        let db_path_writer = db_path.clone();
+        let writer = std::thread::spawn(move || {
+            let writer_conn = crate::store::connection::open_database(&db_path_writer).unwrap();
+            writer_conn.execute_batch("BEGIN IMMEDIATE;").unwrap();
+            writer_conn
+                .execute(
+                    "INSERT INTO projects (name, root_path) VALUES ('other-repo', '/path/to/other-repo')",
+                    [],
+                )
+                .unwrap();
+            tx.send(()).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            writer_conn.execute_batch("COMMIT;").unwrap();
+        });
+
+        // Wait until the concurrent WAL writer actively holds the write lock, then delete.
+        rx.recv().unwrap();
+        delete_project(&conn1, proj.id).unwrap();
+        writer.join().unwrap();
+
+        let remaining = list_projects(&conn1).unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].name, "other-repo");
     }
 }
 
