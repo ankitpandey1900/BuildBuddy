@@ -22,6 +22,10 @@ import type {
   PackageInventoryItem,
   FileIntelligenceDto,
   ScanChanges,
+  CircularDependencyCycle,
+  DependencyOverview,
+  GitRepoStatus,
+  ImportEdge,
 } from "@/types/ipc";
 import type {
   DiagramDirection,
@@ -262,6 +266,26 @@ export async function exportDocument(
     format,
     targetPath,
   });
+}
+
+export async function getDependenciesOverview(projectId: number): Promise<DependencyOverview> {
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
+  return await tauriInvoke<DependencyOverview>("get_dependencies_overview", { projectId });
+}
+
+export async function getImportEdges(projectId: number): Promise<ImportEdge[]> {
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
+  return await tauriInvoke<ImportEdge[]>("get_import_edges", { projectId });
+}
+
+export async function getCircularDependencies(projectId: number): Promise<CircularDependencyCycle[]> {
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
+  return await tauriInvoke<CircularDependencyCycle[]>("get_circular_dependencies", { projectId });
+}
+
+export async function getGitStatus(projectId: number): Promise<GitRepoStatus> {
+  if (!isTauri()) throw new Error(DESKTOP_ONLY);
+  return await tauriInvoke<GitRepoStatus>("get_git_status", { projectId });
 }
 
 export async function getPackageInventory(projectId: number): Promise<PackageInventoryItem[]> {

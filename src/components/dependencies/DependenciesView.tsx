@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { Boxes, GitBranch, RefreshCw } from "lucide-react";
+import { Boxes, GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -12,7 +11,13 @@ import type {
   PackageInventoryItem,
   Project,
 } from "@/types/ipc";
-import { getPackageInventory } from "@/lib/tauri";
+import {
+  getCircularDependencies,
+  getDependenciesOverview,
+  getGitStatus,
+  getImportEdges,
+  getPackageInventory,
+} from "@/lib/tauri";
 import { DependenciesTable } from "./DependenciesTable";
 import { CircularDependencyList } from "./CircularDependencyList";
 
@@ -48,19 +53,12 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
     setError(null);
     try {
       const [ov, ed, cy, pkgs, git] = await Promise.all([
-        invoke<DependencyOverview>("get_dependencies_overview", {
-          projectId: currentProject.id,
-        }).catch(() => null),
-        invoke<ImportEdge[]>("get_import_edges", {
-          projectId: currentProject.id,
-        }).catch(() => []),
-        invoke<CircularDependencyCycle[]>("get_circular_dependencies", {
-          projectId: currentProject.id,
-        }).catch(() => []),
-        getPackageInventory(currentProject.id).catch(() => []),
-        invoke<GitRepoStatus>("get_git_status", {
-          projectPath: currentProject.root_path,
-        }).catch(() => null),
+        getDependenciesOverview(currentProject.id),
+        getImportEdges(currentProject.id),
+        getCircularDependencies(currentProject.id),
+        getPackageInventory(currentProject.id),
+        // Git info is a header extra; a folder that is not a repository is not an error.
+        getGitStatus(currentProject.id).catch(() => null),
       ]);
 
       setOverview(ov);
@@ -74,24 +72,6 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
       setLoading(false);
     }
   }, [currentProject]);
-
-  const handleResolveGraph = async () => {
-    if (!currentProject) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const ov = await invoke<DependencyOverview>("resolve_and_persist_project_graph", {
-        projectId: currentProject.id,
-        projectPath: currentProject.root_path,
-      });
-      setOverview(ov);
-      await loadData();
-    } catch (e: any) {
-      setError(e?.toString() || "Failed to resolve project graph");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   useEffect(() => {
     if (initialEdges) {
@@ -175,15 +155,6 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
               )}
             </div>
           )}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleResolveGraph}
-            disabled={loading}
-            icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
-          >
-            Resolve graph
-          </Button>
         </div>
       </div>
 

@@ -3,6 +3,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
+use rayon::prelude::*;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 
@@ -329,40 +330,60 @@ impl PipelineRunner {
 
         let parser = ParserManager::new();
         let max_file_size = ParserLimits::default().max_file_size_bytes as u64;
-        let mut all_files = Vec::new();
-        let mut parsed_results = Vec::new();
+
+        // Read and parse on all cores. Files parsed earlier in this run reuse that result;
+        // unchanged files are parsed again here because analysis needs their imports and symbols.
+        let pre_parsed: Vec<Option<FileParseResult>> =
+            files.iter().map(|(id, _)| stage2_parsed_map.remove(id)).collect();
+        let loaded: Vec<Option<(String, Option<FileParseResult>)>> = files
+            .par_iter()
+            .zip(pre_parsed.into_par_iter())
+            .map(|((_, rel_path), pre)| {
+                if cancel_flag.load(Ordering::Relaxed) {
+                    return None;
+                }
+                let abs_path = root_path.join(rel_path);
+                let meta = fs::metadata(&abs_path).ok()?;
+                if !meta.is_file() || meta.len() > max_file_size {
+                    return None;
+                }
+                let bytes = fs::read(&abs_path).ok()?;
+                if bytes.contains(&0) {
+                    return None;
+                }
+                let content = String::from_utf8(bytes).ok()?;
+                let parsed = match abs_path.extension().and_then(|s| s.to_str()) {
+                    Some(e) if matches!(e, "ts" | "tsx" | "js" | "jsx" | "py" | "go") => {
+                        pre.or_else(|| parser.parse_source(rel_path, Some(e), &content).ok())
+                    }
+                    _ => None,
+                };
+                Some((content, parsed))
+            })
+            .collect();
+
+        if cancel_flag.load(Ordering::Relaxed) {
+            conn.execute(
+                "UPDATE analysis_runs SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP WHERE id = ?1",
+                params![run_id],
+            ).map_err(|e| e.to_string())?;
+            return Err("Pipeline cancelled".to_string());
+        }
+
+        // Each file's text is kept once; parsed results point at it by index.
+        let mut all_files: Vec<(String, String)> = Vec::new();
+        let mut parsed_results: Vec<(String, FileParseResult, usize)> = Vec::new();
         let mut manifest_deps: Vec<ManifestDependency> = Vec::new();
         let mut raw_imports = Vec::new();
 
-        for (file_id, rel_path) in &files {
-            if cancel_flag.load(Ordering::Relaxed) {
-                conn.execute(
-                    "UPDATE analysis_runs SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP WHERE id = ?1",
-                    params![run_id],
-                ).map_err(|e| e.to_string())?;
-                return Err("Pipeline cancelled".to_string());
-            }
+        for ((file_id, rel_path), item) in files.iter().zip(loaded) {
+            let Some((content, parsed)) = item else { continue };
 
-            let abs_path = root_path.join(rel_path);
-            let meta = match fs::metadata(&abs_path) {
-                Ok(m) if m.is_file() && m.len() <= max_file_size => m,
-                _ => continue,
-            };
-            let _ = meta;
-            let content = match fs::read(&abs_path) {
-                Ok(bytes) if !bytes.contains(&0) => match String::from_utf8(bytes) {
-                    Ok(s) => s,
-                    Err(_) => continue,
-                },
-                _ => continue,
-            };
-            all_files.push((rel_path.clone(), content.clone()));
-
-            let is_package_json = rel_path == "package.json" 
+            let is_package_json = rel_path == "package.json"
                 || (rel_path.ends_with("/package.json") || rel_path.ends_with(r"\package.json"));
-            let is_requirements = rel_path == "requirements.txt" 
+            let is_requirements = rel_path == "requirements.txt"
                 || (rel_path.ends_with("/requirements.txt") || rel_path.ends_with(r"\requirements.txt"));
-            let is_pyproject = rel_path == "pyproject.toml" 
+            let is_pyproject = rel_path == "pyproject.toml"
                 || (rel_path.ends_with("/pyproject.toml") || rel_path.ends_with(r"\pyproject.toml"));
             let is_go_mod = rel_path == "go.mod"
                 || rel_path.ends_with("/go.mod") || rel_path.ends_with(r"\go.mod");
@@ -388,29 +409,20 @@ impl PipelineRunner {
                 manifest_deps.extend(deps);
             }
 
-            let ext = abs_path.extension().and_then(|s| s.to_str());
-            if let Some(e) = ext {
-                if matches!(e, "ts" | "tsx" | "js" | "jsx" | "py" | "go") {
-                    let parsed_opt = if let Some(existing) = stage2_parsed_map.remove(file_id) {
-                        Some(existing)
-                    } else {
-                        parser.parse_source(rel_path, Some(e), &content).ok()
-                    };
-                    if let Some(parsed) = parsed_opt {
-                        for imp in &parsed.imports {
-                            raw_imports.push(FileImportItem {
-                                source_file_id: *file_id,
-                                source_file_path: rel_path.clone(),
-                                source_module: imp.source_module.clone(),
-                                imported_name: imp.imported_name.clone(),
-                                is_type_only: imp.is_type_only,
-                                line_number: imp.line_number,
-                                source_evidence_id: None,
-                            });
-                        }
-                        parsed_results.push((rel_path.clone(), parsed, content));
-                    }
+            all_files.push((rel_path.clone(), content));
+            if let Some(parsed) = parsed {
+                for imp in &parsed.imports {
+                    raw_imports.push(FileImportItem {
+                        source_file_id: *file_id,
+                        source_file_path: rel_path.clone(),
+                        source_module: imp.source_module.clone(),
+                        imported_name: imp.imported_name.clone(),
+                        is_type_only: imp.is_type_only,
+                        line_number: imp.line_number,
+                        source_evidence_id: None,
+                    });
                 }
+                parsed_results.push((rel_path.clone(), parsed, all_files.len() - 1));
             }
         }
 
@@ -476,7 +488,7 @@ impl PipelineRunner {
 
         let parsed_refs: Vec<(String, &FileParseResult, &str)> = parsed_results
             .iter()
-            .map(|(p, res, c)| (p.clone(), res, c.as_str()))
+            .map(|(p, res, idx)| (p.clone(), res, all_files[*idx].1.as_str()))
             .collect();
 
         let report = ArchitectureAnalyzer::analyze(&all_files_refs, &parsed_refs, &manifest_deps, &edges);
@@ -513,6 +525,7 @@ impl PipelineRunner {
         )
         .map_err(|e| e.to_string())?;
         crate::store::changes::save_snapshot(conn, run_id, &snapshot).map_err(|e| e.to_string())?;
+        crate::store::evidence::prune_unreferenced(conn, project_id).map_err(|e| e.to_string())?;
 
         // ================= STAGE 4: COMPLETED =================
         let duration_ms = start_time.elapsed().as_millis() as u64;
@@ -592,6 +605,42 @@ mod tests {
         assert_eq!(changes.files_deleted.paths, vec!["src/old.ts"]);
         assert_eq!(changes.added_packages.len(), 1);
         assert_eq!(changes.added_packages[0].name, "zod");
+    }
+
+    #[test]
+    fn repeated_scans_do_not_grow_the_evidence_table() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("package.json"), r#"{"name":"g","dependencies":{"express":"^4"}}"#).unwrap();
+        fs::write(root.join("src/a.ts"), "import { b } from './b';
+import express from 'express';
+const app = express();
+app.get('/api/a', () => b());
+const key = 'sk_live_abcdefghijklmnop';
+").unwrap();
+        fs::write(root.join("src/b.ts"), "export function b() { return fetch('/api/a'); }
+").unwrap();
+
+        let mut conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let proj = create_or_get_project(&conn, &root.to_string_lossy(), "g").unwrap();
+        let mut counts = Vec::new();
+        for _ in 0..3 {
+            conn.execute("INSERT INTO analysis_runs (project_id, status) VALUES (?1, 'in_progress')", params![proj.id]).unwrap();
+            let run_id = conn.last_insert_rowid();
+            PipelineRunner::run(&mut conn, proj.id, run_id, root, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+            let n: i64 = conn.query_row("SELECT count(*) FROM source_evidence", [], |r| r.get(0)).unwrap();
+            counts.push(n);
+        }
+        assert!(counts[0] > 0);
+        assert_eq!(counts[1], counts[0], "evidence grew on re-scan: {:?}", counts);
+        assert_eq!(counts[2], counts[0], "evidence grew on re-scan: {:?}", counts);
+        // findings still point at real evidence after pruning
+        let dangling: i64 = conn.query_row(
+            "SELECT count(*) FROM findings f WHERE f.source_evidence_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM source_evidence e WHERE e.id = f.source_evidence_id)",
+            [], |r| r.get(0)).unwrap();
+        assert_eq!(dangling, 0);
     }
 
     #[test]

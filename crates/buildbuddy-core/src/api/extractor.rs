@@ -396,6 +396,11 @@ impl ApiExtractor {
 
             for (index, line) in content.lines().enumerate() {
                 let trimmed = line.trim();
+                // Every pattern below needs a quoted URL starting with "/", so most lines can
+                // be skipped before building the per-pattern needles.
+                if !(trimmed.contains("'/") || trimmed.contains("\"/") || trimmed.contains("`/")) {
+                    continue;
+                }
                 if Self::is_comment_line(trimmed) {
                     continue;
                 }

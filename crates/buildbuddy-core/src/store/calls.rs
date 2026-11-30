@@ -112,18 +112,19 @@ pub fn persist_file_calls_and_metrics_tx(
         }
     }
 
-    // Also build a project-wide map of stable_id -> symbol_id for resolving call targets
-    let mut project_symbol_map: HashMap<String, i64> = HashMap::new();
-    {
-        let mut stmt = tx.prepare("SELECT id, stable_id FROM symbols WHERE project_id = ?1")?;
-        let rows = stmt.query_map(params![project_id], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-        })?;
-        for r in rows {
-            let (sym_id, stable_id) = r?;
-            project_symbol_map.insert(stable_id, sym_id);
-        }
-    }
+    // Call targets in other files: look up only the ids this file references (indexed on
+    // project_id, stable_id). Loading every project symbol here, once per file, made saving
+    // a scan grow with the square of the project size.
+    let mut other_file_stmt =
+        tx.prepare("SELECT id FROM symbols WHERE project_id = ?1 AND stable_id = ?2 LIMIT 1")?;
+    let mut other_file_cache: HashMap<String, Option<i64>> = HashMap::new();
+    let mut project_symbol = |stable_id: &str| -> Option<i64> {
+        *other_file_cache.entry(stable_id.to_string()).or_insert_with(|| {
+            other_file_stmt
+                .query_row(params![project_id, stable_id], |row| row.get(0))
+                .ok()
+        })
+    };
 
     // 3. Insert functions
     {
@@ -226,11 +227,11 @@ pub fn persist_file_calls_and_metrics_tx(
             let evidence_id = tx.last_insert_rowid();
 
             let caller_sym_id = call.caller_symbol_id.as_ref().and_then(|id| {
-                symbol_map.get(id).map(|(sid, _)| *sid).or_else(|| project_symbol_map.get(id).copied())
+                symbol_map.get(id).map(|(sid, _)| *sid).or_else(|| project_symbol(id))
             });
 
             let callee_sym_id = call.callee_symbol_id.as_ref().and_then(|id| {
-                symbol_map.get(id).map(|(sid, _)| *sid).or_else(|| project_symbol_map.get(id).copied())
+                symbol_map.get(id).map(|(sid, _)| *sid).or_else(|| project_symbol(id))
             });
 
             call_stmt.execute(params![
@@ -277,11 +278,11 @@ pub fn persist_file_calls_and_metrics_tx(
                 let evidence_id = tx.last_insert_rowid();
 
                 let caller_sym_id = inst.caller_symbol_id.as_ref().and_then(|id| {
-                    symbol_map.get(id).map(|(sid, _)| *sid).or_else(|| project_symbol_map.get(id).copied())
+                    symbol_map.get(id).map(|(sid, _)| *sid).or_else(|| project_symbol(id))
                 });
 
                 let class_sym_id = inst.class_symbol_id.as_ref().and_then(|id| {
-                    symbol_map.get(id).map(|(sid, _)| *sid).or_else(|| project_symbol_map.get(id).copied())
+                    symbol_map.get(id).map(|(sid, _)| *sid).or_else(|| project_symbol(id))
                 });
 
                 inst_stmt.execute(params![
