@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag such as v1.0.0 to build installers for macOS, Linux and Windows.
-# They are attached to a DRAFT release; review it on GitHub, then publish.
+# Push a tag such as v1.0.0 to build installers for macOS, Linux and Windows
+# and publish them directly to a GitHub Release.
 on:
   push:
     tags: ["v*"]
@@ -53,7 +53,7 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: BuildBuddy ${{ github.ref_name }}
           releaseBody: "What changed: https://ankitpandey1900.github.io/BuildBuddy/changelog.html"
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
 
