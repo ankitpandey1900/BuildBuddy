@@ -1,10 +1,12 @@
+<img src="website/assets/icon.png" alt="BuildBuddy logo" width="64" height="64">
+
 # BuildBuddy
 
 Local desktop tool for reading and mapping a codebase before you change it. Open a project folder and it parses source files with Tree-sitter, resolves imports and call edges, extracts routes and database schemas, and stores the index in a local SQLite database.
 
 Everything stays on your machine. Analysis makes no network calls, never runs project scripts or package managers, and never writes into the repository you open.
 
-[Downloads](https://github.com/ankitpandey1900/BuildBuddy/releases/latest) | [Contributing](CONTRIBUTING.md) | [License](LICENSE)
+[Downloads](https://github.com/ankitpandey1900/BuildBuddy/releases/latest) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md) | [Code of Conduct](CODE_OF_CONDUCT.md) | [License](LICENSE)
 
 ![BuildBuddy overview screen showing language metrics for a TypeScript project](website/assets/screens/overview.png)
 
@@ -110,7 +112,9 @@ Built with Tauri 2, Rust (`rusqlite` + FTS5, `tree-sitter`), React 18, TypeScrip
 
 ## Contributing
 
-Bug reports with a small reproduction snippet are welcome, especially missed imports, wrong call edges, or noisy static findings. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and test commands.
+Bug reports with a small reproduction snippet are welcome, especially missed imports, wrong call edges, or noisy static findings. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and test commands, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+For security reports, see [SECURITY.md](SECURITY.md) rather than opening a public issue.
 
 ## License
 

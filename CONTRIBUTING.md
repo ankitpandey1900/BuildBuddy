@@ -37,3 +37,5 @@ For bugs or noisy static findings, include:
 - OS and BuildBuddy version
 - The smallest file snippet or directory structure that triggers the issue
 - Whether an edge or finding is labeled `confirmed`, `static`, `inferred`, or `unknown`
+
+Do not open public issues for security vulnerabilities; see [SECURITY.md](SECURITY.md). Participation follows [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
