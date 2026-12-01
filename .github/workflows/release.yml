@@ -53,7 +53,7 @@ jobs:
         with:
           tagName: "v__VERSION__"
           releaseName: "BuildBuddy v__VERSION__"
-          releaseBody: "What changed: https://build-buddy-flax.vercel.app/changelog.html"
+          releaseBody: "Download: https://buildbuddy-website.vercel.app/ | What changed: https://buildbuddy-website.vercel.app/changelog.html"
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

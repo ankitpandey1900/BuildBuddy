@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.2-0f172a?style=flat-square&logo=github" alt="Latest Release" /></a>
+  <a href="https://buildbuddy-website.vercel.app/"><img src="https://img.shields.io/badge/website-buildbuddy--website.vercel.app-4F46E5?style=flat-square&logo=googlechrome&logoColor=white" alt="Website" /></a>
   <img src="https://img.shields.io/badge/platforms-Windows_%7C_macOS_%7C_Linux-0284C7?style=flat-square" alt="Platforms" />
   <img src="https://img.shields.io/badge/built_with-Rust_2021_%2B_Tauri_2-DEA584?style=flat-square&logo=rust" alt="Rust and Tauri 2" />
   <img src="https://img.shields.io/badge/frontend-React_18_%2B_Vite-61DAFB?style=flat-square&logo=react" alt="React and Vite" />
@@ -19,14 +20,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_x64-setup.exe"><strong>Download for Windows (.exe)</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_x64_en-US.msi"><strong>Windows MSI</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_universal.dmg"><strong>Download for macOS (.dmg)</strong></a> &nbsp;·&nbsp;
+  <a href="https://buildbuddy-website.vercel.app/"><strong>Download Page (All Platforms)</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_x64-setup.exe"><strong>Windows (.exe)</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_universal.dmg"><strong>macOS (.dmg)</strong></a> &nbsp;·&nbsp;
   <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_amd64.AppImage"><strong>Linux (.AppImage)</strong></a>
 </p>
 
 <p align="center">
-  <sub>Linux <code>.deb</code> / <code>.rpm</code> packages and <code>SHA256SUMS.txt</code> are available on the <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest">releases page</a>.</sub>
+  <sub>Windows <code>.msi</code>, Linux <code>.deb</code> / <code>.rpm</code> packages, and <code>SHA256SUMS.txt</code> are on the <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest">releases page</a> and <a href="https://buildbuddy-website.vercel.app/">buildbuddy-website.vercel.app</a>.</sub>
 </p>
 
 ---
@@ -207,7 +208,7 @@ website/                  Static website pages and screenshots
 
 **Ankit Pandey**
 
-[GitHub Profile](https://github.com/ankitpandey1900) · [Portfolio](https://ankitpandey19.vercel.app/) · [ankit1pandey11@gmail.com](mailto:ankit1pandey11@gmail.com)
+[BuildBuddy Website](https://buildbuddy-website.vercel.app/) · [GitHub Profile](https://github.com/ankitpandey1900) · [Portfolio](https://ankitpandey19.vercel.app/) · [ankit1pandey11@gmail.com](mailto:ankit1pandey11@gmail.com)
 
 ---
 

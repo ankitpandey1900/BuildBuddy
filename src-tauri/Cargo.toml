@@ -6,7 +6,7 @@ edition = "2021"
 license = "MIT"
 authors = ["Ankit Pandey"]
 repository = "https://github.com/ankitpandey1900/BuildBuddy"
-homepage = "https://github.com/ankitpandey1900/BuildBuddy"
+homepage = "https://buildbuddy-website.vercel.app"
 
 [lib]
 name = "buildbuddy_lib"

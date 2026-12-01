@@ -5,7 +5,7 @@
     "description": "Local desktop tool for reading and mapping a codebase offline.",
     "license": "MIT",
     "author": "Ankit Pandey",
-    "homepage": "https://github.com/ankitpandey1900/BuildBuddy#readme",
+    "homepage": "https://buildbuddy-website.vercel.app",
     "repository": {
         "type": "git",
         "url": "https://github.com/ankitpandey1900/BuildBuddy.git"

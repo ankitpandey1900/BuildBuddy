@@ -6,7 +6,7 @@ description = "Offline static analysis engine for BuildBuddy"
 license = "MIT"
 authors = ["Ankit Pandey"]
 repository = "https://github.com/ankitpandey1900/BuildBuddy"
-homepage = "https://github.com/ankitpandey1900/BuildBuddy"
+homepage = "https://buildbuddy-website.vercel.app"
 
 [dependencies]
 rusqlite = { version = "0.31", features = ["bundled"] }
