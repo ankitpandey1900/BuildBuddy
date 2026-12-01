@@ -28,7 +28,7 @@ impl GraphStore {
         project_id: i64,
         edges: &[ImportEdge],
     ) -> Result<()> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         {
             let mut stmt = tx.prepare(
                 "INSERT INTO import_edges (
@@ -81,7 +81,7 @@ impl GraphStore {
         manifest_file_id: i64,
         deps: &[ManifestDependency],
     ) -> Result<()> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         {
             let mut stmt = tx.prepare(
                 "INSERT INTO manifest_dependencies (

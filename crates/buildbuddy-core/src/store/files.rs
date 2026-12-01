@@ -37,7 +37,7 @@ pub fn batch_insert_or_update_files(
     analysis_run_id: i64,
     scanned_files: &[ScannedFileInsert],
 ) -> Result<usize> {
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let mut count = 0;
 
     {

@@ -16,7 +16,7 @@ impl ArchStore {
         modules: &[ModuleGroup],
         architecture_model: &ArchitectureModel,
     ) -> Result<()> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
 
         // Clean previous records for this project
         tx.execute("DELETE FROM frameworks WHERE project_id = ?1", params![project_id])?;

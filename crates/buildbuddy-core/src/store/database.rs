@@ -27,7 +27,7 @@ pub struct DatabaseStore;
 
 impl DatabaseStore {
     pub fn replace(conn: &mut Connection, project_id: i64, engines: &[DatabaseEngine], schemas: &[DatabaseSchema]) -> Result<()> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute("DELETE FROM database_engines WHERE project_id=?1", [project_id])?;
         tx.execute("DELETE FROM database_tables WHERE project_id=?1", [project_id])?;
         for engine in engines {

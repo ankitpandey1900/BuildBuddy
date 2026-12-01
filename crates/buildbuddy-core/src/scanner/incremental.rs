@@ -80,7 +80,7 @@ impl IncrementalEngine {
         conn: &mut Connection,
         plan: &IncrementalPlan,
     ) -> Result<()> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         {
             let mut get_file_info = tx.prepare("SELECT project_id, relative_path FROM files WHERE id = ?1")?;
             let mut del_evidence = tx.prepare("DELETE FROM source_evidence WHERE project_id = ?1 AND file_path = ?2")?;

@@ -35,7 +35,7 @@ impl ApiStore {
         endpoints: &[ApiEndpoint],
         client_calls: &[ClientApiCall],
     ) -> Result<()> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute("DELETE FROM api_endpoints WHERE project_id = ?1", [project_id])?;
         tx.execute(
             "CREATE TABLE IF NOT EXISTS api_client_calls (

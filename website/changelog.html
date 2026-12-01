@@ -48,6 +48,21 @@
       <p>Every release, newest first. Installers for each version are on the <a href="https://github.com/ankitpandey1900/BuildBuddy/releases">releases page</a>.</p>
     </div>
 
+    <article class="release" id="v1.0.1" aria-labelledby="v101">
+      <header>
+        <h2 id="v101">1.0.1</h2>
+        <time datetime="2026-12-01">1 December 2026</time>
+      </header>
+      <p>Bug fixes for deleting recent projects and direct installer downloads.</p>
+
+      <h3>Fixes</h3>
+      <ul>
+        <li>Fixed <code>database is locked</code> errors when removing a recent project: project deletion and internal store writes now acquire immediate SQLite write locks so they wait cleanly on <code>busy_timeout</code> instead of failing on lock upgrade.</li>
+        <li>Cancelling a scan or closing a project now stops file parsing, analysis persistence, and folder watching before removing project data.</li>
+        <li>Download buttons resolve published release assets directly from GitHub with updated installers for macOS, Windows, and Linux.</li>
+      </ul>
+    </article>
+
     <article class="release" id="v1.0.0" aria-labelledby="v100">
       <header>
         <h2 id="v100">1.0.0</h2>
@@ -98,7 +113,7 @@
 
   <footer class="site-footer">
     <div class="wrap footer-row">
-      <p>BuildBuddy 1.0.0</p>
+      <p>BuildBuddy 1.0.1</p>
       <ul class="nav">
         <li><a href="docs.html">Docs</a></li>
         <li><a href="faq.html">FAQ</a></li>

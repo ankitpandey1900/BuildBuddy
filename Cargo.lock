@@ -230,7 +230,7 @@ dependencies = [
 
 [[package]]
 name = "buildbuddy"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "buildbuddy-core",
  "notify",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "buildbuddy-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "blake3",
  "chrono",

@@ -18,7 +18,7 @@ impl DocStore {
         project_id: i64,
         doc: &GeneratedDocument,
     ) -> Result<i64> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
 
         // 1. Insert or update document
         let doc_id: i64 = tx.query_row(
@@ -212,7 +212,7 @@ impl DocStore {
         title: &str,
         content: &str,
     ) -> Result<()> {
-        let tx = conn.transaction()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let doc_id: i64 = tx.query_row(
             "INSERT INTO documents (project_id, doc_type, title, created_at, updated_at)
              VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)

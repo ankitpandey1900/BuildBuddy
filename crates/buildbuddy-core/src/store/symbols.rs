@@ -17,7 +17,7 @@ pub fn persist_file_parse_result(
     file_id: i64,
     result: &FileParseResult,
 ) -> Result<()> {
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
 
     // 1. Clear previous symbols, imports, exports, and parser-owned source_evidence for this file
     tx.execute(

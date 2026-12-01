@@ -88,6 +88,23 @@ pub fn ignore_patterns_from_settings(settings: &serde_json::Value) -> Vec<String
 }
 
 impl PipelineRunner {
+    fn abort_if_cancelled(
+        conn: &Connection,
+        run_id: i64,
+        cancel_flag: &AtomicBool,
+        message: &str,
+    ) -> Result<(), String> {
+        if cancel_flag.load(Ordering::Relaxed) {
+            conn.execute(
+                "UPDATE analysis_runs SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP WHERE id = ?1",
+                params![run_id],
+            )
+            .map_err(|e| e.to_string())?;
+            return Err(message.to_string());
+        }
+        Ok(())
+    }
+
     pub fn run<F>(
         conn: &mut Connection,
         project_id: i64,
@@ -139,13 +156,7 @@ impl PipelineRunner {
             },
         ).map_err(|e| e.to_string())?;
 
-        if cancel_flag.load(Ordering::Relaxed) {
-            conn.execute(
-                "UPDATE analysis_runs SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP WHERE id = ?1",
-                params![run_id],
-            ).map_err(|e| e.to_string())?;
-            return Err("Scan cancelled by user".to_string());
-        }
+        Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Scan cancelled by user")?;
 
         // Apply incremental plan
         let plan = IncrementalEngine::compute_plan(conn, project_id, &scanned_files)
@@ -196,13 +207,7 @@ impl PipelineRunner {
             total: total_scanned,
         });
 
-        if cancel_flag.load(Ordering::Relaxed) {
-            conn.execute(
-                "UPDATE analysis_runs SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP WHERE id = ?1",
-                params![run_id],
-            ).map_err(|e| e.to_string())?;
-            return Err("Pipeline cancelled".to_string());
-        }
+        Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
 
         // ================= STAGE 2: PARSING =================
         let _ = conn.execute(
@@ -289,13 +294,7 @@ impl PipelineRunner {
             params![parsed_count, run_id],
         ).ok();
 
-        if cancel_flag.load(Ordering::Relaxed) {
-            conn.execute(
-                "UPDATE analysis_runs SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP WHERE id = ?1",
-                params![run_id],
-            ).map_err(|e| e.to_string())?;
-            return Err("Pipeline cancelled".to_string());
-        }
+        Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
 
         // ================= STAGE 3: ANALYZING =================
         let _ = conn.execute(
@@ -365,13 +364,7 @@ impl PipelineRunner {
             })
             .collect();
 
-        if cancel_flag.load(Ordering::Relaxed) {
-            conn.execute(
-                "UPDATE analysis_runs SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP WHERE id = ?1",
-                params![run_id],
-            ).map_err(|e| e.to_string())?;
-            return Err("Pipeline cancelled".to_string());
-        }
+        Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
 
         // Each file's text is kept once; parsed results point at it by index.
         let mut all_files: Vec<(String, String)> = Vec::new();
@@ -428,6 +421,8 @@ impl PipelineRunner {
                 parsed_results.push((rel_path.clone(), parsed, all_files.len() - 1));
             }
         }
+
+        Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
 
         let tsconfig_content = fs::read_to_string(root_path.join("tsconfig.json")).ok();
         let go_mod_content = fs::read_to_string(root_path.join("go.mod")).ok();
@@ -494,6 +489,7 @@ impl PipelineRunner {
             .map(|(p, res, idx)| (p.clone(), res, all_files[*idx].1.as_str()))
             .collect();
 
+        Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
         let report = ArchitectureAnalyzer::analyze(&all_files_refs, &parsed_refs, &manifest_deps, &edges);
 
         let endpoints = ApiExtractor::extract(&all_files_refs);
@@ -509,6 +505,7 @@ impl PipelineRunner {
         GraphStore::append_unused_export_findings(conn, project_id, &unused_exports)
             .map_err(|e| e.to_string())?;
 
+        Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
         ArchStore::persist_architecture(
             conn,
             project_id,
@@ -519,6 +516,7 @@ impl PipelineRunner {
             &report.architecture_model,
         ).map_err(|e| e.to_string())?;
 
+        Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
         let snapshot = crate::store::changes::capture_snapshot(
             conn,
             project_id,
@@ -784,5 +782,36 @@ const key = 'sk_live_abcdefghijklmnop';
         ).unwrap();
         let unused_val: serde_json::Value = serde_json::from_str(&unused_meta).unwrap();
         assert_eq!(unused_val.get("package_name").and_then(|v| v.as_str()), Some("unusedpkg"));
+    }
+
+    #[test]
+    fn pipeline_stops_when_cancelled_at_stage_three() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/a.ts"), "export function alpha() { return 1; }\n").unwrap();
+
+        let mut conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let proj = create_or_get_project(&conn, &root.to_string_lossy(), "cancel-stage3").unwrap();
+        conn.execute(
+            "INSERT INTO analysis_runs (project_id, status) VALUES (?1, 'in_progress')",
+            params![proj.id],
+        ).unwrap();
+        let run_id = conn.last_insert_rowid();
+
+        let cancel = Arc::new(AtomicBool::new(false));
+        let cancel_on_stage3 = cancel.clone();
+        let res = PipelineRunner::run(&mut conn, proj.id, run_id, root, cancel, move |p| {
+            if p.stage == PipelineStage::Analyzing {
+                cancel_on_stage3.store(true, Ordering::Relaxed);
+            }
+        });
+
+        assert!(res.is_err());
+        let status: String = conn
+            .query_row("SELECT status FROM analysis_runs WHERE id = ?1", params![run_id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(status, "cancelled");
     }
 }

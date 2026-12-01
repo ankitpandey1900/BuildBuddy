@@ -307,7 +307,7 @@ pub fn persist_file_calls_and_metrics(
     file_id: i64,
     result: &FileParseResult,
 ) -> Result<()> {
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     persist_file_calls_and_metrics_tx(&tx, project_id, file_id, result)?;
     tx.commit()?;
     Ok(())
@@ -504,7 +504,7 @@ pub fn delete_calls_for_file_incremental(
     project_id: i64,
     file_id: i64,
 ) -> Result<()> {
-    let tx = conn.transaction()?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
 
     // 1. Delete call relationships originating in this file
     tx.execute(
