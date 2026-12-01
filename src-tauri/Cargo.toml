@@ -1,6 +1,6 @@
 [package]
 name = "buildbuddy"
-version = "1.0.1"
+version = "1.0.2"
 description = "Software understanding and engineering intelligence workbench"
 edition = "2021"
 

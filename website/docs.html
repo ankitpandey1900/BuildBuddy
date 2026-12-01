@@ -71,7 +71,7 @@
           <p>BuildBuddy runs on macOS 11 or later, Windows 10 and 11 (64-bit) and 64-bit Linux. Get the file for your system from the <a href="index.html#download">download section</a>.</p>
           <h3 id="install-mac">macOS</h3>
           <ol>
-            <li>Open <code>BuildBuddy_1.0.1_universal.dmg</code> and drag BuildBuddy into <strong>Applications</strong>.</li>
+            <li>Open <code>BuildBuddy_1.0.2_universal.dmg</code> and drag BuildBuddy into <strong>Applications</strong>.</li>
             <li>Open BuildBuddy. Because the app is not notarised yet, macOS may refuse the first time.</li>
             <li>Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, scroll to the message about BuildBuddy and choose <strong>Open Anyway</strong>.</li>
             <li>If macOS instead says the app <q>is damaged</q>, remove the download flag in Terminal, then open it again:</li>
@@ -83,7 +83,7 @@
 
           <h3 id="install-windows">Windows</h3>
           <ol>
-            <li>Run <code>BuildBuddy_1.0.1_x64-setup.exe</code>.</li>
+            <li>Run <code>BuildBuddy_1.0.2_x64-setup.exe</code>.</li>
             <li>If Windows shows <q>Windows protected your PC</q>, choose <strong>More info</strong>, then <strong>Run anyway</strong>. The warning appears because the installer is not code-signed yet.</li>
             <li>Follow the installer. It adds Microsoft Edge WebView2 if your system does not have it.</li>
             <li>Start BuildBuddy from the Start menu.</li>
@@ -94,19 +94,19 @@
           <p>The AppImage runs on most distributions without installing:</p>
           <div class="terminal">
             <button type="button" class="copy" data-copy-target="linux-cmd" aria-label="Copy commands">Copy</button>
-            <pre id="linux-cmd"><code>chmod +x BuildBuddy_1.0.1_amd64.AppImage
-./BuildBuddy_1.0.1_amd64.AppImage</code></pre>
+            <pre id="linux-cmd"><code>chmod +x BuildBuddy_1.0.2_amd64.AppImage
+./BuildBuddy_1.0.2_amd64.AppImage</code></pre>
           </div>
-          <p>Or install a package: <code>sudo apt install ./BuildBuddy_1.0.1_amd64.deb</code> on Debian and Ubuntu, or <code>sudo dnf install ./BuildBuddy-1.0.1-1.x86_64.rpm</code> on Fedora. BuildBuddy needs WebKitGTK 4.1, which current releases of these distributions include.</p>
+          <p>Or install a package: <code>sudo apt install ./BuildBuddy_1.0.2_amd64.deb</code> on Debian and Ubuntu, or <code>sudo dnf install ./BuildBuddy-1.0.2-1.x86_64.rpm</code> on Fedora. BuildBuddy needs WebKitGTK 4.1, which current releases of these distributions include.</p>
 
           <h3>Check the download</h3>
           <p>Each release includes <code>SHA256SUMS.txt</code>. Compare the line for your file with the hash of what you downloaded:</p>
           <table>
             <thead><tr><th scope="col">System</th><th scope="col">Command</th></tr></thead>
             <tbody>
-              <tr><td>macOS</td><td><code>shasum -a 256 BuildBuddy_1.0.1_universal.dmg</code></td></tr>
-              <tr><td>Windows</td><td><code>Get-FileHash .\BuildBuddy_1.0.1_x64-setup.exe</code></td></tr>
-              <tr><td>Linux</td><td><code>sha256sum BuildBuddy_1.0.1_amd64.AppImage</code></td></tr>
+              <tr><td>macOS</td><td><code>shasum -a 256 BuildBuddy_1.0.2_universal.dmg</code></td></tr>
+              <tr><td>Windows</td><td><code>Get-FileHash .\BuildBuddy_1.0.2_x64-setup.exe</code></td></tr>
+              <tr><td>Linux</td><td><code>sha256sum BuildBuddy_1.0.2_amd64.AppImage</code></td></tr>
             </tbody>
           </table>
         </section>
@@ -248,7 +248,7 @@ npm run tauri build</code></pre>
 
   <footer class="site-footer">
     <div class="wrap footer-row">
-      <p>BuildBuddy 1.0.1</p>
+      <p>BuildBuddy 1.0.2</p>
       <ul class="nav">
         <li><a href="docs.html">Docs</a></li>
         <li><a href="faq.html">FAQ</a></li>

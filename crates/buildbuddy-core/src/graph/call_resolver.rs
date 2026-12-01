@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use rusqlite::{params, Connection, Result};
 
 pub struct CallResolver;
@@ -6,6 +7,14 @@ impl CallResolver {
     /// Resolves cross-file call targets for all unresolved confirmed calls in a project.
     /// Links caller functions and callee symbols via `import_edges`.
     pub fn resolve_project_calls(conn: &Connection, project_id: i64) -> Result<usize> {
+        Self::resolve_project_calls_cancellable(conn, project_id, &AtomicBool::new(false))
+    }
+
+    pub fn resolve_project_calls_cancellable(
+        conn: &Connection,
+        project_id: i64,
+        cancel_flag: &AtomicBool,
+    ) -> Result<usize> {
         let mut updated = 0;
 
         // 1. Resolve cross-file calls via import_edges
@@ -39,6 +48,9 @@ impl CallResolver {
         )?;
 
         for (call_id, file_id, callee_name) in unresolved_calls {
+            if cancel_flag.load(Ordering::Relaxed) {
+                return Ok(updated);
+            }
             let target_sym_id: Option<i64> = find_target
                 .query_row(params![callee_name, project_id, file_id], |row| row.get(0))
                 .ok();
@@ -70,6 +82,9 @@ impl CallResolver {
         )?;
 
         for (inst_id, file_id, class_name) in unresolved_insts {
+            if cancel_flag.load(Ordering::Relaxed) {
+                return Ok(updated);
+            }
             let target_sym_id: Option<i64> = find_target
                 .query_row(params![class_name, project_id, file_id], |row| row.get(0))
                 .ok();
@@ -116,6 +131,9 @@ impl CallResolver {
         )?;
 
         for (func_id, file_id, sym_id, name) in functions_list {
+            if cancel_flag.load(Ordering::Relaxed) {
+                return Ok(updated);
+            }
             let callers: Vec<String> = find_callers
                 .query_map(params![project_id, sym_id, file_id, name], |row| {
                     row.get::<_, Option<String>>(0)

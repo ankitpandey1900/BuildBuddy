@@ -63,6 +63,8 @@ export function useProjectState() {
   latestRef.current = { currentProject, searchQuery, languageFilter, statusFilter, isScanning };
   // Files changed while a scan was running: run one more scan when it finishes.
   const rescanPending = useRef(false);
+  // Tracks the latest requested open project synchronously so closing mid-open skips beginScan.
+  const activeProjectIdRef = useRef<number | null>(null);
 
   const refreshRecent = useCallback(async () => {
     try {
@@ -113,9 +115,11 @@ export function useProjectState() {
       const proj = await selectAndOpenProject();
       if (proj) {
         resetWorkspace();
+        activeProjectIdRef.current = proj.id;
         setCurrentProject(proj);
         rememberLastProject(proj.root_path);
         await refreshRecent();
+        if (activeProjectIdRef.current !== proj.id) return;
         await beginScan(proj.id);
       }
     } catch (e) {
@@ -128,10 +132,12 @@ export function useProjectState() {
     try {
       const proj = await openProjectByPath(path);
       resetWorkspace();
+      activeProjectIdRef.current = proj.id;
       setCurrentProject(proj);
       rememberLastProject(proj.root_path);
       await refreshRecent();
       await refreshFiles(proj.id);
+      if (activeProjectIdRef.current !== proj.id) return;
       await beginScan(proj.id);
     } catch (e) {
       rememberLastProject(null);
@@ -141,6 +147,7 @@ export function useProjectState() {
   }, [refreshRecent, refreshFiles, beginScan, resetWorkspace]);
 
   const closeProject = useCallback(() => {
+    activeProjectIdRef.current = null;
     void cancelScan().catch(() => {});
     rememberLastProject(null);
     setCurrentProject(null);
@@ -153,6 +160,7 @@ export function useProjectState() {
       await removeProject(projectId);
       setRecentProjects((prev) => prev.filter((p) => p.id !== projectId));
       if (latestRef.current.currentProject?.id === projectId) {
+        activeProjectIdRef.current = null;
         rememberLastProject(null);
         setCurrentProject(null);
         resetWorkspace();

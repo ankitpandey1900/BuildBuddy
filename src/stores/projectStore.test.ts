@@ -112,6 +112,33 @@ describe("useProjectState last-project reopen", () => {
     expect(result.current.recentError).toBeNull();
     expect(result.current.recentProjects).toHaveLength(0);
   });
+
+  it("skips starting a background scan when closed mid-reopen", async () => {
+    let resolveFiles!: (rows: never[]) => void;
+    tauri.getFiles.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFiles = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useProjectState());
+    await waitFor(() => expect(result.current.recentProjects).toHaveLength(1));
+
+    let reopenPromise!: Promise<void>;
+    act(() => {
+      reopenPromise = result.current.reopenProject(recent.root_path);
+    });
+    await waitFor(() => expect(tauri.getFiles).toHaveBeenCalledWith(7, undefined, undefined, undefined));
+
+    act(() => result.current.closeProject());
+    resolveFiles([]);
+    await act(async () => {
+      await reopenPromise;
+    });
+
+    expect(tauri.startScan).not.toHaveBeenCalled();
+  });
 });
 
 describe("useProjectState auto re-scan", () => {

@@ -432,7 +432,8 @@ impl PipelineRunner {
         GraphStore::insert_import_edges(conn, project_id, &edges).ok();
 
         // Resolve cross-file calls after import_edges are persisted
-        CallResolver::resolve_project_calls(conn, project_id).ok();
+        CallResolver::resolve_project_calls_cancellable(conn, project_id, &cancel_flag).ok();
+        Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
 
         // Refresh cycle and unused-dependency findings using Docs-compatible metadata_json
         conn.execute(

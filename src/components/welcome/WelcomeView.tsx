@@ -2,7 +2,6 @@ import React, { useState, useCallback, useMemo } from "react";
 import {
   FolderOpen,
   Clock,
-  ArrowRight,
   X,
   CheckCircle2,
 } from "lucide-react";
@@ -17,17 +16,6 @@ export interface WelcomeViewProps {
   removeError?: string | null;
   recentProjects: Project[];
 }
-
-const SAMPLE_PROJECTS = [
-  {
-    name: "Full-Stack Web (React + Express)",
-    path: "fixtures/arch-react-express",
-  },
-  {
-    name: "FastAPI Microservice",
-    path: "fixtures/arch-fastapi",
-  },
-];
 
 export const WelcomeView: React.FC<WelcomeViewProps> = ({
   onOpenFolder,
@@ -136,22 +124,6 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
           </div>
         </div>
 
-        {/* Sample Fixtures */}
-        <div className="flex items-center justify-center gap-2 text-xs text-text-muted">
-          <span>Try a sample:</span>
-          {SAMPLE_PROJECTS.map((sample) => (
-            <button
-              key={sample.path}
-              type="button"
-              onClick={() => onReopenProject(sample.path)}
-              className="px-2 py-0.5 rounded border border-border-default bg-surface hover:bg-hover hover:text-text-primary text-text-secondary transition-colors cursor-pointer text-xs flex items-center gap-1"
-            >
-              <span>{sample.name}</span>
-              <ArrowRight className="w-3 h-3 text-text-muted" />
-            </button>
-          ))}
-        </div>
-
         {/* Recent Workspaces */}
         {recentProjects.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-border-default">
@@ -192,8 +164,9 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                 >
                   <button
                     type="button"
+                    disabled={removingId !== null}
                     onClick={() => onReopenProject(project.root_path)}
-                    className="flex-1 flex flex-col items-start min-w-0 text-left focus:outline-none cursor-pointer"
+                    className="flex-1 flex flex-col items-start min-w-0 text-left focus:outline-none cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                   >
                     <span className="text-xs font-medium text-text-primary group-hover:text-text-primary transition-colors truncate w-full">
                       {project.name}
@@ -209,7 +182,7 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                       data-testid={`remove-project-${project.id}`}
                       aria-label={`Remove ${project.name} from recent projects`}
                       title="Remove from recent"
-                      disabled={removingId === project.id}
+                      disabled={removingId !== null}
                       onClick={(e) => {
                         e.stopPropagation();
                         setRemovingId(project.id);
@@ -217,9 +190,17 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                           setRemovingId((prev) => (prev === project.id ? null : prev));
                         });
                       }}
-                      className="p-1.5 rounded text-text-muted hover:text-status-danger-text opacity-0 group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50 transition-opacity ml-2 flex-shrink-0 cursor-pointer"
+                      className={`p-1.5 rounded text-text-muted hover:text-status-danger-text focus-visible:opacity-100 transition-opacity ml-2 flex-shrink-0 cursor-pointer disabled:cursor-wait ${
+                        removingId === project.id
+                          ? "opacity-100"
+                          : "opacity-0 group-hover:opacity-100 disabled:opacity-30"
+                      }`}
                     >
-                      <X className="w-3.5 h-3.5" />
+                      {removingId === project.id ? (
+                        <span className="text-[11px] font-mono">...</span>
+                      ) : (
+                        <X className="w-3.5 h-3.5" />
+                      )}
                     </button>
                   )}
                 </div>

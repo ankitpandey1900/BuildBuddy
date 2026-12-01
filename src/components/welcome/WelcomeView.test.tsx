@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { WelcomeView } from "./WelcomeView";
 import type { Project } from "@/types/ipc";
 
@@ -119,19 +119,16 @@ describe("WelcomeView Component", () => {
     expect(handleRemove).toHaveBeenCalledWith(1);
   });
 
-  it("triggers onReopenProject when clicking a sample fixture", () => {
-    const handleReopen = vi.fn();
+  it("does not render sample fixture shortcuts", () => {
     render(
       <WelcomeView
         onOpenFolder={vi.fn()}
-        onReopenProject={handleReopen}
+        onReopenProject={vi.fn()}
         recentProjects={[]}
       />
     );
 
-    const sampleBtn = screen.getByText("Full-Stack Web (React + Express)").closest("button")!;
-    fireEvent.click(sampleBtn);
-    expect(handleReopen).toHaveBeenCalledWith("fixtures/arch-react-express");
+    expect(screen.queryByText(/Try a sample/i)).not.toBeInTheDocument();
   });
 
   it("filters recent projects when searching", () => {
@@ -179,5 +176,36 @@ describe("WelcomeView Component", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent("SQLITE_BUSY: database is locked");
+  });
+
+  it("disables overlapping removals while a delete request is pending", async () => {
+    let resolveDelete!: () => void;
+    const handleRemove = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
+
+    render(
+      <WelcomeView
+        onOpenFolder={vi.fn()}
+        onReopenProject={vi.fn()}
+        onRemoveProject={handleRemove}
+        recentProjects={mockRecentProjects}
+      />,
+    );
+
+    const btn1 = screen.getByTestId("remove-project-1");
+    const btn2 = screen.getByTestId("remove-project-2");
+    fireEvent.click(btn1);
+
+    expect(btn1).toBeDisabled();
+    expect(btn2).toBeDisabled();
+    expect(btn1).toHaveTextContent("...");
+
+    resolveDelete();
+    await waitFor(() => expect(btn1).not.toBeDisabled());
+    expect(btn2).not.toBeDisabled();
   });
 });

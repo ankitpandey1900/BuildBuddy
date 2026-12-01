@@ -21,10 +21,10 @@
   if (primary) {
     if (os === "mac") {
       primary.textContent = "Download for macOS";
-      primary.href = base + "BuildBuddy_1.0.1_universal.dmg";
+      primary.href = base + "BuildBuddy_1.0.2_universal.dmg";
     } else if (os === "linux") {
       primary.textContent = "Download for Linux";
-      primary.href = base + "BuildBuddy_1.0.1_amd64.AppImage";
+      primary.href = base + "BuildBuddy_1.0.2_amd64.AppImage";
     } else if (os === "phone") {
       // BuildBuddy is a desktop app; show all downloads instead of starting one on a phone.
       primary.textContent = "See downloads";

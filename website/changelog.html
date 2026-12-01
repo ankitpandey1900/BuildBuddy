@@ -48,6 +48,21 @@
       <p>Every release, newest first. Installers for each version are on the <a href="https://github.com/ankitpandey1900/BuildBuddy/releases">releases page</a>.</p>
     </div>
 
+    <article class="release" id="v1.0.2" aria-labelledby="v102">
+      <header>
+        <h2 id="v102">1.0.2</h2>
+        <time datetime="2026-12-01">1 December 2026</time>
+      </header>
+      <p>Faster removal of large scanned projects and Welcome screen cleanup.</p>
+
+      <h3>Fixes</h3>
+      <ul>
+        <li>Fixed slow deletion and lock timeouts when removing heavily scanned projects by bypassing redundant unindexed foreign-key checks during leaf-to-root project cleanup.</li>
+        <li>Added cancellation checks across cross-file call resolution and skipped starting background scans when a project is closed mid-open.</li>
+        <li>Disabled overlapping clicks on the Welcome list while a project removal is running and removed the local sample repository shortcuts.</li>
+      </ul>
+    </article>
+
     <article class="release" id="v1.0.1" aria-labelledby="v101">
       <header>
         <h2 id="v101">1.0.1</h2>
@@ -113,7 +128,7 @@
 
   <footer class="site-footer">
     <div class="wrap footer-row">
-      <p>BuildBuddy 1.0.1</p>
+      <p>BuildBuddy 1.0.2</p>
       <ul class="nav">
         <li><a href="docs.html">Docs</a></li>
         <li><a href="faq.html">FAQ</a></li>

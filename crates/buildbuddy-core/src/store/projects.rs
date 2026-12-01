@@ -102,81 +102,97 @@ pub fn update_project_settings(conn: &Connection, id: i64, settings_json: &str) 
 }
 
 pub fn delete_project(conn: &Connection, id: i64) -> Result<()> {
-    // Acquire the write lock upfront so SQLite waits via busy_timeout instead of
-    // failing immediately when upgrading a deferred read snapshot to a write.
-    conn.execute_batch("BEGIN IMMEDIATE;")?;
+    // Child rows for this project are deleted leaf-to-root below; disabling foreign keys outside
+    // the transaction avoids 18 unindexed child-table scans per deleted source_evidence row.
+    let fk_was_on: i64 = conn
+        .query_row("PRAGMA foreign_keys;", [], |r| r.get(0))
+        .unwrap_or(1);
+    if fk_was_on != 0 {
+        conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
+    }
 
-    let result: Result<()> = (|| {
-        let has_client_calls: bool = conn
-            .query_row(
-                "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type='table' AND name='api_client_calls'",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap_or(false);
-        if has_client_calls {
-            conn.execute("DELETE FROM api_client_calls WHERE project_id = ?1", params![id])?;
-        }
+    let delete_result = (|| -> Result<()> {
+        // Acquire the write lock upfront so SQLite waits via busy_timeout instead of
+        // failing immediately when upgrading a deferred read snapshot to a write.
+        conn.execute_batch("BEGIN IMMEDIATE;")?;
 
-        // Delete leaf-to-root so cross-table FK triggers and dynamically migrated schemas
-        // never fail regardless of declaration order.
-        conn.execute(
-            "DELETE FROM document_revisions WHERE document_id IN (SELECT id FROM documents WHERE project_id = ?1)",
-            params![id],
-        )?;
-        conn.execute(
-            "DELETE FROM document_sections WHERE document_id IN (SELECT id FROM documents WHERE project_id = ?1)",
-            params![id],
-        )?;
-        conn.execute("DELETE FROM documents WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM diagrams WHERE project_id = ?1", params![id])?;
-        conn.execute(
-            "DELETE FROM database_fields WHERE table_id IN (SELECT id FROM database_tables WHERE project_id = ?1)",
-            params![id],
-        )?;
-        conn.execute("DELETE FROM database_tables WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM database_engines WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM api_endpoints WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM modules WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM entry_points WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM declared_frameworks WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM frameworks WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM class_instantiations WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM call_relationships WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM classes WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM functions WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM findings WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM manifest_dependencies WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM import_edges WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM exports WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM imports WHERE project_id = ?1", params![id])?;
-
-        // Heal external-content FTS5 index automatically if an older symbol row is out of sync,
-        // without masking SQLite lock/busy contention.
-        if let Err(err) = conn.execute("DELETE FROM symbols WHERE project_id = ?1", params![id]) {
-            let msg = err.to_string().to_lowercase();
-            if msg.contains("locked") || msg.contains("busy") {
-                return Err(err);
+        let result: Result<()> = (|| {
+            let has_client_calls: bool = conn
+                .query_row(
+                    "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type='table' AND name='api_client_calls'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap_or(false);
+            if has_client_calls {
+                conn.execute("DELETE FROM api_client_calls WHERE project_id = ?1", params![id])?;
             }
-            conn.execute("INSERT INTO fts_symbols(fts_symbols) VALUES('rebuild')", [])?;
-            conn.execute("DELETE FROM symbols WHERE project_id = ?1", params![id])?;
-        }
 
-        conn.execute("DELETE FROM files WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM project_versions WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM analysis_runs WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM source_evidence WHERE project_id = ?1", params![id])?;
-        conn.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
-        Ok(())
+            // Delete leaf-to-root so cross-table FK triggers and dynamically migrated schemas
+            // never fail regardless of declaration order.
+            conn.execute(
+                "DELETE FROM document_revisions WHERE document_id IN (SELECT id FROM documents WHERE project_id = ?1)",
+                params![id],
+            )?;
+            conn.execute(
+                "DELETE FROM document_sections WHERE document_id IN (SELECT id FROM documents WHERE project_id = ?1)",
+                params![id],
+            )?;
+            conn.execute("DELETE FROM documents WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM diagrams WHERE project_id = ?1", params![id])?;
+            conn.execute(
+                "DELETE FROM database_fields WHERE table_id IN (SELECT id FROM database_tables WHERE project_id = ?1)",
+                params![id],
+            )?;
+            conn.execute("DELETE FROM database_tables WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM database_engines WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM api_endpoints WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM modules WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM entry_points WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM declared_frameworks WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM frameworks WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM class_instantiations WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM call_relationships WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM classes WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM functions WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM findings WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM manifest_dependencies WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM import_edges WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM exports WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM imports WHERE project_id = ?1", params![id])?;
+
+            // Heal external-content FTS5 index automatically if an older symbol row is out of sync,
+            // without masking SQLite lock/busy contention.
+            if let Err(err) = conn.execute("DELETE FROM symbols WHERE project_id = ?1", params![id]) {
+                let msg = err.to_string().to_lowercase();
+                if msg.contains("locked") || msg.contains("busy") {
+                    return Err(err);
+                }
+                conn.execute("INSERT INTO fts_symbols(fts_symbols) VALUES('rebuild')", [])?;
+                conn.execute("DELETE FROM symbols WHERE project_id = ?1", params![id])?;
+            }
+
+            conn.execute("DELETE FROM files WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM project_versions WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM analysis_runs WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM source_evidence WHERE project_id = ?1", params![id])?;
+            conn.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
+            Ok(())
+        })();
+
+        match result {
+            Ok(()) => conn.execute_batch("COMMIT;"),
+            Err(err) => {
+                let _ = conn.execute_batch("ROLLBACK;");
+                Err(err)
+            }
+        }
     })();
 
-    match result {
-        Ok(()) => conn.execute_batch("COMMIT;"),
-        Err(err) => {
-            let _ = conn.execute_batch("ROLLBACK;");
-            Err(err)
-        }
+    if fk_was_on != 0 {
+        let _ = conn.execute_batch("PRAGMA foreign_keys = ON;");
     }
+    delete_result
 }
 
 #[cfg(test)]
@@ -264,9 +280,53 @@ mod tests {
         delete_project(&conn1, proj.id).unwrap();
         writer.join().unwrap();
 
+        let fk_on: i64 = conn1.query_row("PRAGMA foreign_keys;", [], |r| r.get(0)).unwrap();
+        assert_eq!(fk_on, 1);
         let remaining = list_projects(&conn1).unwrap();
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].name, "other-repo");
+    }
+
+    #[test]
+    fn test_delete_project_removes_evidence_and_preserves_other_projects() {
+        let conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+
+        let del = create_or_get_project(&conn, "/path/del", "del").unwrap();
+        let keep = create_or_get_project(&conn, "/path/keep", "keep").unwrap();
+
+        for p in [&del, &keep] {
+            conn.execute(
+                "INSERT INTO source_evidence (project_id, file_path, start_line, end_line, start_column, end_column, snippet, confidence, evidence_type)
+                 VALUES (?1, 'a.ts', 1, 1, 0, 1, 'x', 'confirmed', 'ast_node')",
+                params![p.id],
+            ).unwrap();
+            let ev_id = conn.last_insert_rowid();
+            conn.execute(
+                "INSERT INTO files (project_id, relative_path, file_name, extension, size_bytes, content_hash, status)
+                 VALUES (?1, 'a.ts', 'a.ts', 'ts', 10, 'h', 'parsed')",
+                params![p.id],
+            ).unwrap();
+            let file_id = conn.last_insert_rowid();
+            conn.execute(
+                "INSERT INTO findings (project_id, category, title, description, severity, confidence, source_evidence_id, metadata_json)
+                 VALUES (?1, 'security', 't', 'd', 'low', 'static', ?2, '{}')",
+                params![p.id, ev_id],
+            ).unwrap();
+            conn.execute(
+                "INSERT INTO symbols (project_id, file_id, stable_id, name, qualified_name, kind, source_evidence_id)
+                 VALUES (?1, ?2, 's1', 'fn1', 'fn1', 'function', ?3)",
+                params![p.id, file_id, ev_id],
+            ).unwrap();
+        }
+
+        delete_project(&conn, del.id).unwrap();
+
+        let del_ev: i64 = conn.query_row("SELECT COUNT(*) FROM source_evidence WHERE project_id = ?1", params![del.id], |r| r.get(0)).unwrap();
+        let keep_ev: i64 = conn.query_row("SELECT COUNT(*) FROM source_evidence WHERE project_id = ?1", params![keep.id], |r| r.get(0)).unwrap();
+        assert_eq!(del_ev, 0);
+        assert_eq!(keep_ev, 1);
+        assert_eq!(conn.query_row("PRAGMA foreign_keys;", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
     }
 }
 
