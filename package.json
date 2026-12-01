@@ -2,6 +2,17 @@
     "name": "buildbuddy",
     "private": true,
     "version": "1.0.2",
+    "description": "Local desktop tool for reading and mapping a codebase offline.",
+    "license": "MIT",
+    "author": "Ankit Pandey",
+    "homepage": "https://github.com/ankitpandey1900/BuildBuddy#readme",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/ankitpandey1900/BuildBuddy.git"
+    },
+    "bugs": {
+        "url": "https://github.com/ankitpandey1900/BuildBuddy/issues"
+    },
     "type": "module",
     "scripts": {
         "dev": "vite",

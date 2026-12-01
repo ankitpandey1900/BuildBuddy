@@ -1,8 +1,12 @@
 [package]
 name = "buildbuddy"
 version = "1.0.2"
-description = "Software understanding and engineering intelligence workbench"
+description = "Local desktop tool for reading and mapping a codebase offline"
 edition = "2021"
+license = "MIT"
+authors = ["Ankit Pandey"]
+repository = "https://github.com/ankitpandey1900/BuildBuddy"
+homepage = "https://github.com/ankitpandey1900/BuildBuddy"
 
 [lib]
 name = "buildbuddy_lib"
