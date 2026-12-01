@@ -1,84 +1,174 @@
-<img src="website/assets/icon.png" alt="BuildBuddy logo" width="64" height="64">
+<p align="center">
+  <img src="./website/assets/icon.png" width="120" alt="BuildBuddy Logo" />
+</p>
 
-# BuildBuddy
+<h1 align="center">BuildBuddy</h1>
 
-Local desktop tool for reading and mapping a codebase before you change it. Open a project folder and it parses source files with Tree-sitter, resolves imports and call edges, extracts routes and database schemas, and stores the index in a local SQLite database.
+<p align="center">
+  <strong>Offline codebase mapping and static analysis for desktop</strong><br />
+  Scan a local repository into files, symbols, call graphs, API routes, database tables, and static findings in a local SQLite database.
+</p>
 
-Everything stays on your machine. Analysis makes no network calls, never runs project scripts or package managers, and never writes into the repository you open.
+<p align="center">
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.2-0f172a?style=flat-square&logo=github" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/platforms-Windows_%7C_macOS_%7C_Linux-0284C7?style=flat-square" alt="Platforms" />
+  <img src="https://img.shields.io/badge/built_with-Rust_2021_%2B_Tauri_2-DEA584?style=flat-square&logo=rust" alt="Rust and Tauri 2" />
+  <img src="https://img.shields.io/badge/frontend-React_18_%2B_Vite-61DAFB?style=flat-square&logo=react" alt="React and Vite" />
+  <img src="https://img.shields.io/badge/telemetry-zero_%2F_offline-10B981?style=flat-square" alt="Offline and Zero Telemetry" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748B?style=flat-square" alt="MIT License" /></a>
+</p>
 
-[Downloads](https://github.com/ankitpandey1900/BuildBuddy/releases/latest) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md) | [Code of Conduct](CODE_OF_CONDUCT.md) | [License](LICENSE)
+<p align="center">
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_x64-setup.exe"><strong>Download for Windows (.exe)</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_x64_en-US.msi"><strong>Windows MSI</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_universal.dmg"><strong>Download for macOS (.dmg)</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_amd64.AppImage"><strong>Linux (.AppImage)</strong></a>
+</p>
 
-![BuildBuddy overview screen showing language metrics for a TypeScript project](website/assets/screens/overview.png)
+<p align="center">
+  <sub>Linux <code>.deb</code> / <code>.rpm</code> packages and <code>SHA256SUMS.txt</code> are available on the <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest">releases page</a>.</sub>
+</p>
 
-## What it does
+---
 
-- **Language & structural index:** Counts and classifies files, extracts symbols and docstrings, and computes cyclomatic complexity and caller/callee lists.
-- **Dependency graph:** Resolves relative imports, `tsconfig.json` path aliases, Python modules, and `go.mod` packages; flags import cycles and unused dependencies.
-- **Architecture & diagrams:** Builds interactive Mermaid diagrams (system tiers, modules, file dependencies, classes, call graphs, database relations) with `.mmd`, `.svg`, and `.png` export.
-- **API & database views:** Extracts backend routes (Express, Next.js App/Pages Router, FastAPI, Flask), matches client fetch/axios calls where possible, and reads `.sql` (`CREATE TABLE`) and `.prisma` schemas.
-- **Static checks:** Flags hardcoded secrets/key prefixes, `eval`/`new Function`, unsafe HTML sinks, disabled TLS verification, complex functions, unused exports, and unreachable statements. Findings can be dismissed per project.
-- **Docs & reports:** Generates editable Markdown design/summary documents with local revision history, plus CSV and single-file HTML exports.
-- **Diff between scans:** Tracks added/resolved findings, changed files, and dependency changes across scans.
+<p align="center">
+  <img src="./website/assets/screens/overview.png" width="900" alt="BuildBuddy Overview Screen" />
+</p>
 
-Every graph edge and finding carries its source file, line range, and a confidence label (`confirmed`, `static`, `inferred`, or `unknown`) so heuristic matches stay visibly separate from direct syntax facts.
+---
 
-<details>
-<summary>Language support matrix</summary>
+## Why I Built This
+
+Stepping into an unfamiliar codebase (or cleaning up generated code) usually leaves two slow options: read files one by one until a mental map sticks, or send source code to a remote tool that mixes inferred guesses with actual references.
+
+BuildBuddy sits in between as a deterministic local index:
+
+- **Tree-sitter + SQLite, no LLM:** Files are parsed offline and stored locally in SQLite (`buildbuddy.db`) with FTS5 full-text search. Running the same scan on unchanged code produces the same index.
+- **Evidence and confidence on every result:** Edges, routes, and findings carry the source file, line number, and a confidence tag (`confirmed`, `static`, `inferred`, or `unknown`) so heuristic matches stay visibly distinct from direct syntax matches.
+- **Incremental re-scans:** Subsequent scans hash files with BLAKE3 and only re-parse files whose contents changed.
+- **Read-only by design:** BuildBuddy opens files read-only, never executes project scripts or package managers, and blocks exports from writing inside the repository being scanned.
+
+---
+
+## Inside the App
+
+### 1. Architecture & Mermaid Diagrams
+Generates Mermaid views across `System Flow & Layers`, modules, file dependencies, classes, calls, and database tables. Diagrams support `TD`/`LR` switching, zooming, inspecting node evidence, and exporting to `.mmd`, `.svg`, or `.png`.
+
+<p align="center">
+  <img src="./website/assets/screens/architecture.png" width="880" alt="BuildBuddy Architecture Mermaid View" />
+</p>
+
+---
+
+### 2. Dependencies & Import Cycles
+Resolves internal file imports (including `tsconfig.json` path aliases, Python dotted imports, and `go.mod` packages) alongside external manifest dependencies, flagging import cycles and declared packages that are never imported.
+
+<p align="center">
+  <img src="./website/assets/screens/dependencies.png" width="880" alt="BuildBuddy Dependencies and Cycle View" />
+</p>
+
+---
+
+### 3. Code Intelligence & Call Graph
+Lists every extracted function, class, method, interface, type, and constant with line numbers, cyclomatic complexity, caller/callee counts, and quick filtering (`/` to search, `Ctrl+K` command palette). Double-clicking any row opens the file viewer at that line.
+
+<p align="center">
+  <img src="./website/assets/screens/intel.png" width="880" alt="BuildBuddy Code Intelligence View" />
+</p>
+
+---
+
+### 4. APIs & Database Schemas
+Extracts server routes (`Express`, `Next.js` App & Pages Router, `FastAPI`, `Flask`), matches frontend `fetch`/`axios`/`useSWR` calls where possible, and parses tables and relations from `.sql` (`CREATE TABLE`) and `.prisma` schemas.
+
+<p align="center">
+  <img src="./website/assets/screens/apis.png" width="880" alt="BuildBuddy API Routes View" />
+</p>
+
+---
+
+### 5. Security, Code Health & Exports
+Runs static checks for hardcoded secret prefixes/assignments, `eval`/`new Function`, unsafe HTML sinks, disabled TLS verification, high-complexity functions, unused exports, and unreachable statements. Findings can be dismissed per project or exported to CSV, single-file HTML reports, and editable Markdown design docs.
+
+<p align="center">
+  <img src="./website/assets/screens/security.png" width="880" alt="BuildBuddy Security and Code Health View" />
+</p>
+
+---
+
+## Language Support
 
 | Capability | TypeScript / JavaScript | Python | Go |
-| --- | --- | --- | --- |
-| Symbols, imports, exports | Yes | Yes | Yes |
-| Dependency graph & cycles | Yes | Yes | Yes |
+| :--- | :---: | :---: | :---: |
+| Symbols, imports & exports | Yes | Yes | Yes |
+| Dependency graph & import cycles | Yes | Yes | Yes |
 | Unused package detection | `package.json` | `requirements.txt`, `pyproject.toml` | `go.mod` |
-| Call graph & complexity | Yes | Yes | Not yet |
+| Call graph & cyclomatic complexity | Yes | Yes | Not yet |
 | Framework detection | React, Next.js, Express, Vue | FastAPI, Flask, Django | Not yet |
 | API route extraction | Express, Next.js | FastAPI, Flask | Not yet |
 
-Other file types (`.rs`, `.java`, Markdown, JSON, YAML, etc.) are counted and viewable in the explorer, not parsed for graphs. See [docs/LANGUAGE_SCOPE.md](docs/LANGUAGE_SCOPE.md) for parser and import-resolution rules.
+Other file extensions (`.rs`, `.java`, Markdown, JSON, YAML, `.sql`, `.prisma`, etc.) are counted and viewable in Explorer; database parsing reads `.sql` and `.prisma` files across any repository. Full parser and import rules are in [docs/LANGUAGE_SCOPE.md](docs/LANGUAGE_SCOPE.md).
 
-</details>
+---
 
-## Privacy & local storage
+## Privacy, Storage & Install Notes
 
-- **Read-only:** Project files are opened read-only and never edited, moved, or executed.
-- **Exports stay external:** Saved reports, docs, and diagrams are blocked from writing inside the scanned project folder.
-- **Incremental SQLite store:** Re-scans hash files with BLAKE3 and re-parse only changes. Results are stored locally in:
-  - Windows: `%APPDATA%\BuildBuddy\buildbuddy.db`
-  - macOS / Linux: `~/.local/share/BuildBuddy/buildbuddy.db`
-- **Ignored paths:** Respects `.gitignore` and an optional `.buildbuddyignore` file, and skips `node_modules`, `.git`, `dist`, `build`, `target`, `.venv`, lock files, and files over 2 MB.
+1. **Read-only access:** Source files are opened read-only. Scripts, compilers, and package managers inside your project are never run.
+2. **Symlink & export confinement:** Directory symlinks and symlinks pointing outside the scanned root are skipped; diagram, doc, HTML, and CSV exports cannot write inside the scanned directory.
+3. **Local SQLite storage:** Indexes are saved in `%APPDATA%\BuildBuddy\buildbuddy.db` on Windows and `~/.local/share/BuildBuddy/buildbuddy.db` on macOS and Linux. Removing a project from the welcome list deletes its rows.
+4. **Ignore rules:** Follows `.gitignore` and an optional `.buildbuddyignore` file, and skips `node_modules`, `.git`, `dist`, `build`, `target`, `.venv`, lock files, and files over 2 MB.
+5. **Unsigned installers:** Release binaries are not code-signed or notarized yet. Verify downloads against `SHA256SUMS.txt` on the release page; on Windows choose **More info -> Run anyway**, and on macOS allow the app in **System Settings -> Privacy & Security -> Open Anyway** (`xattr -dr com.apple.quarantine /Applications/BuildBuddy.app` if flagged).
 
-## Installing
+Details on path validation, CSP, and vulnerability reporting are in [SECURITY.md](SECURITY.md).
 
-Prebuilt installers and `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/ankitpandey1900/BuildBuddy/releases):
+---
 
-- **macOS (11+, Apple Silicon & Intel):** `.dmg`
-- **Windows (10/11, 64-bit):** `.exe` (NSIS) or `.msi`
-- **Linux (x86_64, requires WebKitGTK 4.1):** `.AppImage`, `.deb`, or `.rpm`
+## Known Limitations
 
-Installers are not code-signed or notarized yet. On Windows, SmartScreen requires choosing **More info** -> **Run anyway**; on macOS, allow the app in **System Settings -> Privacy & Security -> Open Anyway** (or clear quarantine with `xattr -dr com.apple.quarantine /Applications/BuildBuddy.app`).
+- Installers are unsigned / unnotarized.
+- Linux CI builds target `x86_64` only (build from source on ARM64).
+- Monorepos resolve path aliases from the root `tsconfig.json` and Go imports from the root `go.mod`.
+- Go analysis covers files, symbols, imports, cycles, and `go.mod` packages; call graphs, complexity, frameworks, routes, and database detection are not implemented for Go yet.
 
-## Building from source
+---
 
-Requires **Node.js 22+**, a **stable Rust toolchain**, and the [Tauri v2 system prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform.
+## Tech Stack
 
-On Ubuntu/Debian:
+- **Desktop Shell:** [Tauri 2](https://v2.tauri.app/) (Rust backend, strict local CSP, native dialogs)
+- **Analysis Engine (`buildbuddy-core`):** Rust 2021, `tree-sitter` (TypeScript/TSX, Python, Go), `rusqlite` + FTS5, `blake3`, `rayon`, `ignore`, `walkdir`
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Radix UI, TanStack Table/Virtual, CodeMirror 6, Mermaid
+- **Testing:** Vitest, React Testing Library, `cargo test --workspace --locked`
 
-```bash
-sudo apt-get update && sudo apt-get install -y \
-  libwebkit2gtk-4.1-dev build-essential curl wget file \
-  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-```
+---
 
-Run in development:
+## Getting Started (Developers)
+
+### Prerequisites
+
+1. **Node.js 22+** and **npm**
+2. **Stable Rust & Cargo** via [rustup.rs](https://rustup.rs/)
+3. **Tauri v2 system prerequisites** for your OS ([Tauri guide](https://v2.tauri.app/start/prerequisites/)):
+   - **Windows:** Visual Studio C++ Build Tools + WebView2
+   - **macOS:** `xcode-select --install`
+   - **Ubuntu / Debian:**
+     ```bash
+     sudo apt-get update && sudo apt-get install -y \
+       libwebkit2gtk-4.1-dev build-essential curl wget file \
+       libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+     ```
+
+### Local Development & Checks
 
 ```bash
 git clone https://github.com/ankitpandey1900/BuildBuddy.git
 cd BuildBuddy
+
 npm ci
 npm run tauri dev
 ```
 
-Build installers or run the full check suite:
+Verification and release bundle build:
 
 ```bash
 npx tsc --noEmit
@@ -88,34 +178,39 @@ cargo test --workspace --locked
 npm run tauri build
 ```
 
-`npm run build` must run before `cargo test --workspace --locked` because `tauri::generate_context!()` checks that `dist/` exists at compile time. Release bundles are written under `target/release/bundle/`.
+`npm run build` must run before `cargo test --workspace --locked` so `dist/` exists for `tauri::generate_context!()`. Built installers are placed in `target/release/bundle/`.
 
-## Known limitations
+---
 
-- Installers are unsigned / unnotarized.
-- Linux CI builds target `x86_64` only (build from source on ARM64).
-- Monorepos resolve path aliases from the root `tsconfig.json` and Go packages from the root `go.mod`.
-- Go analysis covers files, symbols, imports, cycles, and `go.mod` dependencies; call graphs, complexity, frameworks, routes, and database detection are not implemented for Go yet.
-
-## Repository layout
+## Documentation & Repository Layout
 
 ```text
-crates/buildbuddy-core/   Rust static analysis engine (scanner, tree-sitter, graphs, SQLite, docs)
+crates/buildbuddy-core/   Offline Rust analysis library (scanner, tree-sitter, graphs, SQLite, docs)
 src-tauri/                Tauri 2 desktop backend, file watcher, IPC commands
-src/                      React 18 + TypeScript + Tailwind + CodeMirror/Mermaid UI
+src/                      React 18 + TypeScript + Tailwind frontend views and hooks
 fixtures/                 Small sample repos used by integration tests
-docs/                     Architecture, schema, design token, and language-scope specs
-website/                  Static site HTML/CSS/JS and release screenshots
+docs/                     Internal specifications and design notes
+website/                  Static website pages and screenshots
 ```
 
-Built with Tauri 2, Rust (`rusqlite` + FTS5, `tree-sitter`), React 18, TypeScript, Tailwind CSS, Radix UI, TanStack Table/Virtual, CodeMirror 6, and Mermaid.
+- [Architecture Specification](docs/ARCHITECTURE.md)
+- [Data Model](docs/DATA_MODEL.md)
+- [Language Scope](docs/LANGUAGE_SCOPE.md)
+- [Design Tokens](docs/DESIGN_TOKENS.md)
+- [Contributing Guide](CONTRIBUTING.md)
+- [Security Details](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 
-## Contributing
+---
 
-Bug reports with a small reproduction snippet are welcome, especially missed imports, wrong call edges, or noisy static findings. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and test commands, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+## Author
 
-For security reports, see [SECURITY.md](SECURITY.md) rather than opening a public issue.
+**Ankit Pandey**
+
+[GitHub Profile](https://github.com/ankitpandey1900) · [Portfolio](https://ankitpandey19.vercel.app/) · [ankit1pandey11@gmail.com](mailto:ankit1pandey11@gmail.com)
+
+---
 
 ## License
 
-MIT. Copyright (c) 2026 Ankit Pandey. See [LICENSE](LICENSE).
+MIT License. Copyright (c) 2026 Ankit Pandey. See [LICENSE](LICENSE).
