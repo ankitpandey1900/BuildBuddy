@@ -25,7 +25,20 @@ jobs:
           - platform: windows-latest
             args: ""
     runs-on: ${{ matrix.platform }}
+    # The signing key lives in the "release" environment, not in repository secrets,
+    # so only this job can read it. Set it up as described in docs/RELEASING.md.
+    environment: release
     steps:
+      - name: Check the signing key is set
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY is missing from the 'release' environment. See docs/RELEASING.md."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - name: Linux system packages for Tauri

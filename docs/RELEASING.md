@@ -19,16 +19,23 @@ flowchart LR
 
 Auto-update only installs bundles signed with BuildBuddy's private key. The matching public key is already in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey`.
 
-The private key lives in `buildbuddy.key` in my local checkout. It's git-ignored and must never be committed. CI reads it from two repository secrets:
+The private key lives in `buildbuddy.key` in my local checkout. It's git-ignored and must never be committed, pasted into code, or put in a repository secret. CI gets it from a GitHub **environment** called `release`, which only the release build job can read.
+
+1. **GitHub → Settings → Environments → New environment**, name it `release`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a tag rule `v*`. Now only version tags can run a job that reads the key; a branch or pull request can't.
+3. Optional: tick **Required reviewers** and add yourself. Each release then waits for one click before it can sign anything.
+4. Under **Environment secrets → Add environment secret**:
 
 | Secret | Value |
 |---|---|
-| `TAURI_SIGNING_PRIVATE_KEY` | The full contents of `buildbuddy.key` |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key's password. The current key has none, so don't create this secret (GitHub won't store an empty value). |
+| `TAURI_SIGNING_PRIVATE_KEY` | The full contents of `buildbuddy.key` (BuildBuddy's own key, not ByteMap's) |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Only if the key has a password. The current key has none, so don't create it. |
 
-Add them under **GitHub → Settings → Secrets and variables → Actions**. Without them the release build fails at the signing step instead of publishing unsigned updates, which is what we want.
+If the same names also exist under repository secrets, delete those so the key is only in one place.
 
-If the key is ever lost or leaked: generate a new pair (`npx tauri signer generate -w buildbuddy.key`), put the new public key in `tauri.conf.json`, update both secrets, and release. Copies installed before that point can't verify the new key, so those users need to download the next version manually once.
+The release workflow checks for the key first and stops with a clear error if it's missing, so a release never ships unsigned updates.
+
+If the key is ever lost or leaked: generate a new pair (`npx tauri signer generate -w buildbuddy.key`), put the new public key in `tauri.conf.json`, replace the environment secret, and release. Copies installed before that point can't verify the new key, so those users need to download the next version manually once.
 
 ## Cutting a release
 
@@ -79,6 +86,7 @@ The check is skipped in `npm run tauri dev`, so local development never prompts.
 
 ## If something goes wrong
 
-- **Build fails at signing:** the secrets are missing or the password doesn't match the key.
+- **"TAURI_SIGNING_PRIVATE_KEY is missing from the 'release' environment":** the environment or its secret isn't set up, or the tag doesn't match the environment's `v*` rule.
+- **Build fails at signing:** the password secret exists but doesn't match the key (the current key has no password).
 - **Users don't get the update:** check that `latest.json` is attached to the release and that the release is not marked as a draft or pre-release. "Latest" only points at full releases.
 - **"Signature mismatch" in the app:** the bundle was signed with a different key than the one in that user's installed `tauri.conf.json`.
