@@ -122,18 +122,42 @@ h1, h2, h3 { color: var(--ink); margin: 0; }
 .btn-secondary:hover { background: var(--surface); border-color: var(--ink); }
 .btn-small { min-height: 36px; padding: 0 14px; font-size: 15px; }
 
-/* Hero */
-.hero { padding: clamp(56px, 9vw, 112px) 0 40px; }
+/* Hero: copy on the left, the real app on the right running off the page edge. */
+body { overflow-x: clip; }
+.hero {
+  --bleed: clamp(var(--gutter), (100vw - var(--wrap)) / 2, 240px);
+  display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(40px, 5vw, 72px); align-items: center;
+  padding: clamp(48px, 7vw, 96px) 0 clamp(40px, 5vw, 64px);
+}
+.hero-shot { margin: 0 calc(-1 * var(--bleed)) 0 0; }
+.hero-shot img {
+  /* Fixed height, cropped from the right: the app reads as larger than the page. */
+  width: 100%; height: clamp(320px, 36vw, 500px);
+  object-fit: cover; object-position: left top;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong); border-right: 0;
+  border-radius: 10px 0 0 10px;
+}
+/* Wider than the bleed cap: the image stops short of the edge, so close the frame. */
+@media (min-width: 1601px) {
+  .hero-shot img { border-right: 1px solid var(--rule-strong); border-radius: 10px; }
+}
 .hero h1 {
-  font-size: clamp(42px, 7.4vw, 88px);
-  line-height: 0.98;
+  font-size: clamp(40px, 5vw, 66px);
+  line-height: 1.02;
   font-weight: 800;
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
-.lede { font-size: clamp(18px, 1.6vw, 21px); max-width: 58ch; margin: 28px 0 0; color: var(--body); }
+.lede { font-size: clamp(17px, 1.4vw, 19px); max-width: 52ch; margin: 24px 0 0; color: var(--body); }
 .lede-quiet { margin-top: 10px; color: var(--ink); font-weight: 500; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+@media (max-width: 900px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero-shot { margin: 0; }
+  .hero-shot img { height: auto; border-right: 1px solid var(--rule-strong); border-radius: 10px; }
+}
 .fineprint { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
 
 /* The annotated file: the one bold element on the page */
