@@ -55,10 +55,12 @@
           <li><a href="#install">Install</a></li>
           <li><a href="#first-scan">Your first scan</a></li>
           <li><a href="#screens">The screens</a></li>
+          <li><a href="#checks">What the checks look for</a></li>
           <li><a href="#confidence">Confidence labels</a></li>
           <li><a href="#settings">Project settings</a></li>
           <li><a href="#exports">Exports</a></li>
           <li><a href="#shortcuts">Keyboard shortcuts</a></li>
+          <li><a href="#updates">Updates</a></li>
           <li><a href="#data">Where your data lives</a></li>
           <li><a href="#uninstall">Uninstall</a></li>
           <li><a href="#source">Build from source</a></li>
@@ -128,26 +130,52 @@
           <h2 id="screens-title">The screens</h2>
           <dl>
             <dt>Overview</dt>
-            <dd>Languages, frameworks, entry points and what changed since the previous scan.</dd>
+            <dd>Languages, frameworks, entry points, how the folders are laid out and what changed since the previous scan, on one page.</dd>
             <dt>Explorer</dt>
             <dd>The file tree and a read-only source viewer with an outline. The inspector on the right explains the selected file in plain words: what it is, what it defines, what it does, who uses it and what it uses. Every link elsewhere in the app opens here at the right line.</dd>
             <dt>Architecture</dt>
-            <dd>Diagrams of the system, modules, file dependencies, classes, calls and database relations. Click a box to see where it comes from.</dd>
+            <dd>Diagrams of the system, modules, file dependencies, classes, calls and database relations. Click a box to see where it comes from. Big projects are trimmed to their most connected parts (at most 30 boxes in a flowchart, 20 in a class or database diagram), and a note under the diagram says what was left out. System Flow shows the whole app as a handful of boxes: HTTP clients, routes, application code, tables and packages.</dd>
             <dt>Dependencies</dt>
             <dd>Imports between files, external packages with their versions, import cycles and unused packages.</dd>
             <dt>Code Intel</dt>
-            <dd>Search every function, class and variable. Open one to see its callers, callees, cyclomatic complexity and a readability (cognitive complexity) score.</dd>
+            <dd>Search every function, class and variable. Open one to see its callers, callees, cyclomatic complexity and a readability (cognitive complexity) score. A call like <code>client.run()</code> is only linked to a <code>run</code> method when BuildBuddy can tell which object it is called on, so it is not confused with an unrelated <code>run()</code> function of yours. Functions over your project's complexity threshold are flagged.</dd>
             <dt>APIs</dt>
             <dd>Backend routes with their handlers, and the frontend calls that reach them.</dd>
             <dt>Database</dt>
             <dd>Tables and fields found in models and schema files.</dd>
             <dt>Documentation</dt>
-            <dd>Generated documents you can edit, keep revisions of and export.</dd>
+            <dd>Generated documents you can edit, keep revisions of and export. Every statement and diagram comes from what the scan found; nothing is filled in with guesses. When a file that a section cites changes, the section is marked <strong>Out of date</strong>. Sections you changed are marked <strong>Edited</strong> and are not overwritten.</dd>
             <dt>Security</dt>
-            <dd>Every finding with its CWE id and fix advice, filterable by severity and category. It also says whether the dependency vulnerability check ran. Dismiss the ones that do not apply.</dd>
+            <dd>Every finding with its CWE id and fix advice, filterable by severity and category. It also says whether the dependency vulnerability check ran. Dismiss the ones that do not apply. The full list of checks is in <a href="#checks">What the checks look for</a>.</dd>
             <dt>Reports</dt>
             <dd>Totals by category, a sortable table, and CSV and HTML exports.</dd>
           </dl>
+        </section>
+
+        <section id="checks" aria-labelledby="checks-title">
+          <h2 id="checks-title">What the checks look for</h2>
+          <p>All checks read the source as text and syntax trees. BuildBuddy never runs your code.</p>
+          <table>
+            <thead><tr><th scope="col">Check</th><th scope="col">What it finds</th><th scope="col">CWE</th></tr></thead>
+            <tbody>
+              <tr><td>Hardcoded secrets</td><td>Private keys, AWS access keys, tokens from 21 formats (OpenAI, Anthropic, GitHub, GitLab, Stripe, Slack, Google, npm, Hugging Face and others), JWTs, and passwords or keys assigned as string literals</td><td>798</td></tr>
+              <tr><td>Committed <code>.env</code> files</td><td><code>.env</code> files that git would commit. Only the file name is checked; the contents are never read.</td><td>538</td></tr>
+              <tr><td>SQL built from strings</td><td>Queries joined or formatted with variables instead of parameters</td><td>89</td></tr>
+              <tr><td>Shell commands</td><td>Commands assembled at runtime and passed to a shell</td><td>78</td></tr>
+              <tr><td>Dynamic code</td><td><code>eval()</code> and <code>new Function()</code></td><td>95</td></tr>
+              <tr><td>Unsafe HTML</td><td><code>innerHTML</code>, <code>dangerouslySetInnerHTML</code> and similar sinks</td><td>79</td></tr>
+              <tr><td>Unsafe deserialization</td><td><code>pickle</code>, <code>marshal</code>, unsafe <code>yaml.load</code>, PHP <code>unserialize</code> and similar</td><td>502</td></tr>
+              <tr><td>Weak password hashing</td><td>Fast hashes such as MD5 or SHA-1 used for passwords</td><td>916</td></tr>
+              <tr><td>Insecure randomness</td><td><code>Math.random</code> or <code>random</code> used for tokens or secrets</td><td>338</td></tr>
+              <tr><td>TLS verification off</td><td>Certificate checks turned off in Python, Node, Go or Rust clients</td><td>295</td></tr>
+              <tr><td>Vulnerable dependencies</td><td>Locked package versions with a published advisory. Needs the vulnerability database folder in <a href="#settings">project settings</a>; the check works offline.</td><td>1395</td></tr>
+              <tr><td>Unreachable code</td><td>Statements after a <code>return</code> or <code>throw</code>, and files that no entry point or route reaches (marked inferred)</td><td>561, 1164</td></tr>
+              <tr><td>Unused exports</td><td>Exports nothing in the project imports</td><td>1164</td></tr>
+              <tr><td>Missing error handling</td><td>Async network or file calls with no <code>try</code>/<code>catch</code> nearby (marked inferred)</td><td>755</td></tr>
+              <tr><td>Complexity</td><td>Functions at or above the project's complexity threshold</td><td>&ndash;</td></tr>
+            </tbody>
+          </table>
+          <p>Each finding comes with fix advice written for that rule, and exports as CSV or SARIF 2.1.0, which GitHub code scanning reads directly.</p>
         </section>
 
         <section id="confidence" aria-labelledby="confidence-title">
@@ -208,16 +236,23 @@
               <tr><td><kbd>Ctrl</kbd> <kbd>B</kbd></td><td>Show or hide the navigation sidebar</td></tr>
               <tr><td><kbd>Ctrl</kbd> <kbd>I</kbd></td><td>Show or hide the inspector panel</td></tr>
               <tr><td><kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>9</kbd></td><td>Overview, Explorer, Architecture, Dependencies, Code Intel, APIs, Database, Documentation, Security</td></tr>
-              <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>Ctrl</kbd> <kbd>-</kbd> / <kbd>Ctrl</kbd> <kbd>0</kbd></td><td>Zoom in, zoom out, actual size</td></tr>
+              <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>Ctrl</kbd> <kbd>-</kbd> / <kbd>Ctrl</kbd> <kbd>0</kbd></td><td>Zoom in, zoom out, actual size. The status bar has the same control.</td></tr>
               <tr><td><kbd>/</kbd></td><td>Focus symbol search in Code Intel</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Close a dialog or the palette</td></tr>
             </tbody>
           </table>
         </section>
 
+        <section id="updates" aria-labelledby="updates-title">
+          <h2 id="updates-title">Updates</h2>
+          <p>From version 1.1.0, BuildBuddy updates itself. A few seconds after launch it asks GitHub Releases whether a newer version exists. If one does, a small panel offers <strong>Install and restart</strong>. The update is downloaded, its signature is checked against the key built into the app, and anything unsigned is refused. Dismiss the panel and nothing happens until the next launch.</p>
+          <p>This version check is the only network request the app makes. It sends no project data. If you are offline, the check fails quietly.</p>
+          <p>Copies older than 1.1.0 cannot update themselves. Download 1.1.0 once from the <a href="index.html#download">download section</a> and later versions arrive on their own.</p>
+        </section>
+
         <section id="data" aria-labelledby="data-title">
           <h2 id="data-title">Where your data lives</h2>
-          <p>Results are stored in one SQLite database: <code>%APPDATA%\BuildBuddy\buildbuddy.db</code> on Windows, and <code>~/.local/share/BuildBuddy/buildbuddy.db</code> on macOS and Linux. Nothing is sent anywhere. Removing a project from the recent list deletes its results from that database.</p>
+          <p>Results are stored in one SQLite database: <code>%APPDATA%\BuildBuddy\buildbuddy.db</code> on Windows, and <code>~/.local/share/BuildBuddy/buildbuddy.db</code> on macOS and Linux. Your code and results never leave your machine. Removing a project from the recent list deletes its results from that database.</p>
         </section>
 
         <section id="uninstall" aria-labelledby="uninstall-title">

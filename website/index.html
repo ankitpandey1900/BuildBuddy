@@ -192,7 +192,7 @@
           <h3 id="fg-risk">Risk</h3>
           <dl>
             <dt>Security checks</dt>
-            <dd>Hardcoded keys for 21 providers, <code>.env</code> files git would commit, SQL and shell commands built from strings, unsafe deserialization, weak password hashing, disabled TLS verification and <code>eval</code>. Each finding has its CWE id and advice for that exact problem.</dd>
+            <dd>Hardcoded keys (AWS plus 21 token formats such as OpenAI, GitHub and Stripe), <code>.env</code> files git would commit, SQL and shell commands built from strings, unsafe deserialization, weak password hashing, disabled TLS verification and <code>eval</code>. Each finding has its CWE id and advice for that exact problem.</dd>
             <dt>Vulnerable dependencies</dt>
             <dd>Point it at a folder of OSV advisories and it checks every version in your lockfiles, offline.</dd>
             <dt>Code health</dt>
