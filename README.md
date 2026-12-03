@@ -33,7 +33,7 @@
 ---
 
 <p align="center">
-  <img src="./website/assets/screens/overview.png" width="900" alt="BuildBuddy Overview Screen" />
+  <img src="./website/assets/screens/overview.webp" width="900" alt="BuildBuddy Overview Screen" />
 </p>
 
 ---
@@ -71,7 +71,7 @@ Nothing in that chain leaves your machine. The only network call the app makes i
 Generates Mermaid views across `System Flow & Layers`, modules, file dependencies, classes, calls, and database tables. Diagrams support `TD`/`LR` switching, zooming, inspecting node evidence, and exporting to `.mmd`, `.svg`, or `.png`.
 
 <p align="center">
-  <img src="./website/assets/screens/architecture.png" width="880" alt="BuildBuddy Architecture Mermaid View" />
+  <img src="./website/assets/screens/architecture.webp" width="880" alt="BuildBuddy Architecture Mermaid View" />
 </p>
 
 ---
@@ -79,31 +79,37 @@ Generates Mermaid views across `System Flow & Layers`, modules, file dependencie
 ### 2. Dependencies & Import Cycles
 Resolves internal file imports (including `tsconfig.json` path aliases, Python dotted imports, and `go.mod` packages) alongside external manifest dependencies, flagging import cycles and declared packages that are never imported.
 
+
+---
+
+### 3. Explorer & File Inspector
+Open any file to read it with an outline. The inspector explains it in plain words: what kind of file it is, what its own header comment says, what it defines (with doc comments), what it does (network, file and database calls, routes), who imports it and what it uses.
+
 <p align="center">
-  <img src="./website/assets/screens/dependencies.png" width="880" alt="BuildBuddy Dependencies and Cycle View" />
+  <img src="./website/assets/screens/explorer.webp" width="880" alt="BuildBuddy Explorer with the file inspector" />
 </p>
 
 ---
 
-### 3. Code Intelligence & Call Graph
+### 4. Code Intelligence & Call Graph
 Lists every extracted function, class, method, interface, type, and constant with line numbers, cyclomatic complexity, caller/callee counts, and quick filtering (`/` to search, `Ctrl+K` command palette). Double-clicking any row opens the file viewer at that line.
 
 <p align="center">
-  <img src="./website/assets/screens/intel.png" width="880" alt="BuildBuddy Code Intelligence View" />
+  <img src="./website/assets/screens/intel.webp" width="880" alt="BuildBuddy Code Intelligence View" />
 </p>
 
 ---
 
-### 4. APIs & Database Schemas
+### 5. APIs & Database Schemas
 Extracts server routes (`Express`, `Next.js` App & Pages Router, `FastAPI`, `Flask`), matches frontend `fetch`/`axios`/`useSWR` calls where possible, and parses tables and relations from `.sql` (`CREATE TABLE`) and `.prisma` schemas.
 
 <p align="center">
-  <img src="./website/assets/screens/apis.png" width="880" alt="BuildBuddy API Routes View" />
+  <img src="./website/assets/screens/apis.webp" width="880" alt="BuildBuddy API Routes View" />
 </p>
 
 ---
 
-### 5. Security, Code Health & Exports
+### 6. Security, Code Health & Exports
 Runs static checks for hardcoded credentials (21 provider token formats plus JWTs), `.env` files git would commit, SQL built from strings, shell commands built at runtime, unsafe deserialization, weak password hashing, predictable randomness for secrets, `eval`/`new Function`, unsafe HTML sinks and disabled TLS verification. Each finding carries its CWE id and fix advice for that exact rule.
 
 Code health covers complex functions (cyclomatic and cognitive), import cycles, unused packages and exports, unreachable statements, and files no entry point reaches.
@@ -111,7 +117,7 @@ Code health covers complex functions (cyclomatic and cognitive), import cycles, 
 There's also an offline dependency vulnerability check: point Project settings at a folder of OSV advisories (extracted from osv.dev) and BuildBuddy matches your lockfiles against it. Findings can be dismissed per project or exported to CSV, SARIF (for GitHub code scanning), single-file HTML reports, and editable Markdown design docs.
 
 <p align="center">
-  <img src="./website/assets/screens/security.png" width="880" alt="BuildBuddy Security and Code Health View" />
+  <img src="./website/assets/screens/security.webp" width="880" alt="BuildBuddy Security and Code Health View" />
 </p>
 
 ---

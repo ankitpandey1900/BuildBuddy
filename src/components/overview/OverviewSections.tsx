@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { countLabel } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
 import type { EntryPoint, FrameworkDetection, LanguageMetric, ModuleGroup } from "@/types/ipc";
 import { getLayerTokenStyle } from "./overviewSummary";
@@ -201,8 +202,8 @@ export const LanguagesSection: React.FC<{
                 onClick={() => onSelectLanguage(lang.name)}
                 trailing={
                   <>
-                    <span className="hidden sm:inline">{lang.file_count.toLocaleString()} files</span>
-                    <span className="hidden md:inline">{lang.line_count.toLocaleString()} lines</span>
+                    <span className="hidden sm:inline">{countLabel(lang.file_count, "file")}</span>
+                    <span className="hidden md:inline">{countLabel(lang.line_count, "line")}</span>
                     <span className="w-14 text-right text-text-primary">{lang.percentage}%</span>
                   </>
                 }
@@ -349,7 +350,7 @@ export const StructureSection: React.FC<{
                 key: layer,
                 value: count,
                 color: getLayerTokenStyle(layer).dotColor,
-                title: `${layer}: ${count} files`,
+                title: `${layer}: ${countLabel(count, "file")}`,
               }))}
             />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-meta text-text-muted">

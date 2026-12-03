@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { countLabel } from "@/lib/utils";
 import { Database, KeyRound, Link2 } from "lucide-react";
 import { getDatabaseTables } from "@/lib/tauri";
 import type { DatabaseTable } from "@/types/ipc";
@@ -101,7 +102,7 @@ export const DatabaseView: React.FC<DatabaseViewProps> = ({
     <section className="flex-1 min-h-0 flex flex-col bg-canvas overflow-hidden" data-testid="database-view">
       <PageHeader
         title="Database"
-        meta={`${tables.length} tables · ${totalColumns} columns`}
+        meta={`${countLabel(tables.length, "table")} · ${countLabel(totalColumns, "column")}`}
         subtitle="Tables declared in SQL or Prisma schema files. Relationships that are only inferred are not shown."
       />
 
@@ -170,7 +171,7 @@ export const DatabaseView: React.FC<DatabaseViewProps> = ({
                         {table.name}
                       </h2>
                       <span className="text-meta text-text-muted tabular-nums">
-                        {table.visibleFields.length} columns
+                        {countLabel(table.visibleFields.length, "column")}
                       </span>
                     </div>
                     <p className="mt-0.5 font-mono text-meta text-text-muted truncate">

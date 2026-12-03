@@ -66,7 +66,8 @@ export const FileOverview: React.FC<FileOverviewProps> = ({ file, intel, onNavig
   const definitions: SymbolSummaryDto[] = (intel?.exported_symbols ?? []).filter((s) => !s.parent_name);
   const methodsByParent = new Map<string, number>();
   for (const s of intel?.exported_symbols ?? []) {
-    if (s.parent_name) methodsByParent.set(s.parent_name, (methodsByParent.get(s.parent_name) ?? 0) + 1);
+    // Only real methods: locals inside a function also carry a parent_name.
+    if (s.parent_name && s.kind === "method") methodsByParent.set(s.parent_name, (methodsByParent.get(s.parent_name) ?? 0) + 1);
   }
   const findingTotal = (intel?.finding_counts ?? []).reduce((n, f) => n + f.count, 0);
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { countLabel } from "@/lib/utils";
 import { EditorState } from "@codemirror/state";
 import { EditorView, lineNumbers, highlightActiveLineGutter } from "@codemirror/view";
 import { javascript } from "@codemirror/lang-javascript";
@@ -249,7 +250,7 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
         </div>
         <div className="flex items-center gap-3 flex-shrink-0">
           <span className="text-text-secondary">{fileContent.extension || "text"}</span>
-          <span className="tabular-nums">{fileContent.content.split("\n").length} lines</span>
+          <span className="tabular-nums">{countLabel(fileContent.content.split("\n").length, "line")}</span>
           {fileContent.is_truncated && (
             <span className="text-text-muted text-micro">Preview truncated</span>
           )}
@@ -280,28 +281,29 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
         </div>
       </div>
 
-      {/* File Intelligence & Blast Radius Banner */}
+      {/* What this file is and how many files would feel a change to it */}
       {intel && (
         <div className="border-b border-border-default bg-surface/30 px-3 py-1.5 flex-shrink-0 text-caption select-none">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 truncate min-w-0">
               {/* Role Badge */}
-              <span className="px-1.5 py-0.5 rounded text-caption font-mono font-medium bg-surface text-text-primary border border-border-subtle shrink-0">
+              <span className="px-1.5 py-0.5 rounded text-caption font-medium bg-surface text-text-primary border border-border-subtle shrink-0">
                 {intel.role}
               </span>
 
-              {/* Blast Radius Pill */}
+              {/* How many files import this one */}
               {intel.blast_radius_level === "critical" ? (
-                <Badge variant="danger" size="sm" className="font-mono shrink-0">
-                  <ShieldAlert className="w-3 h-3" /> Critical ({intel.direct_dependants.length} dependents)
+                <Badge variant="danger" size="sm" className="shrink-0">
+                  <ShieldAlert className="w-3 h-3" /> Used by {countLabel(intel.direct_dependants.length, "file")}
                 </Badge>
               ) : intel.blast_radius_level === "warning" ? (
-                <Badge variant="warning" size="sm" className="font-mono shrink-0">
-                  <AlertTriangle className="w-3 h-3" /> Warning ({intel.direct_dependants.length} dependents)
+                <Badge variant="warning" size="sm" className="shrink-0">
+                  <AlertTriangle className="w-3 h-3" /> Used by {countLabel(intel.direct_dependants.length, "file")}
                 </Badge>
               ) : (
-                <Badge variant="neutral" size="sm" className="font-mono shrink-0">
-                  <ShieldCheck className="w-3 h-3 text-status-success-text" /> Low Blast Radius
+                <Badge variant="neutral" size="sm" className="shrink-0">
+                  <ShieldCheck className="w-3 h-3 text-status-success-text" />{" "}
+                  {intel.direct_dependants.length === 0 ? "Not imported" : `Used by ${countLabel(intel.direct_dependants.length, "file")}`}
                 </Badge>
               )}
 
@@ -314,12 +316,12 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
             {/* Expand / Collapse Button */}
             <button
               onClick={() => setIsIntelExpanded(!isIntelExpanded)}
-              className="text-caption text-text-muted hover:text-text-primary flex items-center gap-1 shrink-0 font-mono"
+              className="text-caption text-text-muted hover:text-text-primary flex items-center gap-1 shrink-0"
             >
               {isIntelExpanded ? (
                 <>Less <ChevronDown className="w-3 h-3" /></>
               ) : (
-                <>Details <ChevronRight className="w-3 h-3" /></>
+                <>More <ChevronRight className="w-3 h-3" /></>
               )}
             </button>
           </div>
@@ -330,7 +332,7 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
               <div>
                 <div className="text-meta font-semibold text-text-muted mb-1 flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3 text-text-muted" />
-                  <span>Dependent Files ({intel.direct_dependants.length})</span>
+                  <span>Imported by ({intel.direct_dependants.length})</span>
                 </div>
                 {intel.direct_dependants.length === 0 ? (
                   <div className="text-text-muted italic text-caption">No internal files depend directly on this file.</div>

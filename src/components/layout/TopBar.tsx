@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Kbd } from "@/components/ui/Kbd";
+import { countLabel } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -145,7 +146,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : scanProgress?.stage === "analyzing"
                 ? "Analyzing dependencies"
                 : scanProgress?.stage === "scanned"
-                ? `Scanned ${scanProgress.files_scanned} files`
+                ? `Scanned ${countLabel(scanProgress.files_scanned, "file")}`
                 : `Scanning (${scanProgress ? scanProgress.files_scanned : 0})`}
             </span>
             <button

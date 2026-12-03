@@ -32,6 +32,16 @@ If the key is ever lost or leaked: generate a new pair (`npx tauri signer genera
 
 ## Cutting a release
 
+First pick the number. Versions read `major.minor.fix`, counted from the last tag (`git tag`):
+
+| What changed since the last release | Next version after 1.1.0 |
+|---|---|
+| Only bug fixes, nothing new to learn | 1.1.1 (then 1.1.2, ...) |
+| Any new feature, screen, rule or export | 1.2.0 (the last number goes back to 0) |
+| Saved projects or export formats stop working with the old version | 2.0.0 |
+
+Don't skip numbers, and never reuse one that already has a tag. The changelog entry says which kind it is ("fix release", "feature release").
+
 1. **Bump the version in all four places** (they must match):
    - `package.json`
    - `src-tauri/tauri.conf.json`

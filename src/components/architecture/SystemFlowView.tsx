@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { countLabel } from "@/lib/utils";
 import { Loader2, Layers, Network, GitPullRequest } from "lucide-react";
 import {
   getApiEndpoints,
@@ -239,7 +240,7 @@ export const SystemFlowView: React.FC<SystemFlowViewProps> = ({
         </div>
 
         <span className="text-meta text-text-muted tabular-nums">
-          {endpoints.length} endpoints · {tables.length} tables · {packages.length} packages
+          {countLabel(endpoints.length, "endpoint")} · {countLabel(tables.length, "table")} · {countLabel(packages.length, "package")}
         </span>
       </div>
 

@@ -568,6 +568,8 @@ describe("InspectorPanel Component", () => {
       exported_symbols: [
         { name: "GET", kind: "function", line_number: 15, is_exported: true, complexity: 12, doc: "Returns one academy by id.", parent_name: null },
         { name: "helper", kind: "method", line_number: 40, is_exported: false, complexity: 1, doc: null, parent_name: "Thing" },
+        // A local inside GET also has a parent_name; it must not be counted as a method.
+        { name: "academyRow", kind: "variable", line_number: 18, is_exported: false, complexity: null, doc: null, parent_name: "GET" },
       ],
       api_endpoints: [{ method: "GET", route: "/api/academies/[id]", framework: "Next.js App Router" }],
     };
@@ -594,6 +596,7 @@ describe("InspectorPanel Component", () => {
     expect(screen.getByText("Returns one academy by id.")).toBeInTheDocument();
     expect(screen.getByText(/hard to follow \(12 decision points\)/)).toBeInTheDocument();
     expect(screen.queryByText("helper")).not.toBeInTheDocument();
+    expect(screen.queryByText(/with \d+ methods?/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("GET").closest("button")!);
     expect(onNavigate).toHaveBeenCalledWith(routeFile.relative_path, 15);
 

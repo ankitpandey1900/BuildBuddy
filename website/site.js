@@ -99,7 +99,7 @@ document.querySelectorAll("[data-copy-target]").forEach(function (button) {
       t.setAttribute("aria-selected", on ? "true" : "false");
       t.tabIndex = on ? 0 : -1;
     });
-    img.src = "assets/screens/" + tab.getAttribute("data-shot") + ".png";
+    img.src = "assets/screens/" + tab.getAttribute("data-shot") + ".webp";
     img.alt = "BuildBuddy " + tab.textContent + " screen";
     caption.textContent = tab.getAttribute("data-caption");
     panel.setAttribute("aria-labelledby", tab.id);

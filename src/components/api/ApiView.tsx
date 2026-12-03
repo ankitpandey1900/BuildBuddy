@@ -29,6 +29,7 @@ import {
   PageHeader,
   SegmentedControl,
 } from "@/components/ui";
+import { countLabel } from "@/lib/utils";
 
 interface ApiViewProps {
   projectId?: number | null;
@@ -509,7 +510,7 @@ export const ApiView: React.FC<ApiViewProps> = ({
                 {getBlastRadiusBadge(selectedEndpoint.blast_radius)}
                 <p className="mt-1.5 text-body text-text-secondary leading-relaxed break-words">
                   {selectedEndpoint.blast_radius === "critical"
-                    ? `Changing this route's signature or response affects ${selectedEndpoint.caller_files?.length || 0} client files and the ${selectedEndpoint.affected_models?.join(", ")} tables.`
+                    ? `Changing this route's signature or response affects ${countLabel(selectedEndpoint.caller_files?.length || 0, "client file")} and the ${selectedEndpoint.affected_models?.join(", ")} tables.`
                     : selectedEndpoint.blast_radius === "warning"
                       ? `Changes reach ${selectedEndpoint.caller_files?.length || 0} calling files directly. Check input validation before editing.`
                       : "No dependent client files were found."}

@@ -130,13 +130,13 @@
             <dt>Overview</dt>
             <dd>Languages, frameworks, entry points and what changed since the previous scan.</dd>
             <dt>Explorer</dt>
-            <dd>The file tree and a read-only source viewer. Every link elsewhere in the app opens here at the right line.</dd>
+            <dd>The file tree and a read-only source viewer with an outline. The inspector on the right explains the selected file in plain words: what it is, what it defines, what it does, who uses it and what it uses. Every link elsewhere in the app opens here at the right line.</dd>
             <dt>Architecture</dt>
             <dd>Diagrams of the system, modules, file dependencies, classes, calls and database relations. Click a box to see where it comes from.</dd>
             <dt>Dependencies</dt>
             <dd>Imports between files, external packages with their versions, import cycles and unused packages.</dd>
             <dt>Code Intel</dt>
-            <dd>Search every function, class and variable. Open one to see its callers, callees and complexity.</dd>
+            <dd>Search every function, class and variable. Open one to see its callers, callees, cyclomatic complexity and a readability (cognitive complexity) score.</dd>
             <dt>APIs</dt>
             <dd>Backend routes with their handlers, and the frontend calls that reach them.</dd>
             <dt>Database</dt>
@@ -144,7 +144,7 @@
             <dt>Documentation</dt>
             <dd>Generated documents you can edit, keep revisions of and export.</dd>
             <dt>Security</dt>
-            <dd>Every finding, filterable by severity and category. Dismiss the ones that do not apply.</dd>
+            <dd>Every finding with its CWE id and fix advice, filterable by severity and category. It also says whether the dependency vulnerability check ran. Dismiss the ones that do not apply.</dd>
             <dt>Reports</dt>
             <dd>Totals by category, a sortable table, and CSV and HTML exports.</dd>
           </dl>
@@ -177,6 +177,8 @@
             <dd>Re-scans when project files change. On by default. Ignored folders are not watched.</dd>
             <dt>Dismissed findings</dt>
             <dd>Findings you dismissed on the Security screen. They are left out of reports and exports. Restore any of them here.</dd>
+            <dt>Vulnerability database folder</dt>
+            <dd>A folder of OSV advisories, for example <code>npm/all.zip</code> from osv.dev, extracted. BuildBuddy matches your lockfile versions against it without going online. Leave it empty to turn the check off.</dd>
           </dl>
           <p>Choose <strong>Save &amp; Re-scan</strong> to apply new ignore patterns or a new threshold straight away.</p>
         </section>
@@ -187,7 +189,7 @@
             <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">Formats</th></tr></thead>
             <tbody>
               <tr><td>Project report</td><td>Reports</td><td>One HTML file</td></tr>
-              <tr><td>Findings</td><td>Security, Reports</td><td>CSV</td></tr>
+              <tr><td>Findings</td><td>Security, Reports</td><td>CSV, SARIF</td></tr>
               <tr><td>Documents</td><td>Documentation</td><td>Markdown, HTML</td></tr>
               <tr><td>Diagrams</td><td>Architecture</td><td>Mermaid, SVG, PNG</td></tr>
             </tbody>
@@ -206,6 +208,7 @@
               <tr><td><kbd>Ctrl</kbd> <kbd>B</kbd></td><td>Show or hide the navigation sidebar</td></tr>
               <tr><td><kbd>Ctrl</kbd> <kbd>I</kbd></td><td>Show or hide the inspector panel</td></tr>
               <tr><td><kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>9</kbd></td><td>Overview, Explorer, Architecture, Dependencies, Code Intel, APIs, Database, Documentation, Security</td></tr>
+              <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>Ctrl</kbd> <kbd>-</kbd> / <kbd>Ctrl</kbd> <kbd>0</kbd></td><td>Zoom in, zoom out, actual size</td></tr>
               <tr><td><kbd>/</kbd></td><td>Focus symbol search in Code Intel</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Close a dialog or the palette</td></tr>
             </tbody>

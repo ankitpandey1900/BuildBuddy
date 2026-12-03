@@ -2,7 +2,9 @@
 
 Every release, newest first. The same notes are on the [website changelog](https://buildbuddy-website.vercel.app/changelog.html).
 
-## 1.1.0 (3 December 2026)
+Versions read **major.minor.fix**. A fix release (1.0.1) only repairs things. A feature release (1.1.0) adds features and resets the last number. A major release (2.0.0) is kept for changes that break saved projects or exports.
+
+## 1.1.0, feature release (3 December 2026)
 
 A redesign of every screen, a much deeper security pass, and automatic updates.
 
@@ -33,18 +35,18 @@ A redesign of every screen, a much deeper security pass, and automatic updates.
 - Document sections are marked out of date when a file they cite changes.
 - JSDoc comments are now read for TypeScript and JavaScript.
 
-## 1.0.2 (1 December 2026)
+## 1.0.2, fix release (1 December 2026)
 
 - Faster removal of large scanned projects; no more lock timeouts.
 - Cancellation checks across cross-file call resolution.
 - Welcome screen: no overlapping clicks while a project is being removed; sample repository shortcuts removed.
 
-## 1.0.1 (1 December 2026)
+## 1.0.1, fix release (1 December 2026)
 
 - Fixed "database is locked" when removing a recent project.
 - Cancelling a scan or closing a project now stops parsing, saving and folder watching before data is removed.
 - Download buttons point straight at the published release files.
 
-## 1.0.0 (29 November 2026)
+## 1.0.0, first release (29 November 2026)
 
 The first public release: offline parsing of TypeScript, JavaScript, Python and Go with Tree-sitter, import and call graphs, framework and route detection, database schemas, static security checks, generated design documents, and exports. Every result carries its file, line and confidence label.

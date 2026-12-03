@@ -148,14 +148,14 @@
       <div class="tour">
         <div class="tour-tabs" role="tablist" aria-label="App screens">
           <button type="button" role="tab" id="tab-overview" aria-controls="tour-panel" aria-selected="true" tabindex="0" data-shot="overview" data-caption="Totals for the whole project and a breakdown of every language by files and lines.">Overview</button>
-          <button type="button" role="tab" id="tab-architecture" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-shot="architecture" data-caption="Layers generated from the code: client, API routes, services, database tables and packages.">Architecture</button>
-          <button type="button" role="tab" id="tab-dependencies" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-shot="dependencies" data-caption="Every import resolved to a file or package, with import cycles and unused packages.">Dependencies</button>
+          <button type="button" role="tab" id="tab-architecture" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-shot="architecture" data-caption="Routes, the tables they touch and the packages they import, drawn only from what the scan found.">Architecture</button>
+          <button type="button" role="tab" id="tab-explorer" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-shot="explorer" data-caption="Pick any file to read it with an outline, and see in plain words what it defines, who uses it and what it uses.">Explorer</button>
           <button type="button" role="tab" id="tab-intel" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-shot="intel" data-caption="Every function, constant and type with its file, line, complexity, callers and callees.">Code Intel</button>
           <button type="button" role="tab" id="tab-apis" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-shot="apis" data-caption="Each route with its method, the file and line that handles it, and its callers.">APIs</button>
-          <button type="button" role="tab" id="tab-security" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-shot="security" data-caption="Findings by severity, each linked to its line, with a confidence label. Dismiss what does not apply.">Security</button>
+          <button type="button" role="tab" id="tab-security" aria-controls="tour-panel" aria-selected="false" tabindex="-1" data-shot="security" data-caption="Findings by severity with their CWE id, the exact line and fix advice. Export to CSV or SARIF, dismiss what does not apply.">Security</button>
         </div>
         <figure class="tour-frame" id="tour-panel" role="tabpanel" aria-labelledby="tab-overview">
-          <img src="assets/screens/overview.png" width="1917" height="1030" alt="BuildBuddy Overview screen" loading="lazy">
+          <img src="assets/screens/overview.webp" width="1917" height="987" alt="BuildBuddy Overview screen" loading="lazy">
           <figcaption>Totals for the whole project and a breakdown of every language by files and lines.</figcaption>
         </figure>
       </div>
@@ -192,9 +192,11 @@
           <h3 id="fg-risk">Risk</h3>
           <dl>
             <dt>Security checks</dt>
-            <dd>Hardcoded keys and tokens, disabled TLS verification and dangerous calls such as <code>eval</code>.</dd>
+            <dd>Hardcoded keys for 21 providers, <code>.env</code> files git would commit, SQL and shell commands built from strings, unsafe deserialization, weak password hashing, disabled TLS verification and <code>eval</code>. Each finding has its CWE id and advice for that exact problem.</dd>
+            <dt>Vulnerable dependencies</dt>
+            <dd>Point it at a folder of OSV advisories and it checks every version in your lockfiles, offline.</dd>
             <dt>Code health</dt>
-            <dd>Complex functions above a limit you set, unused exports and unused packages. Dismiss what does not apply and it stays dismissed.</dd>
+            <dd>Complex functions above a limit you set, import cycles, unused exports, unused packages and files nothing reaches. Dismiss what does not apply and it stays dismissed.</dd>
             <dt>What changed</dt>
             <dd>After each scan, see new and resolved findings, changed files and package updates since the last one.</dd>
           </dl>
@@ -206,7 +208,7 @@
             <dt>Generated docs</dt>
             <dd>Overview, high- and low-level design, API, database, dependency, security and tech-debt documents you can edit and export.</dd>
             <dt>Reports</dt>
-            <dd>A single offline HTML report or a CSV of findings to share with your team.</dd>
+            <dd>A single offline HTML report, a CSV of findings, or SARIF for GitHub code scanning.</dd>
           </dl>
         </section>
       </div>
@@ -217,7 +219,8 @@
       <ul class="facts">
         <li><strong>Read-only.</strong> BuildBuddy never edits, moves or deletes files in the project you open.</li>
         <li><strong>Never executed.</strong> It does not run your scripts, install packages or call your build tools. Everything comes from reading the source.</li>
-        <li><strong>Offline.</strong> Analysis needs no network connection, account or API key, and nothing is uploaded.</li>
+        <li><strong>Offline.</strong> Analysis needs no network connection, account or API key, and nothing is uploaded. The only request the app makes is checking GitHub for a newer version of itself.</li>
+        <li><strong>Updates itself.</strong> From 1.1.0 on, new versions install in place after you agree. Every update is signed and the app refuses anything that isn&rsquo;t.</li>
         <li><strong>One local database.</strong> Results live in a SQLite file in your user folder. Removing a project from the app deletes its results.</li>
         <li><strong>Exports land outside your project.</strong> Reports and diagrams cannot be saved inside the folder being analysed.</li>
       </ul>

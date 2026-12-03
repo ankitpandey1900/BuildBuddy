@@ -1,4 +1,5 @@
 import React from "react";
+import { countLabel } from "@/lib/utils";
 import { HardDrive, CheckCircle2, Minus, Plus } from "lucide-react";
 import { MOD_KEY } from "./ShortcutsDialog";
 import { ZOOM_STEPS } from "@/lib/zoom";
@@ -40,9 +41,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         {currentProject && (
           <>
             <span className="text-border-strong">·</span>
-            <span className="whitespace-nowrap">{files.length.toLocaleString()} files</span>
+            <span className="whitespace-nowrap">{countLabel(files.length, "file")}</span>
             <span className="text-border-strong">·</span>
-            <span className="whitespace-nowrap">{totalLines.toLocaleString()} lines</span>
+            <span className="whitespace-nowrap">{countLabel(totalLines, "line")}</span>
           </>
         )}
       </div>
