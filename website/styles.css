@@ -122,41 +122,52 @@ h1, h2, h3 { color: var(--ink); margin: 0; }
 .btn-secondary:hover { background: var(--surface); border-color: var(--ink); }
 .btn-small { min-height: 36px; padding: 0 14px; font-size: 15px; }
 
-/* Hero: copy on the left, the real app on the right running off the page edge. */
-body { overflow-x: clip; }
+/* Hero: the headline as three numbered lines, each with a note pinned beside it. */
 .hero {
-  --bleed: clamp(var(--gutter), (100vw - var(--wrap)) / 2, 240px);
-  display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(40px, 5vw, 72px); align-items: center;
-  padding: clamp(48px, 7vw, 96px) 0 clamp(40px, 5vw, 64px);
+  --fs: clamp(44px, 6.4vw, 84px);
+  --lh: calc(var(--fs) * 1.04);
+  --gutter-col: 2.75rem;
+  --col-gap: clamp(16px, 2.2vw, 32px);
+  padding: clamp(56px, 8vw, 112px) 0 clamp(48px, 6vw, 80px);
 }
-.hero-shot { margin: 0 calc(-1 * var(--bleed)) 0 0; }
-.hero-shot img {
-  /* Fixed height, cropped from the right: the app reads as larger than the page. */
-  width: 100%; height: clamp(320px, 36vw, 500px);
-  object-fit: cover; object-position: left top;
-  background: var(--surface);
-  border: 1px solid var(--rule-strong); border-right: 0;
-  border-radius: 10px 0 0 10px;
+.hero-file {
+  display: grid;
+  grid-template-columns: var(--gutter-col) auto minmax(0, 1fr);
+  column-gap: var(--col-gap);
 }
-/* Wider than the bleed cap: the image stops short of the edge, so close the frame. */
-@media (min-width: 1601px) {
-  .hero-shot img { border-right: 1px solid var(--rule-strong); border-radius: 10px; }
+.hero-ln, .hero-notes { list-style: none; margin: 0; padding: 0; }
+.hero-ln li {
+  height: var(--lh);
+  display: flex; align-items: flex-end; justify-content: flex-end;
+  padding-bottom: calc(var(--fs) * 0.2);
+  font: 500 14px/1 var(--mono); color: var(--muted);
+  border-right: 1px solid var(--rule);
+  padding-right: 12px;
 }
 .hero h1 {
-  font-size: clamp(40px, 5vw, 66px);
-  line-height: 1.02;
+  font-size: var(--fs);
+  line-height: var(--lh);
   font-weight: 800;
   letter-spacing: -0.035em;
-  text-wrap: balance;
 }
-.lede { font-size: clamp(17px, 1.4vw, 19px); max-width: 52ch; margin: 24px 0 0; color: var(--body); }
-.lede-quiet { margin-top: 10px; color: var(--ink); font-weight: 500; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
-@media (max-width: 900px) {
-  .hero { grid-template-columns: minmax(0, 1fr); }
-  .hero-shot { margin: 0; }
-  .hero-shot img { height: auto; border-right: 1px solid var(--rule-strong); border-radius: 10px; }
+.hero h1 span { display: block; white-space: nowrap; }
+.hero-notes li {
+  height: var(--lh);
+  display: flex; align-items: center; gap: 14px;
+  max-width: 36ch;
+  font-size: 15.5px; line-height: 1.45; color: var(--body);
+}
+/* The leader that ties each note to its line. */
+.hero-notes li::before { content: ""; flex: none; width: 28px; border-top: 1px solid var(--rule-strong); }
+.hero-actions, .hero .fineprint { margin-left: calc(var(--gutter-col) + var(--col-gap)); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(32px, 4vw, 48px); }
+@media (max-width: 860px) {
+  .hero { --fs: clamp(30px, 8.6vw, 56px); --gutter-col: 1.75rem; --col-gap: 12px; }
+  .hero-ln li { font-size: 12px; padding-right: 8px; }
+  .hero-file { grid-template-columns: var(--gutter-col) minmax(0, 1fr); }
+  .hero-notes { grid-column: 2; margin-top: 28px; display: grid; gap: 12px; }
+  .hero-notes li { height: auto; align-items: baseline; }
+  .hero-notes li::before { width: 18px; transform: translateY(-0.3em); }
 }
 .fineprint { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
 
@@ -316,6 +327,7 @@ body { overflow-x: clip; }
 .site-footer { border-top: 1px solid var(--rule); font-size: 15px; }
 .footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 28px 0; }
 .footer-row p { margin: 0; color: var(--muted); }
+.footer-row .nav { flex-wrap: wrap; gap: 8px 20px; }
 
 @media (max-width: 820px) {
   .steps, .feature-groups { grid-template-columns: 1fr; }
