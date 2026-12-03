@@ -24,7 +24,7 @@ The private key lives in `buildbuddy.key` in my local checkout. It's git-ignored
 | Secret | Value |
 |---|---|
 | `TAURI_SIGNING_PRIVATE_KEY` | The full contents of `buildbuddy.key` |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key's password (empty for the current key) |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key's password. The current key has none, so don't create this secret (GitHub won't store an empty value). |
 
 Add them under **GitHub → Settings → Secrets and variables → Actions**. Without them the release build fails at the signing step instead of publishing unsigned updates, which is what we want.
 
