@@ -1,3 +1,6 @@
+//! Saves generated documents, keeps a revision per regeneration, stores user edits, and marks
+//! sections out of date when a file they cite changes.
+
 use rusqlite::{params, Connection, OptionalExtension, Result};
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +16,37 @@ pub struct StoredDocumentRevision {
 pub struct DocStore;
 
 impl DocStore {
+    /// Marks generated sections stale when a file they cite was edited or deleted since generation.
+    /// Sections the user edited keep their state so their text is never treated as replaceable.
+    pub fn mark_sections_stale_for_files(conn: &Connection, project_id: i64, changed: &[String]) -> Result<usize> {
+        if changed.is_empty() {
+            return Ok(0);
+        }
+        let changed: Vec<String> = changed.iter().map(|p| p.replace('\\', "/")).collect();
+        let mut stmt = conn.prepare(
+            "SELECT ds.id, ds.evidence_keys FROM document_sections ds
+             JOIN documents d ON d.id = ds.document_id
+             WHERE d.project_id = ?1 AND ds.state = 'generated'",
+        )?;
+        let sections: Vec<(i64, String)> = stmt
+            .query_map(params![project_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<Vec<_>>>()?;
+        let mut marked = 0;
+        for (id, keys_json) in sections {
+            let keys: Vec<String> = serde_json::from_str(&keys_json).unwrap_or_default();
+            // Evidence keys start with the cited path: "src/a.ts:12", "src/a.ts:3-entry_point", "src/a-module".
+            let cites_changed = keys.iter().map(|k| k.replace('\\', "/")).any(|key| {
+                changed.iter().any(|path| {
+                    key == *path || key.starts_with(&format!("{}:", path)) || key.starts_with(&format!("{}-", path))
+                })
+            });
+            if cites_changed {
+                marked += conn.execute("UPDATE document_sections SET state = 'stale' WHERE id = ?1", params![id])?;
+            }
+        }
+        Ok(marked)
+    }
+
     pub fn save_document(
         conn: &mut Connection,
         project_id: i64,
@@ -172,26 +206,6 @@ impl DocStore {
             title,
             sections,
         }))
-    }
-
-    pub fn get_latest_revision(
-        conn: &Connection,
-        document_id: i64,
-    ) -> Result<Option<(i64, String)>> {
-        let rev_row = conn.query_row(
-            "SELECT revision_number, content_markdown 
-             FROM document_revisions 
-             WHERE document_id = ?1 
-             ORDER BY revision_number DESC LIMIT 1",
-            params![document_id],
-            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
-        );
-
-        match rev_row {
-            Ok(res) => Ok(Some(res)),
-            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-            Err(e) => Err(e),
-        }
     }
 
     pub fn update_section(
@@ -366,5 +380,35 @@ mod tests {
         assert_eq!(serde_json::to_string(&DocumentType::LowLevelDesign).unwrap(), "\"lld\"");
         assert_eq!(serde_json::to_string(&DocumentType::ArchitectureDecisionRecords).unwrap(), "\"adrs\"");
         assert_eq!(serde_json::to_string(&DocumentType::TechnicalDebtReport).unwrap(), "\"tech_debt_report\"");
+    }
+
+    #[test]
+    fn marks_only_generated_sections_that_cite_changed_files() {
+        let mut conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute("INSERT INTO projects (id, name, root_path) VALUES (1, 'p', '/p')", []).unwrap();
+        let doc = GeneratedDocument {
+            doc_type: DocumentType::HighLevelDesign,
+            title: "HLD".into(),
+            sections: vec![
+                DocumentSection::new("routes", "Routes", 10, "a", vec!["src/api/users.ts:12-route".into()]),
+                DocumentSection::new("tables", "Tables", 20, "b", vec!["db/schema.sql:1-table".into()]),
+                DocumentSection::new("modules", "Modules", 30, "c", vec!["src/api-module".into()]),
+                DocumentSection::new("edited", "Edited", 40, "d", vec!["src/api/users.ts:40-route".into()]),
+            ],
+        };
+        DocStore::save_document(&mut conn, 1, &doc).unwrap();
+        DocStore::update_section(&mut conn, 1, DocumentType::HighLevelDesign, "edited", "my own words").unwrap();
+
+        let marked = DocStore::mark_sections_stale_for_files(&conn, 1, &[r"src\api\users.ts".to_string()]).unwrap();
+        assert_eq!(marked, 1);
+        let state = |key: &str| -> String {
+            conn.query_row("SELECT state FROM document_sections WHERE section_key = ?1", [key], |r| r.get(0)).unwrap()
+        };
+        assert_eq!(state("routes"), "stale");
+        assert_eq!(state("tables"), "generated");
+        // "src/api-module" names a different path that merely shares a prefix.
+        assert_eq!(state("modules"), "generated");
+        assert_eq!(state("edited"), "user_edited");
     }
 }

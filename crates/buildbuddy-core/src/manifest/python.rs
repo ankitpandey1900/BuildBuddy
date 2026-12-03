@@ -1,3 +1,5 @@
+//! Reads requirements.txt and pyproject.toml dependencies.
+
 use super::{DependencyType, ManifestDependency};
 use toml::Value;
 

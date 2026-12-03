@@ -1,3 +1,5 @@
+//! Reads module requirements from go.mod.
+
 use super::{DependencyType, ManifestDependency};
 
 /// Dependencies from a go.mod `require` directive (single-line or block form).

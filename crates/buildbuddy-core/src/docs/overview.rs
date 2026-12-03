@@ -1,3 +1,5 @@
+//! Project overview document: stack, entry points, modules and dependencies, plus the README's own summary.
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;

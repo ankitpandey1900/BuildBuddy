@@ -29,7 +29,6 @@ import {
   isTauri,
 } from "@/lib/tauri";
 import {
-  Badge,
   Button,
   EmptyState,
   SegmentedControl,
@@ -317,15 +316,12 @@ th { background: #f6f8fa; }
   return (
     <div className="flex-1 flex min-h-0 bg-canvas overflow-hidden" data-testid="documentation-view">
       {/* Sidebar: Document List */}
-      <aside className="w-64 border-r border-border-default bg-surface flex flex-col flex-shrink-0">
-        <header className="px-4 py-3.5 border-b border-border-default">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-accent" />
-            <span className="font-semibold text-text-primary text-body">Documents</span>
-          </div>
+      <aside className="w-64 border-r border-border-subtle bg-canvas flex flex-col flex-shrink-0">
+        <header className="px-5 pt-6 pb-3">
+          <h2 className="text-title font-semibold text-text-primary">Documents</h2>
         </header>
 
-        <nav className="flex-1 overflow-y-auto p-2 space-y-1" aria-label="Documentation Types">
+        <nav className="flex-1 overflow-y-auto px-2.5 pb-3 space-y-0.5" aria-label="Documentation Types">
           {DOCUMENT_ITEMS.map((item) => {
             const isSelected = selectedType === item.type;
             const Icon = item.icon;
@@ -334,15 +330,15 @@ th { background: #f6f8fa; }
                 key={item.type}
                 type="button"
                 onClick={() => setSelectedType(item.type)}
-                className={`w-full flex items-start gap-2.5 px-3 py-2.5 rounded-md text-left transition-colors focus-ring ${isSelected
-                  ? "bg-elevated text-text-primary font-medium"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
+                className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-md text-left transition-colors focus-ring ${isSelected
+                  ? "bg-active text-text-primary"
+                  : "text-text-primary hover:bg-hover"
                   }`}
               >
-                <Icon className={`w-4 h-4 mt-0.5 flex-shrink-0 ${isSelected ? "text-accent" : "text-text-muted"}`} />
+                <Icon className="w-4 h-4 mt-0.5 flex-shrink-0 text-accent-text" />
                 <div className="min-w-0 flex-1">
                   <div className="text-body font-medium truncate">{item.title}</div>
-                  <div className="text-[11px] text-text-muted truncate mt-0.5 leading-snug">
+                  <div className="text-meta text-text-muted truncate mt-0.5">
                     {item.description}
                   </div>
                 </div>
@@ -355,24 +351,24 @@ th { background: #f6f8fa; }
       {/* Main Document Workspace */}
       <main className="flex-1 flex flex-col min-h-0 min-w-0 bg-canvas overflow-hidden">
         {/* Document Header & Actions */}
-        <header className="px-6 py-3.5 border-b border-border-default bg-surface flex flex-wrap items-center justify-between gap-4 flex-shrink-0">
+        <header className="px-6 sm:px-8 pt-6 pb-4 flex flex-wrap items-end justify-between gap-4 flex-shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <h1 className="text-subheading font-semibold text-text-primary truncate">
-                {document?.title ?? "Loading document..."}
+              <h1 className="text-title font-semibold text-text-primary truncate">
+                {document?.title ?? "Loading document…"}
               </h1>
               {revisions.length > 0 && (
-                <Badge variant="neutral" size="sm">
-                  Rev {revisions[0]?.revision_number ?? 1}
-                </Badge>
+                <span className="text-body text-text-muted tabular-nums">
+                  Revision {revisions[0]?.revision_number ?? 1}
+                </span>
               )}
             </div>
-            <p className="mt-0.5 text-meta text-text-secondary">
-              Deterministic, grounded facts extracted from indexed codebase architecture.
+            <p className="mt-1 text-body text-text-secondary">
+              Generated from the analysis index. Sections built from specific code list those source locations underneath.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
             {/* Mode toggle */}
             <SegmentedControl
               items={[
@@ -397,8 +393,8 @@ th { background: #f6f8fa; }
 
             {/* Revisions button */}
             <Button
-              variant="secondary"
-              size="sm"
+              variant="plain"
+              size="lg"
               icon={<History className="w-3.5 h-3.5" />}
               onClick={() => setIsRevisionOpen(!isRevisionOpen)}
             >
@@ -408,7 +404,7 @@ th { background: #f6f8fa; }
             {/* Regenerate */}
             <Button
               variant="secondary"
-              size="sm"
+              size="lg"
               icon={<RotateCcw className={`w-3.5 h-3.5 ${regenerating ? "animate-spin" : ""}`} />}
               disabled={regenerating}
               onClick={handleRegenerate}
@@ -419,18 +415,18 @@ th { background: #f6f8fa; }
             {/* Export */}
             <Button
               variant="primary"
-              size="sm"
+              size="lg"
               icon={<Download className="w-3.5 h-3.5" />}
               onClick={() => handleExport("markdown")}
             >
-              Export .md
+              Export Markdown
             </Button>
           </div>
         </header>
 
         {/* Error notification */}
         {error && (
-          <div className="px-6 py-2 bg-status-danger-bg text-status-danger-text border-b border-status-danger-border text-meta flex items-center justify-between">
+          <div className="mx-6 sm:mx-8 mb-2 px-4 py-2.5 rounded-lg bg-status-danger-bg text-status-danger-text text-body flex items-center justify-between">
             <span>{error}</span>
             <button
               type="button"
@@ -443,7 +439,7 @@ th { background: #f6f8fa; }
         )}
 
         {/* Document Content View */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto px-6 sm:px-8 pt-2 pb-12 space-y-6">
           {loading ? (
             <div className="py-20">
               <EmptyState
@@ -453,18 +449,18 @@ th { background: #f6f8fa; }
             </div>
           ) : selectedRevision ? (
             /* Historical Revision View */
-            <article className="max-w-4xl mx-auto border border-border-default rounded-md bg-surface p-6">
+            <article className="max-w-3xl mx-auto border border-border-subtle rounded-xl bg-surface px-6 sm:px-10 py-8">
               <div className="flex items-center justify-between pb-4 mb-4 border-b border-border-subtle">
                 <div>
                   <span className="font-semibold text-text-primary text-body">
-                    Viewing Historical Revision #{selectedRevision.revision_number}
+                    Revision {selectedRevision.revision_number}
                   </span>
                   <span className="ml-3 text-meta text-text-muted">
                     {new Date(selectedRevision.created_at).toLocaleString()}
                   </span>
                 </div>
                 <Button variant="secondary" size="sm" onClick={() => setSelectedRevision(null)}>
-                  Return to Live Document
+                  Back to current version
                 </Button>
               </div>
               <div className="py-2">
@@ -472,66 +468,58 @@ th { background: #f6f8fa; }
               </div>
             </article>
           ) : document && document.sections.length > 0 ? (
-            <div className="max-w-4xl mx-auto space-y-6">
-              {/* Visual Document Outline & Quick-Nav */}
-              <div className="p-4 rounded-xl bg-surface border border-border-default shadow-xs flex flex-col gap-2.5">
-                <div className="flex items-center justify-between text-caption font-semibold text-text-primary">
-                  <span className="flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-accent" />
-                    <span>Document Sections & Visual Outline</span>
-                  </span>
-                  <span className="text-micro text-text-muted font-mono tabular-nums">
-                    {document.sections.length} sections • grounded in local facts
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {document.sections.map((sec) => (
-                    <button
-                      key={sec.section_key}
-                      type="button"
-                      onClick={() => {
-                        const el = window.document.getElementById(`sec-${sec.section_key}`);
-                        el?.scrollIntoView({ behavior: "smooth", block: "start" });
-                      }}
-                      className="px-2.5 py-1 rounded bg-elevated hover:bg-hover border border-border-subtle text-caption text-text-secondary hover:text-text-primary transition-colors flex items-center gap-1.5"
+            <article className="max-w-3xl mx-auto bg-surface rounded-xl border border-border-subtle px-6 sm:px-10 py-8">
+              {document.sections.length > 2 && (
+                <nav aria-label="On this page" className="mb-8 pb-6 border-b border-border-subtle">
+                  <p className="text-meta font-semibold text-text-secondary mb-2">
+                    On this page
+                    <span className="ml-2 font-normal text-text-muted tabular-nums">{document.sections.length} sections</span>
+                  </p>
+                  <ul className="columns-1 sm:columns-2 gap-8 text-body">
+                    {document.sections.map((sec) => (
+                      <li key={sec.section_key} className="break-inside-avoid">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const el = window.document.getElementById(`sec-${sec.section_key}`);
+                            el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                          }}
+                          className="py-0.5 text-left text-accent-text hover:underline"
+                        >
+                          {sec.title}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+
+              <div className="space-y-10">
+                {document.sections.map((section) => {
+                  const isEditing = mode === "edit";
+                  const isSaving = savingSection === section.section_key;
+                  const stateLabel =
+                    section.state === "user_edited" ? "Edited" : section.state === "stale" ? "Out of date" : null;
+
+                  return (
+                    <section
+                      key={section.section_key}
+                      id={`sec-${section.section_key}`}
+                      className="scroll-mt-6"
+                      data-testid={`doc-section-${section.section_key}`}
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-accent/70 inline-block" />
-                      <span>§ {sec.title}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {document.sections.map((section) => {
-                const isEditing = mode === "edit";
-                const isSaving = savingSection === section.section_key;
-                const stateVariant =
-                  section.state === "user_edited"
-                    ? "accent"
-                    : section.state === "stale"
-                      ? "warning"
-                      : "neutral";
-
-                return (
-                  <article
-                    key={section.section_key}
-                    id={`sec-${section.section_key}`}
-                    className="border border-border-default rounded-xl bg-surface overflow-hidden shadow-xs scroll-mt-6"
-                    data-testid={`doc-section-${section.section_key}`}
-                  >
-                    {/* Section Header */}
-                    <div className="px-5 py-3.5 border-b border-border-subtle bg-elevated/40 flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <h2 className="text-body font-semibold text-text-primary">
-                          {section.title}
-                        </h2>
-                        <Badge variant={stateVariant} size="sm">
-                          {section.state.replace("_", " ")}
-                        </Badge>
-                      </div>
-
-                      {isEditing && (
-                        <div className="flex items-center gap-2">
+                      <div className="flex items-baseline justify-between gap-3 mb-3">
+                        <div className="flex items-baseline gap-2.5 min-w-0">
+                          <h2 className="text-heading font-semibold text-text-primary">{section.title}</h2>
+                          {stateLabel && (
+                            <span
+                              className={`text-meta ${section.state === "stale" ? "text-status-warning-text" : "text-accent-text"}`}
+                            >
+                              {stateLabel}
+                            </span>
+                          )}
+                        </div>
+                        {isEditing && (
                           <Button
                             variant="primary"
                             size="sm"
@@ -541,16 +529,13 @@ th { background: #f6f8fa; }
                           >
                             Save
                           </Button>
-                        </div>
-                      )}
-                    </div>
+                        )}
+                      </div>
 
-                    {/* Section Body */}
-                    <div className="p-5">
                       {isEditing ? (
                         <Textarea
                           rows={12}
-                          className="font-mono bg-subtle p-3 resize-y leading-relaxed"
+                          className="font-mono bg-canvas p-3 resize-y leading-relaxed"
                           value={editedSections[section.section_key] ?? section.content}
                           onChange={(e) =>
                             setEditedSections((prev) => ({
@@ -563,12 +548,9 @@ th { background: #f6f8fa; }
                         <MarkdownRenderer content={section.content} theme={theme} />
                       )}
 
-                      {/* Evidence Traceability Keys */}
                       {section.evidence_keys.length > 0 && (
-                        <div className="mt-4 pt-3 border-t border-border-subtle flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-mono text-text-muted mr-1">
-                            Evidence:
-                          </span>
+                        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-text-muted">
+                          <span>Sources</span>
                           {section.evidence_keys.map((evKey) => {
                             const [file, line] = evKey.split(":");
                             const lineNum = line ? parseInt(line, 10) : 1;
@@ -577,19 +559,19 @@ th { background: #f6f8fa; }
                                 key={evKey}
                                 type="button"
                                 onClick={() => file && onNavigateToFileLine?.(file, isNaN(lineNum) ? 1 : lineNum)}
-                                className="font-mono text-[11px] text-accent-text hover:underline focus-ring rounded-sm inline-flex items-center gap-1"
+                                className="font-mono text-text-secondary hover:text-accent-text focus-ring rounded-sm transition-colors"
                               >
                                 {evKey}
                               </button>
                             );
                           })}
-                        </div>
+                        </p>
                       )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                    </section>
+                  );
+                })}
+              </div>
+            </article>
           ) : (
             <div className="py-20">
               <EmptyState
@@ -605,20 +587,20 @@ th { background: #f6f8fa; }
       {/* Revision History Panel Drawer */}
       {isRevisionOpen && (
         <aside
-          className="w-80 border-l border-border-default bg-surface flex flex-col flex-shrink-0 animate-in slide-in-from-right-4"
+          className="w-80 border-l border-border-subtle bg-canvas flex flex-col flex-shrink-0"
           data-testid="revisions-drawer"
         >
-          <header className="px-4 py-3.5 border-b border-border-default flex items-center justify-between">
+          <header className="px-4 pt-5 pb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <History className="w-4 h-4 text-text-muted" />
-              <span className="font-semibold text-text-primary text-body">Revision History</span>
+              <span className="font-semibold text-text-primary text-subheading">Revision History</span>
             </div>
             <button
               type="button"
               onClick={() => setIsRevisionOpen(false)}
-              className="text-text-muted hover:text-text-primary text-xs"
+              className="text-accent-text hover:underline text-body"
             >
-              Close
+              Done
             </button>
           </header>
 
@@ -635,14 +617,14 @@ th { background: #f6f8fa; }
                     key={rev.revision_number}
                     type="button"
                     onClick={() => setSelectedRevision(rev)}
-                    className={`w-full p-3 rounded-md text-left border transition-colors focus-ring ${isSelected
-                      ? "border-accent bg-accent-subtle/30"
-                      : "border-border-default bg-elevated/40 hover:bg-hover"
+                    className={`w-full px-3 py-2.5 rounded-md text-left transition-colors focus-ring ${isSelected
+                      ? "bg-accent-subtle"
+                      : "bg-surface hover:bg-hover"
                       }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono font-semibold text-text-primary text-body">
-                        Revision #{rev.revision_number}
+                      <span className="font-medium text-text-primary text-body">
+                        Revision {rev.revision_number}
                       </span>
                       <ChevronRight className="w-3.5 h-3.5 text-text-muted" />
                     </div>

@@ -70,196 +70,109 @@ export const SystemFlowView: React.FC<SystemFlowViewProps> = ({
   }, [projectId]);
 
   const { code, nodes } = useMemo(() => {
-    const dir = direction;
+    const lines: string[] = [`flowchart ${direction}`];
     const nodeRefs: MermaidNodeRef[] = [];
-    const lines: string[] = [`flowchart ${dir}`];
+    const directPkgs = packages.filter((p) => p.dep_type === "direct");
+    // Tables that at least one route reads or writes; only these get an arrow from the routes box.
+    const touchedTables = new Set(endpoints.flatMap((ep) => ep.affected_models ?? []));
 
-    if (subTab === "layered") {
-      lines.push('  subgraph tier_ui["1. Presentation & Client"]');
-      lines.push('    sf_client["Client / UI Surface"]');
-      lines.push("  end");
-      nodeRefs.push({
-        id: "sf:client",
-        mermaid_id: "sf_client",
-        label: "Client / UI Surface",
-        kind: "component",
-        group: "Presentation",
-      });
+    /** One box per tier: a count and a few names, so the diagram stays small on any project. */
+    const summary = (title: string, names: string[], shown = 4) => {
+      const head = names.slice(0, shown).map(sanitizeLabel);
+      const more = names.length - head.length;
+      return [`${title} (${names.length})`, ...head, ...(more > 0 ? [`+${more} more`] : [])].join("<br/>");
+    };
+    const single = <T,>(list: T[]) => (list.length === 1 ? list[0] : undefined);
 
-      lines.push('  subgraph tier_api["2. API & Application Handlers"]');
-      const epList = endpoints.slice(0, 6);
-      if (epList.length === 0) {
-        lines.push('    sf_app["Application Core"]');
-        nodeRefs.push({
-          id: "sf:app",
-          mermaid_id: "sf_app",
-          label: "Application Core",
-          kind: "module",
-          group: "Application",
-        });
-      } else {
-        epList.forEach((ep, idx) => {
-          const mid = `sf_ep_${idx}`;
-          const lbl = sanitizeLabel(`${ep.method} ${ep.route}`);
-          lines.push(`    ${mid}["${lbl}"]`);
-          nodeRefs.push({
-            id: `endpoint:${ep.id}`,
-            mermaid_id: mid,
-            label: lbl,
+    if (subTab === "layered" || subTab === "context") {
+      const compact = subTab === "context";
+      const routeNames = endpoints.map((ep) => `${ep.method} ${ep.route}`);
+      const tableNames = tables.map((t) => t.name);
+      const pkgNames = directPkgs.map((p) => p.name);
+
+      if (endpoints.length > 0) {
+        lines.push('  sf_clients(["HTTP clients"])');
+        lines.push(`  sf_routes["${compact ? `HTTP routes (${endpoints.length})` : summary("HTTP routes", routeNames)}"]`);
+        lines.push('  sf_clients --> sf_routes');
+        const ep = single(endpoints);
+        nodeRefs.push(
+          { id: "sf:clients", mermaid_id: "sf_clients", label: "HTTP clients", kind: "external" },
+          {
+            id: "sf:routes",
+            mermaid_id: "sf_routes",
+            label: `HTTP routes (${endpoints.length})`,
             kind: "entry_point",
-            group: "API Handlers",
-            source_ref: {
-              file_path: ep.file_path,
-              start_line: ep.start_line,
-              end_line: ep.end_line,
-            },
-          });
-        });
-      }
-      lines.push("  end");
-
-      lines.push('  subgraph tier_data["3. Persistence & Storage"]');
-      const tblList = tables.slice(0, 6);
-      if (tblList.length === 0) {
-        lines.push('    sf_store[("Local State / Store")]');
-        nodeRefs.push({
-          id: "sf:store",
-          mermaid_id: "sf_store",
-          label: "Local State / Store",
-          kind: "table",
-          group: "Persistence",
-        });
+            source_ref: ep ? { file_path: ep.file_path, start_line: ep.start_line, end_line: ep.end_line } : undefined,
+          }
+        );
       } else {
-        tblList.forEach((tbl, idx) => {
-          const mid = `sf_tbl_${idx}`;
-          const lbl = sanitizeLabel(tbl.name);
-          lines.push(`    ${mid}[("${lbl}")]`);
-          nodeRefs.push({
-            id: `table:${tbl.name}:${idx}`,
-            mermaid_id: mid,
-            label: tbl.name,
-            kind: "table",
-            group: "Persistence",
-            source_ref: {
-              file_path: tbl.file_path,
-              start_line: tbl.start_line,
-              end_line: tbl.end_line,
-            },
-          });
-        });
-      }
-      lines.push("  end");
-
-      const directPkgs = packages.filter((p) => p.dep_type === "direct").slice(0, 5);
-      if (directPkgs.length > 0) {
-        lines.push('  subgraph tier_ext["4. External Packages"]');
-        directPkgs.forEach((pkg, idx) => {
-          const mid = `sf_pkg_${idx}`;
-          const lbl = sanitizeLabel(`${pkg.name}${pkg.version ? ` (${pkg.version})` : ""}`);
-          lines.push(`    ${mid}(["${lbl}"])`);
-          nodeRefs.push({
-            id: `pkg:${pkg.name}`,
-            mermaid_id: mid,
-            label: lbl,
-            kind: "external",
-            group: "External Packages",
-            source_ref: {
-              file_path: pkg.manifest_file,
-              start_line: 1,
-              end_line: 1,
-            },
-          });
-        });
-        lines.push("  end");
+        lines.push('  sf_routes["Application code<br/>(no HTTP routes detected)"]');
+        nodeRefs.push({ id: "sf:routes", mermaid_id: "sf_routes", label: "Application code", kind: "module" });
       }
 
-      // Connect tiers through an explicit application bridge so tables/packages are not falsely wired to endpoints[0]
-      const appTargets = nodeRefs.filter((n) => n.group === "API Handlers" || n.group === "Application");
-      appTargets.forEach((target) => {
-        lines.push(`  sf_client --> ${target.mermaid_id}`);
-      });
-
-      const storeTargets = nodeRefs.filter((n) => n.group === "Persistence");
-      const extTargets = nodeRefs.filter((n) => n.group === "External Packages");
-      let downstreamHub = "sf_app";
-      if (endpoints.length > 0 && (storeTargets.length > 0 || extTargets.length > 0)) {
-        downstreamHub = "sf_service_hub";
-        lines.push('  sf_service_hub["Service & Domain Layer"]');
-        appTargets.forEach((ep) => {
-          lines.push(`  ${ep.mermaid_id} --> sf_service_hub`);
-        });
-      } else if (appTargets.length > 0) {
-        downstreamHub = appTargets[0].mermaid_id;
-      }
-
-      storeTargets.forEach((st) => {
-        lines.push(`  ${downstreamHub} --> ${st.mermaid_id}`);
-      });
-      extTargets.forEach((ext) => {
-        lines.push(`  ${downstreamHub} -.-> ${ext.mermaid_id}`);
-      });
-    } else if (subTab === "context") {
-      lines.push('  ctx_actor(["User / Client"])');
-      lines.push('  ctx_system["Analyzed System Core"]');
-      lines.push(`  ctx_api["HTTP Endpoints (${endpoints.length})"]`);
-      lines.push(`  ctx_db[("Database Tables (${tables.length})")]`);
-      lines.push(`  ctx_ext(["Declared Packages (${packages.length})"])`);
-
-      lines.push('  ctx_actor -->|"Invokes"| ctx_api');
-      lines.push('  ctx_api -->|"Routes to"| ctx_system');
-      lines.push('  ctx_system -->|"Reads / Writes"| ctx_db');
-      lines.push('  ctx_system -.->|"Depends on"| ctx_ext');
-
-      nodeRefs.push(
-        { id: "ctx:actor", mermaid_id: "ctx_actor", label: "User / Client", kind: "external" },
-        { id: "ctx:api", mermaid_id: "ctx_api", label: `HTTP Endpoints (${endpoints.length})`, kind: "entry_point" },
-        { id: "ctx:system", mermaid_id: "ctx_system", label: "Analyzed System Core", kind: "module" },
-        { id: "ctx:db", mermaid_id: "ctx_db", label: `Database Tables (${tables.length})`, kind: "table" },
-        { id: "ctx:ext", mermaid_id: "ctx_ext", label: `Declared Packages (${packages.length})`, kind: "external" }
-      );
-    } else {
-      lines.push('  op_req(["1. Inbound Request"])');
-      lines.push(`  op_route["2. Match Route (${endpoints[0] ? sanitizeLabel(endpoints[0].route) : "Entry Handler"})"]`);
-      lines.push('  op_validate{"3. Validate & Authorize"}');
-      lines.push(`  op_persist[("4. Query / Mutate (${tables[0] ? sanitizeLabel(tables[0].name) : "Database"})")]`);
-      lines.push('  op_ok(["5. Structured Response"])');
-      lines.push('  op_err["4xx / 5xx Error Handler"]');
-
-      lines.push("  op_req --> op_route");
-      lines.push("  op_route --> op_validate");
-      lines.push('  op_validate -->|"Valid"| op_persist');
-      lines.push("  op_persist --> op_ok");
-      lines.push('  op_validate -->|"Invalid"| op_err');
-
-      nodeRefs.push(
-        { id: "op:req", mermaid_id: "op_req", label: "1. Inbound Request", kind: "external" },
-        {
-          id: "op:route",
-          mermaid_id: "op_route",
-          label: endpoints[0] ? `${endpoints[0].method} ${endpoints[0].route}` : "Entry Handler",
-          kind: "entry_point",
-          source_ref: endpoints[0]
-            ? {
-              file_path: endpoints[0].file_path,
-              start_line: endpoints[0].start_line,
-              end_line: endpoints[0].end_line,
-            }
-            : undefined,
-        },
-        {
-          id: "op:persist",
-          mermaid_id: "op_persist",
-          label: tables[0] ? tables[0].name : "Database",
+      if (tables.length > 0) {
+        lines.push(`  sf_tables[("${compact ? `Tables (${tables.length})` : summary("Tables", tableNames)}")]`);
+        const linked = tables.some((t) => touchedTables.has(t.name));
+        lines.push(linked ? '  sf_routes -->|"reads / writes"| sf_tables' : "  sf_routes ~~~ sf_tables");
+        const tbl = single(tables);
+        nodeRefs.push({
+          id: "sf:tables",
+          mermaid_id: "sf_tables",
+          label: `Tables (${tables.length})`,
           kind: "table",
-          source_ref: tables[0]
-            ? {
-              file_path: tables[0].file_path,
-              start_line: tables[0].start_line,
-              end_line: tables[0].end_line,
-            }
-            : undefined,
+          source_ref: tbl ? { file_path: tbl.file_path, start_line: tbl.start_line, end_line: tbl.end_line } : undefined,
+        });
+      }
+
+      if (directPkgs.length > 0) {
+        lines.push(`  sf_pkgs("${compact ? `Packages (${directPkgs.length})` : summary("Direct packages", pkgNames, 5)}")`);
+        lines.push('  sf_routes -.->|"imports"| sf_pkgs');
+        nodeRefs.push({ id: "sf:pkgs", mermaid_id: "sf_pkgs", label: `Direct packages (${directPkgs.length})`, kind: "external" });
+      }
+    } else {
+      // Request flow: each detected route, the file that declares it, and the tables it touches.
+      const shown = endpoints.slice(0, 6);
+      if (shown.length === 0) {
+        lines.push('  op_none["No HTTP routes detected"]');
+      }
+      const fileIds = new Map<string, string>();
+      const tableIds = new Map<string, string>();
+      const drawn = new Set<string>();
+      shown.forEach((ep, idx) => {
+        const rid = `op_r${idx}`;
+        lines.push(`  ${rid}(["${sanitizeLabel(`${ep.method} ${ep.route}`)}"])`);
+        nodeRefs.push({
+          id: `endpoint:${ep.id}`,
+          mermaid_id: rid,
+          label: `${ep.method} ${ep.route}`,
+          kind: "entry_point",
+          source_ref: { file_path: ep.file_path, start_line: ep.start_line, end_line: ep.end_line },
+        });
+        let fid = fileIds.get(ep.file_path);
+        if (!fid) {
+          fid = `op_f${fileIds.size}`;
+          fileIds.set(ep.file_path, fid);
+          lines.push(`  ${fid}["${sanitizeLabel(ep.file_path.split(/[\\/]/).pop() ?? ep.file_path)}"]`);
+          nodeRefs.push({ id: `file:${ep.file_path}`, mermaid_id: fid, label: ep.file_path, kind: "module", source_ref: { file_path: ep.file_path, start_line: 1, end_line: 1 } });
         }
-      );
+        lines.push(`  ${rid} --> ${fid}`);
+        for (const model of ep.affected_models ?? []) {
+          let tid = tableIds.get(model);
+          if (!tid) {
+            tid = `op_t${tableIds.size}`;
+            tableIds.set(model, tid);
+            lines.push(`  ${tid}[("${sanitizeLabel(model)}")]`);
+            nodeRefs.push({ id: `table:${model}`, mermaid_id: tid, label: model, kind: "table" });
+          }
+          if (!drawn.has(`${fid}>${tid}`)) {
+            drawn.add(`${fid}>${tid}`);
+            lines.push(`  ${fid} --> ${tid}`);
+          }
+        }
+      });
+      if (endpoints.length > shown.length) {
+        lines.push(`  op_more["+${endpoints.length - shown.length} more routes in the APIs view"]`);
+      }
     }
 
     return { code: lines.join("\n"), nodes: nodeRefs };
@@ -279,7 +192,7 @@ export const SystemFlowView: React.FC<SystemFlowViewProps> = ({
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center text-text-muted font-mono text-xs gap-2">
+      <div className="flex-1 flex items-center justify-center text-text-muted text-body gap-2">
         <Loader2 className="w-4 h-4 animate-spin" />
         <span>Synthesizing system flow diagram...</span>
       </div>
@@ -288,14 +201,14 @@ export const SystemFlowView: React.FC<SystemFlowViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-canvas">
-      <div className="flex items-center justify-between px-3 py-1.5 bg-surface border-b border-border-default">
-        <div className="flex items-center gap-1 font-mono text-xs">
+      <div className="flex items-center justify-between px-5 py-2 bg-canvas border-b border-border-subtle">
+        <div className="flex items-center gap-0.5 h-7 p-0.5 rounded-md bg-elevated text-meta">
           <button
             type="button"
             onClick={() => setSubTab("layered")}
-            className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] transition-colors ${subTab === "layered"
-              ? "bg-elevated border-border-strong text-text-primary font-semibold"
-              : "border-transparent text-text-muted hover:text-text-primary"
+            className={`flex items-center gap-1.5 h-6 px-2.5 rounded-[6px] font-medium transition-colors ${subTab === "layered"
+              ? "bg-surface dark:bg-white/[0.16] text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.06)]"
+              : "text-text-secondary hover:text-text-primary"
               }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -304,9 +217,9 @@ export const SystemFlowView: React.FC<SystemFlowViewProps> = ({
           <button
             type="button"
             onClick={() => setSubTab("context")}
-            className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] transition-colors ${subTab === "context"
-              ? "bg-elevated border-border-strong text-text-primary font-semibold"
-              : "border-transparent text-text-muted hover:text-text-primary"
+            className={`flex items-center gap-1.5 h-6 px-2.5 rounded-[6px] font-medium transition-colors ${subTab === "context"
+              ? "bg-surface dark:bg-white/[0.16] text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.06)]"
+              : "text-text-secondary hover:text-text-primary"
               }`}
           >
             <Network className="w-3.5 h-3.5" />
@@ -315,9 +228,9 @@ export const SystemFlowView: React.FC<SystemFlowViewProps> = ({
           <button
             type="button"
             onClick={() => setSubTab("operational")}
-            className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] transition-colors ${subTab === "operational"
-              ? "bg-elevated border-border-strong text-text-primary font-semibold"
-              : "border-transparent text-text-muted hover:text-text-primary"
+            className={`flex items-center gap-1.5 h-6 px-2.5 rounded-[6px] font-medium transition-colors ${subTab === "operational"
+              ? "bg-surface dark:bg-white/[0.16] text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.06)]"
+              : "text-text-secondary hover:text-text-primary"
               }`}
           >
             <GitPullRequest className="w-3.5 h-3.5" />
@@ -325,7 +238,7 @@ export const SystemFlowView: React.FC<SystemFlowViewProps> = ({
           </button>
         </div>
 
-        <span className="font-mono text-[11px] text-text-muted tabular-nums">
+        <span className="text-meta text-text-muted tabular-nums">
           {endpoints.length} endpoints · {tables.length} tables · {packages.length} packages
         </span>
       </div>

@@ -1,3 +1,5 @@
+//! Dependency inventory: direct packages, internal imports, cycles and unused packages.
+
 use std::collections::HashSet;
 use rusqlite::{params, Connection, Result};
 

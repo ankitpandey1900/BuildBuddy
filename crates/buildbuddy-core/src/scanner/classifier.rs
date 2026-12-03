@@ -1,3 +1,5 @@
+//! Maps file names and extensions to a language and category.
+
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

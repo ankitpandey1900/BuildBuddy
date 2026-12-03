@@ -1,3 +1,5 @@
+//! Turns import strings into project files, routing each language to its own resolver.
+
 use std::collections::HashMap;
 
 use super::model::ImportEdge;

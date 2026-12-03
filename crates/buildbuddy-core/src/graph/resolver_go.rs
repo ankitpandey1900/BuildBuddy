@@ -1,3 +1,5 @@
+//! Go import resolution using the module path from go.mod.
+
 use std::collections::HashMap;
 
 use super::model::ResolutionStatus;

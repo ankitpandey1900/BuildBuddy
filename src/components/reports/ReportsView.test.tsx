@@ -61,18 +61,18 @@ const mockFindings: Finding[] = [
 describe("ReportsView Component", () => {
   it("renders empty state when no project or findings provided", () => {
     render(<ReportsView projectId={null} />);
-    expect(screen.getByText("No Project Selected")).toBeInTheDocument();
+    expect(screen.getByText("No project open")).toBeInTheDocument();
   });
 
   it("renders metric cards and table rows with accurate counts", () => {
     render(<ReportsView projectId={1} initialFindings={mockFindings} />);
 
-    expect(screen.getByText("Engineering Health & Quality Audit")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Reports" })).toBeInTheDocument();
     // High/Critical count: 1
-    expect(screen.getByText("Critical / High Issues")).toBeInTheDocument();
-    expect(screen.getByText("Complexity Hotspots")).toBeInTheDocument();
-    expect(screen.getByText("Dependency Loops")).toBeInTheDocument();
-    expect(screen.getByText("Security Alerts")).toBeInTheDocument();
+    expect(screen.getByText("Critical and high")).toBeInTheDocument();
+    expect(screen.getByText("Complex functions")).toBeInTheDocument();
+    expect(screen.getByText("Import cycles")).toBeInTheDocument();
+    expect(screen.getByText("Security alerts")).toBeInTheDocument();
 
     // Check rows exist
     expect(screen.getByText("Hardcoded Stripe Secret Key")).toBeInTheDocument();
@@ -84,7 +84,7 @@ describe("ReportsView Component", () => {
     render(<ReportsView projectId={1} initialFindings={mockFindings} />);
 
     // Click Security tab
-    fireEvent.click(screen.getByText(/Security \(1\)/i));
+    fireEvent.click(screen.getByRole("radio", { name: /^Security/ }));
 
     expect(screen.getByText("Hardcoded Stripe Secret Key")).toBeInTheDocument();
     expect(screen.queryByText("High Cyclomatic Complexity in parseAST")).not.toBeInTheDocument();
@@ -94,7 +94,7 @@ describe("ReportsView Component", () => {
   it("searches findings by text input", () => {
     render(<ReportsView projectId={1} initialFindings={mockFindings} />);
 
-    const searchInput = screen.getByPlaceholderText("Search report items...");
+    const searchInput = screen.getByPlaceholderText("Search report items");
     fireEvent.change(searchInput, { target: { value: "payment" } });
 
     expect(screen.getByText("Hardcoded Stripe Secret Key")).toBeInTheDocument();
@@ -127,10 +127,10 @@ describe("ReportsView Component", () => {
       />
     );
 
-    fireEvent.click(screen.getByText("Security Report"));
+    fireEvent.click(screen.getByText("Security report"));
     expect(onDocs).toHaveBeenCalledWith("security_report");
 
-    fireEvent.click(screen.getByText("Debt Report"));
+    fireEvent.click(screen.getByText("Debt report"));
     expect(onDocs).toHaveBeenCalledWith("tech_debt_report");
   });
 
@@ -138,9 +138,9 @@ describe("ReportsView Component", () => {
     const { container } = render(
       <ReportsView projectId={1} initialFindings={mockFindings} />
     );
-    expect(container.querySelectorAll("tbody tr")[0]?.textContent).toContain("HIGH");
+    expect(container.querySelectorAll("tbody tr")[0]?.textContent).toContain("high");
     fireEvent.click(screen.getByText("Severity"));
-    expect(container.querySelectorAll("tbody tr")[0]?.textContent).toContain("LOW");
+    expect(container.querySelectorAll("tbody tr")[0]?.textContent).toContain("low");
   });
 
   it("enables CSV export when report findings are present", () => {
@@ -155,5 +155,29 @@ describe("ReportsView Component", () => {
     render(<ReportsView projectId={1} initialFindings={mockFindings} projectSettingsJson={settings} />);
     expect(screen.queryByText("Hardcoded Stripe Secret Key")).not.toBeInTheDocument();
     expect(screen.getByText("Unreachable block in helper")).toBeInTheDocument();
+  });
+
+  it("filters unused dependency findings via the Unused Deps tab", () => {
+    const withUnused: Finding[] = [
+      ...mockFindings,
+      {
+        id: 5,
+        category: "unused_dependency",
+        title: "Potentially unused dependency",
+        description: "leftover-lib (package.json)",
+        severity: "low",
+        confidence: "inferred",
+        file_path: "package.json",
+        start_line: 12,
+        end_line: 12,
+        source_evidence_id: 105,
+        metadata_json: "{}",
+      },
+    ];
+    render(<ReportsView projectId={1} initialFindings={withUnused} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: /^Unused packages/ }));
+    expect(screen.getByText("Potentially unused dependency")).toBeInTheDocument();
+    expect(screen.queryByText("Hardcoded Stripe Secret Key")).not.toBeInTheDocument();
   });
 });

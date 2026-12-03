@@ -160,10 +160,17 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
     });
   }, [diagram, confidenceFilters, searchQuery]);
 
-  const selectedNodeMermaidId = useMemo(() => {
+  const selectedNode = useMemo(() => {
     if (!selectedNodeId || !diagram) return null;
-    return diagram.nodes.find((n) => n.id === selectedNodeId)?.mermaid_id ?? null;
+    return diagram.nodes.find((n) => n.id === selectedNodeId) ?? null;
   }, [selectedNodeId, diagram]);
+
+  const selectedEdge = useMemo(() => {
+    if (!selectedEdgeId || !diagram) return null;
+    return diagram.edges.find((e) => e.id === selectedEdgeId) ?? null;
+  }, [selectedEdgeId, diagram]);
+
+  const selectedNodeMermaidId = selectedNode?.mermaid_id ?? null;
 
   const selectNode = useCallback(
     (node: MermaidNodeRef) => {
@@ -293,10 +300,10 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
         className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-canvas"
       >
         <FolderOpen className="w-8 h-8 text-text-muted mb-3" />
-        <h2 className="text-sm font-semibold text-text-primary mb-1">
-          No Project Loaded
+        <h2 className="text-subheading font-semibold text-text-primary mb-1">
+          No project open
         </h2>
-        <p className="text-xs text-text-muted max-w-sm">
+        <p className="text-body text-text-secondary max-w-sm">
           Open a project folder to inspect static architecture, dependencies, call graphs, classes, and database ER diagrams.
         </p>
       </div>
@@ -309,7 +316,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
       className="flex-1 flex flex-col min-w-0 min-h-0 bg-canvas overflow-hidden"
     >
       {/* Workbench Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-surface border-b border-border-default">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 bg-canvas border-b border-border-subtle">
         <div className="flex items-center gap-2 flex-wrap">
           <div className="w-52">
             <Select
@@ -317,7 +324,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
               aria-label="Diagram Type"
               value={diagramType}
               onChange={(e) => setDiagramType(e.target.value as ArchitectureTabType)}
-              className="bg-canvas font-mono"
+              className=""
             >
               {DIAGRAM_TYPE_LABELS.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -328,7 +335,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
           </div>
 
           <div
-            className="flex items-center bg-canvas border border-border-default rounded p-0.5 font-mono text-[11px]"
+            className="flex items-center h-7 bg-elevated rounded-md p-0.5 text-meta"
             role="group"
             aria-label="Diagram Direction"
           >
@@ -337,9 +344,9 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
                 key={dir}
                 type="button"
                 onClick={() => setDirection(dir)}
-                className={`px-2 py-0.5 rounded transition-colors ${direction === dir
-                  ? "bg-elevated text-text-primary font-semibold"
-                  : "text-text-muted hover:text-text-primary"
+                className={`h-6 px-2.5 rounded-[6px] font-medium transition-colors ${direction === dir
+                  ? "bg-surface dark:bg-white/[0.16] text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.06)]"
+                  : "text-text-secondary hover:text-text-primary"
                   }`}
                 title={dir === "TD" ? "Top to Bottom layout" : "Left to Right layout"}
               >
@@ -354,9 +361,9 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
                 type="button"
                 aria-label="Toggle diagram filters"
                 onClick={() => setShowFilters((s) => !s)}
-                className={`flex items-center gap-1.5 h-7 px-2.5 rounded border text-xs font-mono transition-colors ${showFilters
-                  ? "bg-elevated border-border-strong text-text-primary"
-                  : "bg-canvas border-border-default text-text-secondary hover:text-text-primary"
+                className={`flex items-center gap-1.5 h-7 px-2.5 rounded-md text-meta font-medium transition-colors ${showFilters
+                  ? "bg-accent-subtle text-accent-text"
+                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
                   }`}
               >
                 <Filter className="w-3.5 h-3.5" />
@@ -367,42 +374,42 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
                 type="button"
                 aria-label="Toggle provenance panel"
                 onClick={() => setShowProvenancePanel((s) => !s)}
-                className={`flex items-center gap-1.5 h-7 px-2.5 rounded border text-xs font-mono transition-colors ${showProvenancePanel
-                  ? "bg-elevated border-border-strong text-text-primary"
-                  : "bg-canvas border-border-default text-text-secondary hover:text-text-primary"
+                className={`flex items-center gap-1.5 h-7 px-2.5 rounded-md text-meta font-medium transition-colors ${showProvenancePanel
+                  ? "bg-accent-subtle text-accent-text"
+                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
                   }`}
               >
                 <ListTree className="w-3.5 h-3.5" />
                 <span>
-                  Provenance ({diagram?.nodes.length ?? 0} / {filteredEdges.length})
+                  Sources ({diagram?.nodes.length ?? 0} / {filteredEdges.length})
                 </span>
               </button>
             </>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap font-mono text-xs">
+        <div className="flex items-center gap-2 flex-wrap text-meta">
           {diagram && diagram.dropped_edges.length > 0 && (
             <span
-              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-border-default bg-canvas text-[11px] text-text-muted"
+              className="inline-flex items-center gap-1 text-text-muted"
               title="Edges excluded because no verified source_evidence record exists"
             >
-              <AlertTriangle className="w-3 h-3 text-status-warning" />
+              <AlertTriangle className="w-3 h-3 text-status-warning-text" />
               <span>{diagram.dropped_edges.length} dropped</span>
             </span>
           )}
 
-          <div className="flex items-center gap-1 border border-border-default rounded bg-canvas px-1 py-0.5">
-            <Download className="w-3 h-3 text-text-muted ml-1" />
+          <div className="flex items-center gap-0.5 h-7 rounded-md bg-elevated px-1">
+            <Download className="w-3.5 h-3.5 text-text-muted mx-1" aria-hidden="true" />
             {(["mmd", "svg", "png"] as const).map((fmt) => (
               <button
                 key={fmt}
                 type="button"
                 onClick={() => handleExport(fmt)}
-                className="px-1.5 py-0.5 rounded text-[11px] uppercase text-text-secondary hover:text-text-primary hover:bg-hover"
+                className="h-6 px-2 rounded-[6px] font-medium uppercase text-text-secondary hover:text-text-primary hover:bg-surface dark:hover:bg-white/10"
                 title={`Export diagram as .${fmt}`}
               >
-                .{fmt}
+                {fmt}
               </button>
             ))}
           </div>
@@ -411,7 +418,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
             <button
               type="button"
               onClick={fetchDiagram}
-              className="flex items-center gap-1 h-7 px-2.5 rounded border border-border-default bg-canvas text-text-secondary hover:text-text-primary text-[11px]"
+              className="flex items-center gap-1.5 h-7 px-2.5 rounded-md text-text-secondary hover:text-text-primary hover:bg-hover font-medium"
               title="Refresh diagram from SQLite"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -423,13 +430,13 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
 
       {/* Collapsible Filter Bar */}
       {showFilters && isBackedDiagramType(diagramType) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 bg-surface border-b border-border-default font-mono text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2 bg-canvas border-b border-border-subtle text-meta">
           <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-[11px] text-text-muted uppercase tracking-wider">
-              Confidence Levels
+            <span className="text-text-muted">
+              Show evidence
             </span>
             {ALL_CONFIDENCES.map((conf) => (
-              <label key={conf} className="inline-flex items-center gap-1.5 cursor-pointer text-[11px]">
+              <label key={conf} className="inline-flex items-center gap-1.5 cursor-pointer">
                 <Checkbox
                   checked={confidenceFilters.has(conf)}
                   onChange={() => toggleConfidence(conf)}
@@ -447,7 +454,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onClear={() => setSearchQuery("")}
-                placeholder="Filter nodes & edges..."
+                placeholder="Filter nodes and edges"
               />
             </div>
             <button
@@ -463,7 +470,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
       )}
 
       {exportNotice && (
-        <div className="px-4 py-1.5 bg-surface border-b border-border-subtle font-mono text-[11px] text-text-secondary flex items-center justify-between">
+        <div className="px-5 py-2 bg-accent-subtle text-meta text-text-primary flex items-center justify-between">
           <span>{exportNotice}</span>
           <button
             type="button"
@@ -472,6 +479,78 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
           >
             Dismiss
           </button>
+        </div>
+      )}
+
+      {isBackedDiagramType(diagramType) && (selectedNode || selectedEdge) && (
+        <div
+          data-testid="selected-diagram-bar"
+          className="px-5 py-2 bg-canvas border-b border-border-subtle flex flex-wrap items-center justify-between gap-2 text-meta"
+        >
+          {selectedNode ? (
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <span className="text-text-muted">Selected:</span>
+              <span className="font-semibold text-text-primary truncate">{selectedNode.label}</span>
+              <Badge variant="neutral" size="sm">
+                {selectedNode.kind}
+              </Badge>
+              <span className="text-text-muted tabular-nums">
+                {
+                  (diagram?.edges ?? []).filter(
+                    (e) => e.from === selectedNode.id || e.to === selectedNode.id
+                  ).length
+                }{" "}
+                edges
+              </span>
+              {selectedNode.source_ref && (
+                <span className="text-text-muted truncate max-w-xs">
+                  {selectedNode.source_ref.file_path}:{selectedNode.source_ref.start_line}
+                </span>
+              )}
+            </div>
+          ) : selectedEdge ? (
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <span className="text-text-muted">Edge:</span>
+              <span className="font-semibold text-text-primary truncate">
+                {selectedEdge.from} → {selectedEdge.to}
+              </span>
+              <Badge variant={selectedEdge.confidence} size="sm" dot>
+                {selectedEdge.confidence}
+              </Badge>
+              <span className="text-text-muted truncate">{selectedEdge.evidence_key}</span>
+            </div>
+          ) : null}
+
+          <div className="flex items-center gap-2 shrink-0">
+            {selectedNode?.source_ref && onNavigateToSource && (
+              <button
+                type="button"
+                aria-label="Open selected node source"
+                onClick={() =>
+                  onNavigateToSource(
+                    selectedNode.source_ref!.file_path,
+                    selectedNode.source_ref!.start_line
+                  )
+                }
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-elevated border border-border-default text-text-primary hover:bg-hover transition-colors"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>Open source</span>
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Clear diagram selection"
+              onClick={() => {
+                setSelectedNodeId(null);
+                setSelectedEdgeId(null);
+                onSelectDiagramElement?.(null);
+              }}
+              className="p-1 rounded text-text-muted hover:text-text-primary hover:bg-hover"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -486,21 +565,21 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
           onGeneratedCodeChange={setSystemFlowCode}
         />
       ) : loading ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-2 text-text-muted font-mono text-xs">
+        <div className="flex-1 flex flex-col items-center justify-center gap-2 text-text-muted text-body">
           <Loader2 className="w-5 h-5 animate-spin" />
-          <span>Generating Mermaid diagram from SQLite...</span>
+          <span>Building the diagram…</span>
         </div>
       ) : error ? (
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
-          <AlertTriangle className="w-6 h-6 text-status-error" />
-          <div className="font-mono text-xs text-status-error max-w-md">{error}</div>
+          <AlertTriangle className="w-6 h-6 text-status-danger-text" />
+          <div className="text-body text-status-danger-text max-w-md">{error}</div>
           <Button variant="secondary" size="sm" onClick={fetchDiagram}>
             Retry
           </Button>
         </div>
       ) : !diagram || diagram.nodes.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
-          <p className="font-mono text-xs text-text-muted max-w-md">
+          <p className="text-body text-text-secondary max-w-md">
             No analyzed data available for {diagramType.replace(/_/g, " ")}. Run analysis to populate the workspace index.
           </p>
           {(onRunPipeline || onTriggerScan) && (
@@ -510,7 +589,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
               onClick={onRunPipeline ?? onTriggerScan}
             >
               <Play className="w-3.5 h-3.5 mr-1.5" />
-              Run Analysis
+              Run analysis
             </Button>
           )}
         </div>
@@ -536,11 +615,11 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
           {showProvenancePanel && (
             <aside
               data-testid="diagram-provenance-panel"
-              className="w-80 border-l border-border-default bg-surface flex flex-col overflow-hidden font-mono text-xs"
+              className="w-80 border-l border-border-subtle bg-canvas flex flex-col overflow-hidden text-meta"
             >
-              <div className="px-3 py-2 border-b border-border-default flex items-center justify-between">
-                <span className="font-semibold text-text-primary text-[11px] uppercase tracking-wider">
-                  Provenance & Elements
+              <div className="px-4 py-3 flex items-center justify-between">
+                <span className="text-subheading font-semibold text-text-primary">
+                  Sources
                 </span>
                 <button
                   type="button"
@@ -552,25 +631,25 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-3 space-y-4">
+              <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-5">
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-text-muted mb-1.5">
+                  <div className="px-1 font-semibold text-text-secondary mb-1.5">
                     Nodes ({filteredNodes.length})
                   </div>
                   <div className="space-y-1">
                     {filteredNodes.map((node) => (
                       <div
                         key={node.id}
-                        className={`p-2 rounded border transition-colors ${selectedNodeId === node.id
-                          ? "bg-elevated border-accent"
-                          : "bg-canvas border-border-subtle hover:border-border-default"
+                        className={`px-2.5 py-2 rounded-md transition-colors ${selectedNodeId === node.id
+                          ? "bg-accent-subtle"
+                          : "bg-surface hover:bg-hover"
                           }`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <button
                             type="button"
                             onClick={() => selectNode(node)}
-                            className="text-left font-medium text-text-primary truncate hover:underline"
+                            className="text-left font-medium text-text-primary truncate hover:text-accent-text"
                           >
                             {node.label}
                           </button>
@@ -579,7 +658,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
                           </Badge>
                         </div>
                         {node.source_ref && (
-                          <div className="flex items-center justify-between mt-1 text-[10px] text-text-muted">
+                          <div className="flex items-center justify-between mt-1 font-mono text-text-muted">
                             <span className="truncate">
                               {node.source_ref.file_path}:{node.source_ref.start_line}
                             </span>
@@ -593,7 +672,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
                                     node.source_ref!.start_line
                                   )
                                 }
-                                className="text-accent hover:underline flex items-center gap-0.5 shrink-0 ml-1"
+                                className="text-text-secondary hover:text-text-primary flex items-center gap-0.5 shrink-0 ml-1 transition-colors"
                               >
                                 <ExternalLink className="w-2.5 h-2.5" />
                                 <span>Source</span>
@@ -607,7 +686,7 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
                 </div>
 
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-text-muted mb-1.5">
+                  <div className="px-1 font-semibold text-text-secondary mb-1.5">
                     Edges ({filteredEdges.length})
                   </div>
                   <div className="space-y-1">
@@ -616,20 +695,20 @@ export const ArchitectureView: React.FC<ArchitectureViewProps> = ({
                         key={edge.id}
                         type="button"
                         onClick={() => selectEdge(edge)}
-                        className={`w-full text-left p-2 rounded border transition-colors ${selectedEdgeId === edge.id
-                          ? "bg-elevated border-accent"
-                          : "bg-canvas border-border-subtle hover:border-border-default"
+                        className={`w-full text-left px-2.5 py-2 rounded-md transition-colors ${selectedEdgeId === edge.id
+                          ? "bg-accent-subtle"
+                          : "bg-surface hover:bg-hover"
                           }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-semibold text-text-primary truncate">
+                          <span className="font-medium text-text-primary truncate">
                             {edge.relationship}
                           </span>
                           <Badge variant={edge.confidence} size="sm">
                             {edge.confidence}
                           </Badge>
                         </div>
-                        <div className="text-[10px] text-text-muted truncate mt-0.5">
+                        <div className="font-mono text-text-muted truncate mt-0.5">
                           {edge.from} → {edge.to}
                         </div>
                       </button>

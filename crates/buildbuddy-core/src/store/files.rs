@@ -1,3 +1,5 @@
+//! File records: path, language, size, hash and parse status.
+
 use rusqlite::{params, Connection, Result};
 use serde::{Deserialize, Serialize};
 

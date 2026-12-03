@@ -1,3 +1,5 @@
+//! Opens the database with WAL, foreign keys and a busy timeout.
+
 use rusqlite::{Connection, Result};
 use std::path::{Path, PathBuf};
 

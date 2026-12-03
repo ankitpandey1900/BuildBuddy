@@ -40,6 +40,9 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
       [[MOD_KEY, "O"], "Open a project folder"],
       [[MOD_KEY, "B"], "Show or hide the navigation sidebar"],
       [[MOD_KEY, "I"], "Show or hide the inspector panel"],
+      [[MOD_KEY, "+"], "Zoom in"],
+      [[MOD_KEY, "−"], "Zoom out"],
+      [[MOD_KEY, "0"], "Actual size"],
       [["?"], "Show this list"],
       [["Esc"], "Close a dialog or palette"],
     ],
@@ -72,7 +75,7 @@ export const ShortcutsDialog: React.FC<{ open: boolean; onClose: () => void }> =
       <div className="flex flex-col gap-4 mt-2">
         {GROUPS.map((group) => (
           <section key={group.title}>
-            <h3 className="text-[10px] uppercase tracking-wider text-text-muted mb-1.5">{group.title}</h3>
+            <h3 className="text-meta font-semibold text-text-muted mb-1.5">{group.title}</h3>
             <dl className="divide-y divide-border-subtle border border-border-subtle rounded">
               {group.rows.map(([keys, label]) => (
                 <div key={label} className="flex items-center justify-between gap-4 px-3 py-1.5 text-caption">

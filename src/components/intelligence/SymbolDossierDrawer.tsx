@@ -10,6 +10,7 @@ export interface SymbolDossierDrawerProps {
   onFilterBySymbol: (symbolName: string) => void;
   onNavigateToFileLine?: (filePath: string, line: number) => void;
   onClose: () => void;
+  complexityThreshold?: number;
 }
 
 export const SymbolDossierDrawer: React.FC<SymbolDossierDrawerProps> = ({
@@ -17,6 +18,7 @@ export const SymbolDossierDrawer: React.FC<SymbolDossierDrawerProps> = ({
   onFilterBySymbol,
   onNavigateToFileLine,
   onClose,
+  complexityThreshold = 10,
 }) => {
   return (
     <MotionDrawer
@@ -28,7 +30,7 @@ export const SymbolDossierDrawer: React.FC<SymbolDossierDrawerProps> = ({
       {/* Dossier Header */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-border-subtle bg-elevated/40 text-caption font-sans">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-micro uppercase font-mono font-bold text-text-muted">
+          <span className="text-meta font-semibold text-text-muted">
             Symbol Dossier
           </span>
           <span className="text-text-muted">•</span>
@@ -74,7 +76,7 @@ export const SymbolDossierDrawer: React.FC<SymbolDossierDrawerProps> = ({
       <div className="p-3 overflow-y-auto grid grid-cols-1 md:grid-cols-3 gap-3 text-caption font-sans">
         {/* Column 1: Signature & Docstring */}
         <div className="flex flex-col gap-1.5 md:col-span-1 min-w-0">
-          <span className="text-micro font-mono uppercase text-text-muted">Signature & Purpose</span>
+          <span className="text-meta font-semibold text-text-muted">Signature & Purpose</span>
           <div className="bg-canvas border border-border-subtle rounded p-2 text-micro font-mono text-text-primary overflow-x-auto whitespace-pre max-h-16">
             {record.signature || `${record.kind} ${record.name}`}
           </div>
@@ -89,14 +91,14 @@ export const SymbolDossierDrawer: React.FC<SymbolDossierDrawerProps> = ({
 
         {/* Column 2: Complexity & Risk Assessment */}
         <div className="flex flex-col gap-1.5 md:col-span-1">
-          <span className="text-micro font-mono uppercase text-text-muted">Complexity & Health</span>
+          <span className="text-meta font-semibold text-text-muted">Complexity & Health</span>
           <div className="bg-canvas border border-border-subtle rounded p-2 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span
                 className={`font-mono text-base font-bold ${
-                  (record.complexity ?? 0) >= 10
+                  (record.complexity ?? 0) >= complexityThreshold
                     ? "text-status-danger-text"
-                    : (record.complexity ?? 0) >= 5
+                    : (record.complexity ?? 0) >= Math.ceil(complexityThreshold / 2)
                     ? "text-status-warning-text"
                     : "text-status-success-text"
                 }`}
@@ -104,11 +106,12 @@ export const SymbolDossierDrawer: React.FC<SymbolDossierDrawerProps> = ({
                 CC {record.complexity ?? "—"}
               </span>
               <span className="text-micro text-text-muted">
-                {(record.complexity ?? 0) >= 10
-                  ? "High branch density"
-                  : (record.complexity ?? 0) >= 5
-                  ? "Moderate branching"
-                  : "Linear flow"}
+                {(record.complexity ?? 0) >= complexityThreshold
+                  ? "Many paths through it"
+                  : (record.complexity ?? 0) >= Math.ceil(complexityThreshold / 2)
+                  ? "Some branching"
+                  : "Straightforward"}
+                {record.cognitive_complexity != null && ` · readability score ${record.cognitive_complexity}`}
               </span>
             </div>
             <div className="flex items-center gap-1">
@@ -133,7 +136,7 @@ export const SymbolDossierDrawer: React.FC<SymbolDossierDrawerProps> = ({
 
         {/* Column 3: Call Graph Fan-in / Fan-out */}
         <div className="flex flex-col gap-1.5 md:col-span-1 min-w-0">
-          <span className="text-micro font-mono uppercase text-text-muted">
+          <span className="text-meta font-semibold text-text-muted">
             Call Graph Relationships
           </span>
           <div className="flex flex-col gap-1 text-xs">
@@ -145,7 +148,7 @@ export const SymbolDossierDrawer: React.FC<SymbolDossierDrawerProps> = ({
                     <button
                       key={caller}
                       onClick={() => onFilterBySymbol(caller)}
-                      className="bg-elevated hover:bg-hover border border-border-subtle rounded px-1.5 py-0.2 text-micro font-mono text-text-primary"
+                      className="bg-elevated hover:bg-hover border border-border-subtle rounded px-1.5 py-px text-micro font-mono text-text-primary"
                       title={`Click to filter by ${caller}`}
                     >
                       @{caller}
@@ -167,7 +170,7 @@ export const SymbolDossierDrawer: React.FC<SymbolDossierDrawerProps> = ({
                     <button
                       key={callee}
                       onClick={() => onFilterBySymbol(callee)}
-                      className="bg-elevated hover:bg-hover border border-border-subtle rounded px-1.5 py-0.2 text-micro font-mono text-text-primary"
+                      className="bg-elevated hover:bg-hover border border-border-subtle rounded px-1.5 py-px text-micro font-mono text-text-primary"
                       title={`Click to filter by ${callee}`}
                     >
                       @{callee}

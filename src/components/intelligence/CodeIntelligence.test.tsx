@@ -382,7 +382,7 @@ describe("CodeIntelligenceView Component", () => {
 
     // In mockSymbols: 4 total, 3 functions (parseFile, calculateComplexity, fetchRemoteData), 1 class (AstNode)
     expect(screen.getByTestId("kpi-card-total")).toHaveTextContent("4");
-    expect(screen.getByTestId("kpi-card-total")).toHaveTextContent("3 functions • 1 classes • 0 types");
+    expect(screen.getByTestId("kpi-card-total")).toHaveTextContent("3 functions • 1 class • 0 types");
 
     // Hotspots with complexity >= 10: fetchRemoteData (12)
     expect(screen.getByTestId("kpi-card-hotspots")).toHaveTextContent("1");
@@ -451,5 +451,44 @@ describe("CodeIntelligenceView Component", () => {
     const closeBtn = screen.getByTestId("close-detail-drawer");
     fireEvent.click(closeBtn);
     expect(screen.queryByTestId("symbol-detail-drawer")).not.toBeInTheDocument();
+  });
+
+  it("aligns header and virtualized body columns on a shared grid and keeps flags single-line", () => {
+    render(<CodeIntelligenceView initialSymbols={mockSymbols} />);
+
+    const table = screen.getByTestId("symbols-table-container").querySelector("table");
+    expect(table).toBeTruthy();
+
+    const headerRow = table?.querySelector("thead tr") as HTMLElement | null;
+    const firstBodyRow = screen.getByTestId("symbol-row-0") as HTMLElement;
+
+    expect(headerRow).toBeTruthy();
+    expect(headerRow?.style.display).toBe("grid");
+    expect(firstBodyRow.style.display).toBe("grid");
+    expect(headerRow?.style.gridTemplateColumns).toBeTruthy();
+    expect(firstBodyRow.style.gridTemplateColumns).toBe(headerRow?.style.gridTemplateColumns);
+
+    // Flags cell keeps multiple badges on one horizontal row without wrapping
+    const flagsCell = firstBodyRow.querySelectorAll("td")[7];
+    expect(flagsCell?.innerHTML).toContain("truncate");
+
+    // Numeric headers & body cells align consistently on the right
+    const lineHeader = table?.querySelectorAll("thead th")[3];
+    const lineCell = firstBodyRow.querySelectorAll("td")[3];
+    expect(lineHeader?.className).toContain("justify-end");
+    expect(lineCell?.className).toContain("justify-end");
+  });
+
+  it("counts complex functions against the project threshold, not a fixed 10", () => {
+    const { unmount } = render(<CodeIntelligenceView initialSymbols={mockSymbols} complexityThreshold={5} />);
+    // parseFile (6) and fetchRemoteData (12) meet a threshold of 5.
+    expect(screen.getByTestId("kpi-card-hotspots")).toHaveTextContent(/^Complex functions2Cyclomatic/);
+    expect(screen.getByTestId("kpi-card-hotspots")).toHaveTextContent("Cyclomatic complexity of 5 or more");
+    unmount();
+
+    render(<CodeIntelligenceView initialSymbols={mockSymbols} complexityThreshold={15} />);
+    expect(screen.getByTestId("kpi-card-hotspots")).toHaveTextContent(/^Complex functions0Cyclomatic/);
+    // No symbol in the fixture has 3 or more callers.
+    expect(screen.getByTestId("kpi-card-hubs")).toHaveTextContent(/^Call hubs0Called/);
   });
 });

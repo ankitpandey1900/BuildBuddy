@@ -1,3 +1,5 @@
+//! BLAKE3 hashing, used to tell which files changed between runs.
+
 use std::fs::File;
 use std::io::{BufReader, Read, Result};
 use std::path::Path;
@@ -17,10 +19,6 @@ pub fn hash_file(path: &Path) -> Result<String> {
     }
 
     Ok(hasher.finalize().to_hex().to_string())
-}
-
-pub fn hash_bytes(data: &[u8]) -> String {
-    blake3::hash(data).to_hex().to_string()
 }
 
 #[cfg(test)]

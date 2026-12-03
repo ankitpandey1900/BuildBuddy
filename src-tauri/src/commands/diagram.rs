@@ -1,3 +1,5 @@
+//! Commands to build and export diagrams.
+
 use buildbuddy_core::diagram::export::save_export_file;
 use buildbuddy_core::diagram::{build_mermaid_diagram, DiagramType, MermaidDiagram};
 use rusqlite::{params, Connection};

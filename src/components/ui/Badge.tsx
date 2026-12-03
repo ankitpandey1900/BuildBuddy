@@ -27,7 +27,7 @@ const badgeVariants = cva(
           "bg-accent-subtle text-accent-text border-accent/30",
       },
       size: {
-        sm: "text-[10px] px-1 py-0.2 gap-1 leading-tight",
+        sm: "text-[11px] px-1.5 py-px gap-1 leading-4",
         md: "text-caption px-1.5 py-0.5 gap-1.5 leading-normal",
       },
     },

@@ -1,3 +1,5 @@
+//! Rejects filler phrases in generated documents so they read like engineering notes.
+
 use std::fmt;
 
 pub const BANNED_PHRASES: &[&str] = &[

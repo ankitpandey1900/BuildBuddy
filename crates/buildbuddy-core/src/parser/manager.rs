@@ -1,3 +1,5 @@
+//! Picks the parser for a file by extension.
+
 use std::collections::HashMap;
 use std::sync::Arc;
 

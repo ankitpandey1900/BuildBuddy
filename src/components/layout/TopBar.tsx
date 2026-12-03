@@ -58,20 +58,20 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenSettings,
 }) => {
   return (
-    <header className="h-12 bg-surface border-b border-border-default px-4 flex items-center justify-between select-none z-40 flex-shrink-0 relative w-full min-w-0">
-      {/* Left: Project Selector & Status */}
+    <header className="h-12 bg-surface border-b border-border-subtle px-3 flex items-center justify-between select-none z-40 flex-shrink-0 relative w-full min-w-0">
+      {/* Left: Project Selector & Scan Action */}
       <div className="flex items-center gap-2 relative z-50 min-w-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-hover text-text-primary text-body font-medium transition-colors duration-150 border border-transparent hover:border-border-default focus-ring cursor-pointer max-w-[280px] group"
+              className="flex items-center gap-2 h-8 px-2.5 rounded-md hover:bg-hover text-text-primary text-body font-semibold transition-colors duration-150 focus-ring cursor-pointer max-w-[260px] group"
             >
-              <Folder className="w-[18px] h-[18px] text-text-muted group-hover:text-text-primary flex-shrink-0 transition-colors" strokeWidth={2} />
+              <Folder className="w-4 h-4 text-text-muted group-hover:text-text-primary flex-shrink-0 transition-colors" strokeWidth={1.8} />
               <span className="truncate">
-                {currentProject ? currentProject.name : "Select Project..."}
+                {currentProject ? currentProject.name : "Open a project"}
               </span>
-              <ChevronDown className="w-4 h-4 text-text-muted flex-shrink-0" />
+              <ChevronDown className="w-3.5 h-3.5 text-text-muted flex-shrink-0" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-80 p-1.5">
@@ -80,7 +80,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               className="flex items-center gap-2 px-2.5 py-2 cursor-pointer"
             >
               <FolderOpen className="w-4 h-4 text-text-muted shrink-0" />
-              <span className="font-medium text-xs">Open Project Folder...</span>
+              <span className="text-body">Open Project Folder…</span>
             </DropdownMenuItem>
             {currentProject && onCloseProject && (
               <DropdownMenuItem
@@ -88,15 +88,15 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className="flex items-center gap-2 px-2.5 py-2 cursor-pointer"
               >
                 <LogOut className="w-4 h-4 text-text-muted shrink-0" />
-                <span className="font-medium text-xs">Close Project</span>
+                <span className="text-body">Close Project</span>
               </DropdownMenuItem>
             )}
 
             {recentProjects.length > 0 && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-text-muted">
-                  Recent Workspaces
+                <DropdownMenuLabel className="text-meta font-semibold text-text-muted">
+                  Recent projects
                 </DropdownMenuLabel>
                 <div className="max-h-56 overflow-y-auto space-y-0.5">
                   {recentProjects.map((p) => (
@@ -135,16 +135,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Calm Offline Indicator */}
-        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-elevated/80 border border-border-subtle text-meta text-text-muted">
-          <span className="w-1.5 h-1.5 rounded-full bg-status-success-text" />
-          <span>Offline</span>
-        </div>
-
         {/* Scan / Analysis Status */}
         {isScanning ? (
-          <div className="flex items-center gap-2 px-2.5 py-1 bg-elevated border border-border-default rounded-md text-caption text-text-primary font-sans animate-in fade-in duration-150">
-            <RefreshCw className="w-3 h-3 animate-spin flex-shrink-0 text-status-success-text" />
+          <div className="flex items-center gap-2 h-7 px-2.5 bg-elevated rounded-full text-meta text-text-primary font-sans">
+            <RefreshCw className="w-3 h-3 animate-spin flex-shrink-0 text-accent-text" />
             <span className="truncate max-w-[180px]">
               {scanProgress?.stage === "parsing"
                 ? `Parsing (${scanProgress.files_scanned} files)`
@@ -176,15 +170,15 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Middle: Command Palette Quick Trigger */}
-      <div className="flex-1 max-w-md mx-2 sm:mx-6 min-w-0">
+      <div className="flex-1 max-w-sm mx-2 sm:mx-6 min-w-0">
         <button
           onClick={onOpenCommandPalette}
           data-testid="topbar-search-trigger"
-          className="w-full h-8 px-3 flex items-center justify-between bg-elevated/70 border border-border-default rounded-md text-body text-text-muted hover:border-border-strong hover:bg-elevated transition-colors duration-150 focus-ring cursor-pointer min-w-0"
+          className="w-full h-8 px-3 flex items-center justify-between bg-elevated rounded-md text-body text-text-muted hover:bg-active transition-colors duration-150 focus-ring cursor-pointer min-w-0"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Search className="w-4 h-4 flex-shrink-0" />
-            <span className="text-text-secondary text-body truncate">Search files, commands...</span>
+            <Search className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">Search</span>
           </div>
           <Kbd className="flex-shrink-0">Ctrl+K</Kbd>
         </button>
@@ -196,7 +190,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             onClick={onOpenSettings}
             aria-label="Project settings"
-            className="w-8 h-8 flex items-center justify-center rounded-sm hover:bg-hover text-text-muted hover:text-text-primary transition-colors duration-150 focus-ring cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-hover text-text-muted hover:text-text-primary transition-colors duration-150 focus-ring cursor-pointer"
             title="Project analysis settings"
           >
             <Settings className="w-4 h-4" />
@@ -205,7 +199,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           onClick={onToggleTheme}
           aria-label="Toggle theme"
-          className="w-8 h-8 flex items-center justify-center rounded-sm hover:bg-hover text-text-muted hover:text-text-primary transition-colors duration-150 focus-ring cursor-pointer"
+          className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-hover text-text-muted hover:text-text-primary transition-colors duration-150 focus-ring cursor-pointer"
           title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
         >
           {theme === "dark" ? (

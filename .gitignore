@@ -45,3 +45,7 @@ src-tauri/gen/schemas/
 # Local tooling and generated launch video
 .claude/
 brag-output/
+
+# Updater signing keys (private key goes in GitHub secrets, never in git)
+*.key
+*.key.pub

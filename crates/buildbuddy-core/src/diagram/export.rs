@@ -1,3 +1,5 @@
+//! Writes exported diagrams to disk, refusing any path inside the analyzed project.
+
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 

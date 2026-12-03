@@ -1,3 +1,7 @@
+/**
+ * State for the open project: files, the selected file and symbol, running scans and recent projects.
+ * It also listens for scan progress and file-change events from the shell.
+ */
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { FileContentDto, FileRecord, Project, ScanCompletePayload, ScanProgressPayload, SymbolRecord } from "@/types/ipc";
 import {

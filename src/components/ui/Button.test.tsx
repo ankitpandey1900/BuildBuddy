@@ -12,8 +12,8 @@ describe("Button UI Primitive", () => {
   it("renders primary variant correctly", () => {
     render(<Button variant="primary">Primary Action</Button>);
     const button = screen.getByRole("button", { name: "Primary Action" });
-    expect(button.className).toContain("bg-neutral-900");
-    expect(button.className).toContain("text-white");
+    expect(button.className).toContain("bg-accent-default");
+    expect(button.className).toContain("text-accent-contrast");
   });
 
   it("renders secondary variant correctly", () => {

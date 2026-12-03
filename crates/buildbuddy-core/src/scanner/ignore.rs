@@ -1,5 +1,35 @@
+//! Ignore rules: .gitignore, .buildbuddyignore, built-in defaults (node_modules, build output,
+//! lockfiles, .env) and test/fixture detection.
+
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use std::path::Path;
+
+/// Returns true when any directory segment of `path` matches `segment` (case-insensitive).
+pub fn has_dir_segment(path: &str, segment: &str) -> bool {
+    let normalized = path.replace('\\', "/").to_ascii_lowercase();
+    let trimmed = normalized.trim_start_matches("./").trim_start_matches('/');
+    let Some((dir_part, _)) = trimmed.rsplit_once('/') else {
+        return false;
+    };
+    let seg = segment.to_ascii_lowercase();
+    dir_part.split('/').any(|part| part == seg)
+}
+
+/// Returns true for test or fixture source paths (`fixtures/`, `__tests__/`, `__mocks__/`, `*.test.*`, `*.spec.*`).
+pub fn is_test_or_fixture_path(path: &str) -> bool {
+    let normalized = path.replace('\\', "/").to_ascii_lowercase();
+    let trimmed = normalized.trim_start_matches("./").trim_start_matches('/');
+    let file_name = trimmed.rsplit('/').next().unwrap_or(trimmed);
+    let in_special_dir = trimmed
+        .rsplit_once('/')
+        .map(|(dir_part, _)| {
+            dir_part
+                .split('/')
+                .any(|part| matches!(part, "fixtures" | "__tests__" | "__mocks__"))
+        })
+        .unwrap_or(false);
+    in_special_dir || file_name.contains(".test.") || file_name.contains(".spec.")
+}
 
 pub struct IgnoreFilter {
     matcher: Gitignore,
@@ -175,6 +205,19 @@ mod tests {
         assert!(filter.is_ignored(dir.path().join("custom_ignored_dir").as_path(), true));
         assert!(filter.is_ignored(dir.path().join("key.secret").as_path(), false));
         assert!(!filter.is_ignored(dir.path().join("key.public").as_path(), false));
+    }
+
+    #[test]
+    fn test_has_dir_segment_and_test_fixture_paths() {
+        assert!(has_dir_segment("fixtures/arch-fastapi/routes.py", "fixtures"));
+        assert!(has_dir_segment("nested/fixtures/sample.ts", "fixtures"));
+        assert!(!has_dir_segment("src/fixtures.ts", "fixtures"));
+        assert!(!has_dir_segment("package.json", "fixtures"));
+
+        assert!(is_test_or_fixture_path("fixtures/arch-fastapi/api/routes.py"));
+        assert!(is_test_or_fixture_path("__tests__/app.ts"));
+        assert!(is_test_or_fixture_path("src/utils/foo.spec.tsx"));
+        assert!(!is_test_or_fixture_path("src/fixtures_helper.ts"));
     }
 }
 

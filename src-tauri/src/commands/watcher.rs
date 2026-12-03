@@ -1,3 +1,5 @@
+//! Watches the open project and tells the UI when files change, so it can re-analyze.
+
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;

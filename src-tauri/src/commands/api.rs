@@ -1,3 +1,5 @@
+//! Commands for HTTP routes.
+
 use tauri::State;
 
 use crate::core::store::api::{ApiStore, StoredApiEndpoint};

@@ -1,3 +1,5 @@
+//! Saves and reads frameworks, entry points and modules.
+
 use rusqlite::{params, Connection, Result};
 use crate::arch::model::{
     AnalysisCompletionDto, ArchitectureModel, Confidence, DeclaredFramework, EntryPoint, EvidenceItem,
@@ -328,24 +330,6 @@ impl ArchStore {
             list.push(r?);
         }
         Ok(list)
-    }
-
-    pub fn get_architecture_model(conn: &Connection, project_id: i64) -> Result<Option<ArchitectureModel>> {
-        let mut stmt = conn.prepare(
-            "SELECT model_json FROM diagrams WHERE project_id = ?1 AND diagram_type = 'architecture' ORDER BY id DESC LIMIT 1",
-        )?;
-        let mut rows = stmt.query(params![project_id])?;
-        if let Some(row) = rows.next()? {
-            let json_str: String = row.get(0)?;
-            let model: ArchitectureModel = serde_json::from_str(&json_str).unwrap_or(ArchitectureModel {
-                nodes: Vec::new(),
-                edges: Vec::new(),
-                groups: Vec::new(),
-            });
-            Ok(Some(model))
-        } else {
-            Ok(None)
-        }
     }
 
     pub fn get_overview_data(conn: &Connection, project_id: i64) -> Result<OverviewDataDto> {

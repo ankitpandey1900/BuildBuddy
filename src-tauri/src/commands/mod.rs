@@ -1,3 +1,5 @@
+//! IPC commands the React UI calls. Each mirrors a wrapper in src/lib/tauri.ts.
+
 pub mod arch;
 pub mod api;
 pub mod database;

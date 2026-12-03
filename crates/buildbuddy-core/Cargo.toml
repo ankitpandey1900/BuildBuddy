@@ -1,6 +1,6 @@
 [package]
 name = "buildbuddy-core"
-version = "1.0.2"
+version = "1.1.0"
 edition = "2021"
 description = "Offline static analysis engine for BuildBuddy"
 license = "MIT"

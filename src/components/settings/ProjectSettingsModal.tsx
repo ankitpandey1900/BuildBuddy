@@ -38,6 +38,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   const [ignoreText, setIgnoreText] = useState("");
   const [threshold, setThreshold] = useState("10");
   const [autoRescan, setAutoRescan] = useState(true);
+  const [vulnDbPath, setVulnDbPath] = useState("");
   const [dismissed, setDismissed] = useState<DismissedFindingRecord[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -47,6 +48,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
     setIgnoreText(parsed.ignore_patterns.join("\n"));
     setThreshold(String(parsed.complexity_threshold));
     setAutoRescan(parsed.auto_rescan);
+    setVulnDbPath(typeof parsed.vulnerability_db_path === "string" ? parsed.vulnerability_db_path : "");
     setDismissed(parsed.dismissed_findings);
     setSaving(false);
   }, [isOpen, project]);
@@ -70,6 +72,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
       complexity_threshold,
       dismissed_findings: dismissed,
       auto_rescan: autoRescan,
+      vulnerability_db_path: vulnDbPath.trim() || undefined,
     });
   };
 
@@ -115,7 +118,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
             >
               Custom Ignore Patterns
             </label>
-            <p className="text-[11px] text-text-muted mb-2">
+            <p className="text-caption text-text-muted mb-2">
               One gitignore-style path or glob per line (applied in addition to <code className="font-mono">.gitignore</code> and <code className="font-mono">.buildbuddyignore</code>).
             </p>
             <Textarea
@@ -136,7 +139,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
             >
               Complexity Hotspot Threshold (Cyclomatic Complexity)
             </label>
-            <p className="text-[11px] text-text-muted mb-2">
+            <p className="text-caption text-text-muted mb-2">
               Functions with cyclomatic complexity at or above this threshold are flagged (High severity starts at threshold + 5; valid range 3–50).
             </p>
             <div className="w-32">
@@ -164,10 +167,46 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
               <span className="block text-caption font-semibold text-text-primary">
                 Re-analyze automatically when files change
               </span>
-              <span className="block text-[11px] text-text-muted">
+              <span className="block text-caption text-text-muted">
                 Waits until edits stop for a moment, then updates only what changed. Ignored folders are not watched.
               </span>
             </label>
+          </div>
+
+          {/* Offline vulnerability database */}
+          <div>
+            <label htmlFor="settings-vuln-db" className="block text-caption font-semibold text-text-primary mb-1">
+              Vulnerability database folder
+            </label>
+            <p className="text-caption text-text-muted mb-2">
+              Lockfile versions (npm, Yarn, Cargo, Poetry, uv, Pipfile, Go, pinned requirements) are checked against OSV advisories in
+              this folder. Download an ecosystem archive from osv.dev (for example npm/all.zip) and extract it here. Nothing is sent
+              over the network. Leave empty to turn the check off.
+            </p>
+            <div className="flex items-center gap-2">
+              <Input
+                id="settings-vuln-db"
+                placeholder="Not set: dependency check is off"
+                value={vulnDbPath}
+                onChange={(e) => setVulnDbPath(e.target.value)}
+                className="font-mono bg-canvas"
+              />
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={async () => {
+                  try {
+                    const { open } = await import("@tauri-apps/plugin-dialog");
+                    const picked = await open({ directory: true, multiple: false, title: "Choose OSV database folder" });
+                    if (typeof picked === "string") setVulnDbPath(picked);
+                  } catch {
+                    // Folder picker is unavailable outside the desktop app; the path can still be typed.
+                  }
+                }}
+              >
+                Choose…
+              </Button>
+            </div>
           </div>
 
           {/* Dismissed Findings */}
@@ -180,7 +219,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setDismissed([])}
-                  className="text-[11px] text-text-muted hover:text-text-primary underline cursor-pointer"
+                  className="text-caption text-text-muted hover:text-text-primary underline cursor-pointer"
                 >
                   Restore all
                 </button>
@@ -199,7 +238,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
                   >
                     <div className="min-w-0">
                       <div className="font-medium text-text-primary truncate">{item.title}</div>
-                      <div className="text-[11px] text-text-muted font-mono truncate">
+                      <div className="text-caption text-text-muted font-mono truncate">
                         {item.file_path || "Repository"} • {item.reason}
                       </div>
                     </div>

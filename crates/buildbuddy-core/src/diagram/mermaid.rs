@@ -1,13 +1,18 @@
+//! Builds the Mermaid diagrams (files, modules, architecture, classes, calls, tables). Large graphs
+//! are trimmed to the most connected nodes so they stay readable; the note says what was left out.
+
 use rusqlite::{params, Connection, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-const MAX_FLOWCHART_NODES: usize = 80;
-const MAX_FLOWCHART_EDGES: usize = 250;
-const MAX_CLASS_NODES: usize = 60;
-const MAX_CLASS_EDGES: usize = 150;
-const MAX_ER_TABLES: usize = 60;
-const MAX_ER_EDGES: usize = 150;
+// Sized to stay readable on one screen; the most-connected elements are kept and the rest
+// are counted in the "Simplified" note. The Dependencies and Database views list everything.
+const MAX_FLOWCHART_NODES: usize = 30;
+const MAX_FLOWCHART_EDGES: usize = 60;
+const MAX_CLASS_NODES: usize = 20;
+const MAX_CLASS_EDGES: usize = 40;
+const MAX_ER_TABLES: usize = 20;
+const MAX_ER_EDGES: usize = 40;
 const ORPHAN_PRUNE_THRESHOLD: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

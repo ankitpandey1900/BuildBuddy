@@ -1,3 +1,5 @@
+//! Commands to open, list, remove and configure projects.
+
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;

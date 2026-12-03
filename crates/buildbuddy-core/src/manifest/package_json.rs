@@ -1,3 +1,5 @@
+//! Reads dependencies, devDependencies and peers from package.json.
+
 use super::{DependencyType, ManifestDependency};
 use serde_json::Value;
 

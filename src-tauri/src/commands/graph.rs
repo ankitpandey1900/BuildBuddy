@@ -1,3 +1,5 @@
+//! Commands for findings, imports, packages, file details, changes, git status and the vulnerability check.
+
 use std::path::Path;
 use tauri::State;
 
@@ -50,6 +52,15 @@ pub async fn get_findings(
 ) -> Result<Vec<crate::core::store::graph::StoredFinding>, String> {
     let conn = state.conn().map_err(|e| e.to_string())?;
     GraphStore::get_findings(&conn, project_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn get_vulnerability_scan_status(
+    state: State<'_, AppState>,
+    project_id: i64,
+) -> Result<Option<crate::core::vuln::VulnScanStatus>, String> {
+    let conn = state.conn().map_err(|e| e.to_string())?;
+    GraphStore::get_latest_vuln_scan(&conn, project_id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

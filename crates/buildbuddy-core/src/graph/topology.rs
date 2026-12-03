@@ -1,3 +1,5 @@
+//! Finds import cycles (strongly connected groups of files).
+
 use std::collections::{HashMap, HashSet};
 
 use super::model::{CircularDependencyCycle, ImportEdge, ResolutionStatus};

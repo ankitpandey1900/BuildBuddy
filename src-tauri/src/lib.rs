@@ -1,3 +1,5 @@
+//! The desktop shell: opens the database, registers the commands and plugins, and starts the app.
+
 pub mod commands;
 pub mod core;
 
@@ -50,6 +52,8 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::project::select_and_open_project,
@@ -68,6 +72,7 @@ pub fn run() {
             commands::explorer::get_symbol_detail,
             commands::explorer::get_class_detail,
             commands::graph::get_findings,
+            commands::graph::get_vulnerability_scan_status,
             commands::graph::get_dependencies_overview,
             commands::graph::get_import_edges,
             commands::graph::get_circular_dependencies,

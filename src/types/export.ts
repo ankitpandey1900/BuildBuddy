@@ -1,13 +1,3 @@
-export type ExportFormat = "svg" | "png" | "pdf" | "mermaid";
-
-export interface ExportOptions {
-  format: ExportFormat;
-  scale?: number; // 2x or 3x for PNG high resolution
-  theme?: "dark" | "light";
-  direction?: "TD" | "LR";
-  targetPath?: string;
-}
-
 export interface PathValidationResult {
   valid: boolean;
   error?: string;

@@ -1,3 +1,5 @@
+//! Walks Python function bodies for calls, branches, loops, error handling and side effects.
+
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
@@ -247,6 +249,9 @@ impl<'a> PythonAstAnalyzer<'a> {
         }
 
         let cyclomatic_complexity = 1 + branch_count + loop_count;
+        let cognitive_complexity = body
+            .map(|b| crate::parser::cognitive::cognitive_complexity(b, self.source, crate::parser::cognitive::Lang::Python))
+            .unwrap_or(0);
 
         let mut callees: Vec<String> = callees_set.into_iter().collect();
         callees.sort();
@@ -267,6 +272,7 @@ impl<'a> PythonAstAnalyzer<'a> {
                 branch_count,
                 loop_count,
                 cyclomatic_complexity,
+                cognitive_complexity,
                 has_error_handling,
                 side_effects,
             },

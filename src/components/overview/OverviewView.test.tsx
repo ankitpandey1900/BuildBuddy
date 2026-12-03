@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { OverviewView } from "./OverviewView";
+import { buildOverviewMarkdown } from "./overviewSummary";
 import type { OverviewDataDto, Project } from "@/types/ipc";
 
 const mockProject: Project = {
@@ -157,9 +158,9 @@ describe("OverviewView Component", () => {
       />
     );
 
-    expect(screen.getByText("No Project Loaded")).toBeInTheDocument();
+    expect(screen.getByText("No project open")).toBeInTheDocument();
     expect(
-      screen.getByText(/Open a project workspace to inspect repository architecture/i)
+      screen.getByText(/Open a project folder to see its languages/i)
     ).toBeInTheDocument();
 
     const openBtn = screen.getByRole("button", { name: /Open Project Folder/i });
@@ -342,9 +343,9 @@ describe("OverviewView Component", () => {
       />
     );
 
-    expect(screen.getByText(/Scan Time: 2\.15s/)).toBeInTheDocument();
-    expect(screen.getByText(/Parsed: 39\/42 files/)).toBeInTheDocument();
-    expect(screen.getByText("completed")).toBeInTheDocument();
+    expect(screen.getByText(/Scan time 2\.15s/)).toBeInTheDocument();
+    expect(screen.getByText(/39 of 42 files parsed/)).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("renders declared-only frameworks in a separate section", () => {
@@ -358,7 +359,7 @@ describe("OverviewView Component", () => {
 
     expect(screen.getByTestId("declared-only-section")).toBeInTheDocument();
     expect(screen.getByTestId("declared-framework-vue")).toBeInTheDocument();
-    expect(screen.getByText("Declared in Manifest (No Import Usage Detected)")).toBeInTheDocument();
+    expect(screen.getByText(/Declared in a manifest but never imported/)).toBeInTheDocument();
   });
 
   it("confirms no composite health score exists anywhere in Overview UI", () => {
@@ -398,5 +399,56 @@ describe("OverviewView Component", () => {
     expect(screen.queryByText(/\\\\\?\\/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Re-analyze" }));
     expect(onReanalyze).toHaveBeenCalledTimes(1);
+  });
+
+  it("links to the other screens and keeps the AST language scope note", () => {
+    const handleNavigate = vi.fn();
+    render(
+      <OverviewView
+        currentProject={mockProject}
+        initialData={mockOverviewData}
+        onNavigateToView={handleNavigate}
+      />
+    );
+
+    expect(screen.getByText(/AST symbols cover TS\/JS, Python, and Go/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /API endpoints/i }));
+    expect(handleNavigate).toHaveBeenCalledWith("apis");
+    fireEvent.click(screen.getByRole("button", { name: /Database tables/i }));
+    expect(handleNavigate).toHaveBeenCalledWith("database");
+    fireEvent.click(screen.getByRole("button", { name: "Open Architecture" }));
+    expect(handleNavigate).toHaveBeenCalledWith("architecture");
+  });
+
+  it("renders language and layer bars and flags an unfinished analysis", () => {
+    render(
+      <OverviewView
+        currentProject={mockProject}
+        initialData={{ ...mockOverviewData, completion: { ...mockOverviewData.completion!, status: "failed" } }}
+        onNavigateToView={vi.fn()}
+        onReanalyze={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("img", { name: "Language distribution bar" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Architecture layer distribution")).toBeInTheDocument();
+    expect(screen.getByTestId("entry-points-table")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/did not finish/);
+    expect(screen.getByRole("button", { name: "Run again" })).toBeInTheDocument();
+  });
+
+  it("formats deterministic Markdown overview brief with buildOverviewMarkdown", () => {
+    const md = buildOverviewMarkdown({
+      ...mockOverviewData,
+      root_path: "\\\\?\\D:\\repo\\demo",
+    });
+
+    expect(md).toContain("# BuildBuddy-Demo");
+    expect(md).toContain("`D:\\repo\\demo`");
+    expect(md).toContain("## Languages");
+    expect(md).toContain("**TypeScript**: 25 files (3,200 lines, 65.5%)");
+    expect(md).toContain("## Detected Frameworks");
+    expect(md).toContain("## Entry Points");
+    expect(md).toContain("src/server/index.ts:10");
   });
 });

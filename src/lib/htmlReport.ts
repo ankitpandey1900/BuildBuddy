@@ -77,8 +77,8 @@ export function buildHtmlReport(input: HtmlReportInput): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(overview.project_name)} - BuildBuddy report</title>
 <style>
-  :root { --fg:#111827; --muted:#6b7280; --line:#e5e7eb; --bg:#ffffff; --soft:#f9fafb; }
-  @media (prefers-color-scheme: dark) { :root { --fg:#e5e7eb; --muted:#9ca3af; --line:#30363d; --bg:#0d1117; --soft:#161b22; } }
+  :root { --fg:#18181b; --muted:#6b6b73; --line:#e6e6e2; --bg:#ffffff; --soft:#f6f6f4; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#f2f2f3; --muted:#a6a8b1; --line:#2b2d33; --bg:#0d0e10; --soft:#141518; } }
   body { font-family: -apple-system, "Segoe UI", Inter, sans-serif; color: var(--fg); background: var(--bg); max-width: 1000px; margin: 32px auto; padding: 0 20px; line-height: 1.5; font-size: 14px; }
   h1 { margin: 0 0 4px; font-size: 24px; } h2 { margin: 32px 0 8px; font-size: 17px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
   .muted { color: var(--muted); } .mono { font-family: ui-monospace, Consolas, monospace; }

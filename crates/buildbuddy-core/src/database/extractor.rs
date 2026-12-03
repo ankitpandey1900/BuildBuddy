@@ -1,3 +1,6 @@
+//! Reads tables, columns and keys from `.sql` CREATE TABLE statements and `.prisma` models.
+//! Nothing is inferred from query strings.
+
 use super::{DatabaseEngine, DatabaseField, DatabaseSchema};
 
 pub struct DatabaseExtractor;

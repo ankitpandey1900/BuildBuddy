@@ -1,3 +1,5 @@
+//! Architecture decision records: reads docs/DECISIONS.md if the project has one, otherwise offers a template.
+
 use std::fs;
 use std::path::Path;
 use rusqlite::{params, Connection, Result};

@@ -1,3 +1,5 @@
+//! Technical debt report: complex functions, import cycles and dead or unreliable code.
+
 use rusqlite::{params, Connection, Result};
 
 use crate::docs::model::{drop_secret_sentences, DocumentSection, DocumentType, GeneratedDocument};
@@ -188,7 +190,13 @@ impl TechDebtReportGenerator {
         let mut text = String::from("### Maintenance & Reliability Risks\n\n");
 
         let mut stmt = conn.prepare(
-            "SELECT f.category, f.title, f.description, f.severity, COALESCE(se.file_path, 'unknown'), COALESCE(se.start_line, 0)
+            "SELECT CASE json_extract(f.metadata_json, '$.rule')
+                        WHEN 'unused_export' THEN 'Unused export'
+                        WHEN 'unreachable_after_terminator' THEN 'Unreachable code'
+                        WHEN 'missing_error_handling' THEN 'Missing error handling'
+                        WHEN 'unreachable_file' THEN 'File not reached from an entry point'
+                        ELSE f.category END,
+                    f.title, f.description, f.severity, COALESCE(se.file_path, 'unknown'), COALESCE(se.start_line, 0)
              FROM active_findings f
              LEFT JOIN source_evidence se ON f.source_evidence_id = se.id
              WHERE f.project_id = ?1 AND f.category = 'dead_code'
@@ -209,7 +217,7 @@ impl TechDebtReportGenerator {
         let findings: Vec<_> = rows.collect::<Result<Vec<_>>>()?;
 
         if findings.is_empty() {
-            text.push_str("No dead code, unhandled asynchronous calls, or missing test suites detected.\n");
+            text.push_str("No unused exports, unreachable code, unused files, or unhandled asynchronous calls detected.\n");
         } else {
             text.push_str("| Category | Severity | Title | File Location | Line |\n");
             text.push_str("|---|---|---|---|---|\n");

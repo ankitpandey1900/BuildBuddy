@@ -1,5 +1,8 @@
+//! Tree-sitter parsing for TypeScript/JavaScript, Python and Go.
+
 pub mod ast_py;
 pub mod ast_ts;
+pub mod cognitive;
 pub mod go;
 pub mod manager;
 pub mod python;

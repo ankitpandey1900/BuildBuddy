@@ -1,3 +1,6 @@
+//! Framework detection. A framework only counts as used when a manifest declares it and the code
+//! imports it; declared-but-unused ones are reported separately.
+
 use crate::arch::model::{Confidence, DeclaredFramework, EvidenceItem, FrameworkDetection};
 use crate::manifest::ManifestDependency;
 use crate::parser::FileParseResult;

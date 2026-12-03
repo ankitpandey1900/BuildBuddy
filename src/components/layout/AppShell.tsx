@@ -1,3 +1,7 @@
+/**
+ * The window frame: top bar, sidebar, main area, inspector and status bar, plus app-wide
+ * keyboard shortcuts (sidebar, inspector, palette, zoom, screen switching).
+ */
 import React, { useState, useEffect } from "react";
 import { TopBar } from "./TopBar";
 import { NavRail } from "./NavRail";
@@ -7,6 +11,8 @@ import { PipelineProgress } from "@/components/pipeline/PipelineProgress";
 import { ShortcutsDialog, VIEW_SHORTCUTS, isTypingTarget } from "./ShortcutsDialog";
 import type { FileRecord, Project, ScanProgressPayload, SymbolRecord, ViewType } from "@/types/ipc";
 import type { SelectedDiagramElement } from "@/types/diagram";
+import { usePersistentState } from "@/lib/usePersistentState";
+import { DEFAULT_ZOOM, ZOOM_STORAGE_KEY, applyZoom, isZoomLevel, stepZoom } from "@/lib/zoom";
 
 export interface AppShellProps {
   currentProject: Project | null;
@@ -71,6 +77,11 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const [isNavCollapsed, setIsNavCollapsed] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [zoom, setZoom] = usePersistentState(ZOOM_STORAGE_KEY, DEFAULT_ZOOM, isZoomLevel);
+
+  useEffect(() => {
+    void applyZoom(zoom);
+  }, [zoom]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -79,6 +90,24 @@ export const AppShell: React.FC<AppShellProps> = ({
         e.preventDefault();
         setShortcutsOpen(true);
         return;
+      }
+      // Zoom with Cmd/Ctrl + "+" / "-" / "0" ("=" is the unshifted "+" key)
+      if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+        if (e.key === "=" || e.key === "+") {
+          e.preventDefault();
+          setZoom((z) => stepZoom(z, 1));
+          return;
+        }
+        if (e.key === "-" || e.key === "_") {
+          e.preventDefault();
+          setZoom((z) => stepZoom(z, -1));
+          return;
+        }
+        if (e.key === "0") {
+          e.preventDefault();
+          setZoom(DEFAULT_ZOOM);
+          return;
+        }
       }
       // Toggle nav sidebar with Cmd/Ctrl + B
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
@@ -110,7 +139,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentProject, onSelectView, onToggleInspector, onOpenFolder, onOpenCommandPalette]);
+  }, [currentProject, onSelectView, onToggleInspector, onOpenFolder, onOpenCommandPalette, setZoom]);
 
   return (
     <div className="h-screen w-full flex flex-col bg-canvas text-text-primary overflow-hidden font-sans">
@@ -153,31 +182,50 @@ export const AppShell: React.FC<AppShellProps> = ({
           onSelectView={onSelectView}
           isCollapsed={isNavCollapsed}
           onToggleCollapse={() => setIsNavCollapsed((prev) => !prev)}
+          badges={
+            currentProject && files.length > 0
+              ? {
+                  explorer: {
+                    count: files.length,
+                    title: `${files.length.toLocaleString()} indexed workspace files`,
+                  },
+                }
+              : undefined
+          }
         />
 
         <main className="flex-1 min-w-0 flex overflow-hidden bg-canvas">
           {children}
         </main>
 
-        <InspectorPanel
-          isOpen={inspectorOpen}
-          onToggle={onToggleInspector}
-          width={inspectorWidth}
-          onResize={onResizeInspector}
-          selectedFile={selectedFile}
-          selectedSymbol={selectedSymbol}
-          selectedDiagramElement={selectedDiagramElement}
-          onClearDiagramElement={onClearDiagramElement}
-          onSelectSymbol={onSelectSymbol}
-          onNavigateToSource={onNavigateToSource}
-          onTriggerScan={onTriggerScan}
-        />
+        {(inspectorOpen ||
+          activeView === "explorer" ||
+          activeView === "architecture" ||
+          activeView === "intelligence") && (
+          <InspectorPanel
+            isOpen={inspectorOpen}
+            onToggle={onToggleInspector}
+            width={inspectorWidth}
+            onResize={onResizeInspector}
+            selectedFile={selectedFile}
+            selectedSymbol={selectedSymbol}
+            selectedDiagramElement={selectedDiagramElement}
+            onClearDiagramElement={onClearDiagramElement}
+            onSelectSymbol={onSelectSymbol}
+            onNavigateToSource={onNavigateToSource}
+            onTriggerScan={onTriggerScan}
+          />
+        )}
       </div>
 
       <StatusBar
         currentProject={currentProject}
         files={files}
         isScanning={isScanning}
+        zoom={zoom}
+        onZoomIn={() => setZoom((z) => stepZoom(z, 1))}
+        onZoomOut={() => setZoom((z) => stepZoom(z, -1))}
+        onZoomReset={() => setZoom(DEFAULT_ZOOM)}
       />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>

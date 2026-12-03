@@ -1,3 +1,5 @@
+//! Plain data types the parsers produce.
+
 pub mod model;
 
 pub use model::{

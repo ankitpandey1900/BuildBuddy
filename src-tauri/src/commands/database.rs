@@ -1,3 +1,5 @@
+//! Commands for database tables.
+
 use tauri::State;
 use crate::{AppState, core::store::database::{DatabaseStore, StoredDatabaseTable}};
 #[tauri::command]

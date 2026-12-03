@@ -1,3 +1,5 @@
+//! Commands to generate, edit, version and export documents.
+
 use buildbuddy_core::diagram::export::save_export_file;
 use buildbuddy_core::docs::model::{DocumentType, GeneratedDocument};
 use buildbuddy_core::docs::store::{DocStore, StoredDocumentRevision};

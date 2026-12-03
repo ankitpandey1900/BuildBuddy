@@ -1,3 +1,5 @@
+//! Read-only folder walk. Skips symlinks that leave the project and files over the size limit.
+
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;

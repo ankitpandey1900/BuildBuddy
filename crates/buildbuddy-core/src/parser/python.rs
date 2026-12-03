@@ -1,3 +1,5 @@
+//! Python adapter: symbols, imports, exports and docstrings.
+
 use tree_sitter::{Node, Parser};
 
 use crate::parser::traits::{FileParseResult, LanguageAdapter, ParseError, ParseStatus, ParserLimits};

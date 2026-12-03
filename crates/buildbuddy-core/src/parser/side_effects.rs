@@ -1,3 +1,5 @@
+//! Spots network, file and database calls inside a function.
+
 use crate::symbols::model::SideEffectMarker;
 
 /// Explicit pattern lists for static side-effect marker detection.

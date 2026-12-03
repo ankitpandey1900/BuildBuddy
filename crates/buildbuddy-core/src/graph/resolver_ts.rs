@@ -1,3 +1,5 @@
+//! TypeScript/JavaScript import resolution: relative paths, index files, extensions and tsconfig aliases.
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use serde_json::Value;

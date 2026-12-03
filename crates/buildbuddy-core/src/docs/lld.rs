@@ -1,3 +1,5 @@
+//! Low-level design document: modules, files, functions and classes from the symbol index.
+
 use rusqlite::{params, Connection, Result};
 
 use crate::docs::model::{drop_secret_sentences, DocumentSection, DocumentType, GeneratedDocument};

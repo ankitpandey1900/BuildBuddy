@@ -1,3 +1,6 @@
+//! The analysis engine behind BuildBuddy. No UI, no network: give it a folder and a SQLite
+//! connection and it builds the index. `pipeline` is the entry point; docs/ARCHITECTURE.md has the map.
+
 pub mod scanner;
 pub mod store;
 pub mod parser;
@@ -12,6 +15,8 @@ pub mod pipeline;
 pub mod api;
 pub mod database;
 pub mod health;
+pub mod vuln;
+pub mod explain;
 
 pub fn verify_tree_sitter_compatibility() -> bool {
     let mut parser = tree_sitter::Parser::new();

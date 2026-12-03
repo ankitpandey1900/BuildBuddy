@@ -1,3 +1,5 @@
+//! Packages declared in a manifest that no file imports. Build tools are skipped on purpose.
+
 use std::collections::HashSet;
 
 use crate::manifest::{DependencyType, ManifestDependency};
@@ -36,6 +38,9 @@ impl UnusedDependencyDetector {
         let mut findings = Vec::new();
 
         for dep in manifest_deps {
+            if crate::scanner::ignore::is_test_or_fixture_path(&dep.source_file) {
+                continue;
+            }
             if is_go_mod(&dep.source_file) {
                 // Indirect requirements exist for other modules, not for this code to import.
                 if dep.dep_type == DependencyType::Optional {
@@ -198,5 +203,29 @@ mod tests {
         let vitest = unused.iter().find(|u| u.package_name == "vitest").unwrap();
         assert_eq!(vitest.dep_type, DependencyType::Dev);
         assert!(vitest.is_likely_tooling);
+    }
+
+    #[test]
+    fn skips_fixture_subproject_manifests_while_keeping_root_manifest() {
+        let manifest = vec![
+            ManifestDependency {
+                name: "uvicorn".to_string(),
+                version_spec: Some("0.30.0".to_string()),
+                dep_type: DependencyType::Direct,
+                source_file: "fixtures/arch-fastapi/requirements.txt".to_string(),
+                line_number: Some(1),
+            },
+            ManifestDependency {
+                name: "unused-real".to_string(),
+                version_spec: Some("^1.0.0".to_string()),
+                dep_type: DependencyType::Direct,
+                source_file: "package.json".to_string(),
+                line_number: Some(2),
+            },
+        ];
+
+        let unused = UnusedDependencyDetector::find_unused(&manifest, &[]);
+        assert_eq!(unused.len(), 1);
+        assert_eq!(unused[0].package_name, "unused-real");
     }
 }

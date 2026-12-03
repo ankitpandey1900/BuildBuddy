@@ -1,3 +1,7 @@
+/**
+ * UI-only state: active screen, theme, inspector width and the command palette. The active screen
+ * is remembered per project and the theme across the whole app.
+ */
 import { useState, useEffect } from "react";
 import { isViewType, type ViewType } from "@/types/ipc";
 import { projectPrefKey, usePersistentState } from "@/lib/usePersistentState";
@@ -16,7 +20,7 @@ export function useUIState(projectId?: number | null) {
     }
     return "dark";
   });
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [inspectorWidth, setInspectorWidth] = useState(340);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 

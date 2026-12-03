@@ -1,3 +1,7 @@
+/**
+ * TypeScript mirrors of the Rust structs sent over IPC. Field names match the Rust side exactly
+ * (snake_case), so change both together.
+ */
 export interface Project {
   id: number;
   name: string;
@@ -139,6 +143,8 @@ export interface SymbolRecord {
   end_column: number;
   confidence: "confirmed" | "static" | "inferred" | "unknown";
   complexity: number | null;
+  /** Nesting-weighted readability score (cognitive complexity); null for non-functions. */
+  cognitive_complexity?: number | null;
   has_error_handling: boolean;
   has_side_effects: boolean;
   callers: string[];
@@ -433,6 +439,10 @@ export interface SymbolSummaryDto {
   line_number: number;
   is_exported: boolean;
   complexity: number | null;
+  /** First paragraph of the symbol's doc comment. */
+  doc?: string | null;
+  /** Enclosing class or type for methods. */
+  parent_name?: string | null;
 }
 
 export interface FileApiEndpointDto {
@@ -452,6 +462,12 @@ export interface FileIntelligenceDto {
   internal_dependencies: string[];
   exported_symbols: SymbolSummaryDto[];
   api_endpoints?: FileApiEndpointDto[];
+  /** The author's description from the top of the file, quoted as written. */
+  self_description?: string | null;
+  /** Detected behaviours, e.g. "Makes network requests (in fetchUser)". */
+  behaviours: string[];
+  /** Active findings located in this file, per category. */
+  finding_counts: { category: string; count: number }[];
 }
 
 export interface PackageInventoryItem {
@@ -495,4 +511,16 @@ export interface ScanChanges {
   added_packages: PackageChange[];
   removed_packages: PackageChange[];
   changed_packages: PackageChange[];
+}
+
+/** Mirrors buildbuddy_core::vuln::VulnScanStatus (outcome of the offline dependency check). */
+export interface VulnScanStatus {
+  configured: boolean;
+  database_path: string | null;
+  lockfiles: string[];
+  packages_checked: number;
+  advisories_loaded: number;
+  database_files_read: number;
+  vulnerable_packages: number;
+  error: string | null;
 }

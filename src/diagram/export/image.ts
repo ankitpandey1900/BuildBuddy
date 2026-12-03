@@ -39,7 +39,7 @@ export function serializeToSvg(
 
   const bgColor =
     options.backgroundColor ||
-    (options.theme === "light" ? "#F6F8FA" : "#0D1117");
+    (options.theme === "light" ? "#F6F6F4" : "#0D0E10");
 
   if (svgElem) {
     const clone = svgElem.cloneNode(true) as SVGElement;

@@ -1,3 +1,6 @@
+//! Finds Express, Next.js, FastAPI and Flask routes, plus fetch/axios/SWR calls in the frontend,
+//! by reading source text. Only literal route strings count; anything built at runtime is skipped.
+
 use super::model::{ApiEndpoint, ClientApiCall};
 
 /// Deterministic, source-pattern API extraction for supported server frameworks.
@@ -28,20 +31,19 @@ impl ApiExtractor {
     }
 
     fn is_skipped_asset_or_test(path: &str) -> bool {
+        if crate::scanner::ignore::is_test_or_fixture_path(path) {
+            return true;
+        }
         let normalized = path.replace('\\', "/").to_ascii_lowercase();
         let file_name = normalized.rsplit('/').next().unwrap_or(&normalized);
         normalized.contains("android/app/src/main/assets/")
             || normalized.contains("ios/app/app/public/")
-            || normalized.contains("/__tests__/")
-            || normalized.contains("/fixtures/")
             || file_name == "sw.js"
             || file_name.starts_with("workbox-")
             || file_name.ends_with(".min.js")
             || file_name.ends_with(".min.mjs")
             || file_name.ends_with(".bundle.js")
             || file_name.ends_with(".chunk.js")
-            || file_name.contains(".test.")
-            || file_name.contains(".spec.")
     }
 
     fn is_comment_line(trimmed: &str) -> bool {

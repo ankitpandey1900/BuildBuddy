@@ -207,14 +207,14 @@ describe("DependenciesTable Component (TanStack Table)", () => {
     render(<DependenciesTable edges={mockEdges} />);
 
     // Click external tab
-    const externalTab = screen.getByRole("radio", { name: "external" });
+    const externalTab = screen.getByRole("radio", { name: "External" });
     fireEvent.click(externalTab);
 
     expect(screen.getByText("react")).toBeInTheDocument();
     expect(screen.queryByText("src/utils.ts")).not.toBeInTheDocument();
 
     // Click internal tab
-    const internalTab = screen.getByRole("radio", { name: "internal" });
+    const internalTab = screen.getByRole("radio", { name: "Internal" });
     fireEvent.click(internalTab);
 
     expect(screen.getByText("src/utils.ts")).toBeInTheDocument();
@@ -229,5 +229,13 @@ describe("DependenciesTable Component (TanStack Table)", () => {
 
     expect(screen.getByText("react")).toBeInTheDocument();
     expect(screen.queryByText("src/utils.ts")).not.toBeInTheDocument();
+  });
+
+  it("right-aligns numeric column headers to match value alignment", () => {
+    render(<DependenciesTable edges={mockEdges} />);
+    const fanInTh = screen.getByText("Fan-In").closest("th");
+    const importsTh = screen.getByText("Imports").closest("th");
+    expect(fanInTh?.className).toContain("text-right");
+    expect(importsTh?.className).toContain("text-right");
   });
 });

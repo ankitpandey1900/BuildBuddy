@@ -1,9 +1,15 @@
+/**
+ * Every call from the UI to the Rust side goes through here. One typed wrapper per command in
+ * src-tauri/src/commands; ipcContract.test.ts fails if the two drift apart. Outside the desktop app
+ * reads return empty results instead of throwing, so tests and the browser preview still render.
+ */
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen as tauriListen, UnlistenFn } from "@tauri-apps/api/event";
 import type {
   ApiEndpoint,
   DatabaseTable,
   Finding,
+  VulnScanStatus,
   ClassDetailResponse,
   FileContentDto,
   FileRecord,
@@ -187,6 +193,11 @@ export async function getApiEndpoints(projectId: number): Promise<ApiEndpoint[]>
   return await tauriInvoke<ApiEndpoint[]>("get_api_endpoints", { projectId });
 }
 export async function getDatabaseTables(projectId: number): Promise<DatabaseTable[]> { if (!isTauri()) return []; return tauriInvoke<DatabaseTable[]>("get_database_tables", { projectId }); }
+export async function getVulnerabilityScanStatus(projectId: number): Promise<VulnScanStatus | null> {
+  if (!isTauri()) return null;
+  return tauriInvoke<VulnScanStatus | null>("get_vulnerability_scan_status", { projectId });
+}
+
 export async function getFindings(projectId: number): Promise<Finding[]> {
   if (!isTauri()) return [];
   return tauriInvoke<Finding[]>("get_findings", { projectId });

@@ -1,3 +1,5 @@
+//! Route and client-call records as the extractor produces them.
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

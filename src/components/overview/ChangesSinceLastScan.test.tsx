@@ -55,6 +55,6 @@ describe("ChangesSinceLastScan", () => {
     expect(screen.getByText("No changes to files, findings or packages.")).toBeInTheDocument();
 
     rerender(<ChangesSinceLastScan initialChanges={null} />);
-    expect(screen.queryByLabelText("Changes since last analysis")).not.toBeInTheDocument();
+    expect(screen.queryByText("Since the previous analysis")).not.toBeInTheDocument();
   });
 });

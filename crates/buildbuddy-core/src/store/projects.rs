@@ -1,3 +1,5 @@
+//! Projects and their settings; deleting one removes every row it owns.
+
 use rusqlite::{params, Connection, Result};
 use serde::{Deserialize, Serialize};
 

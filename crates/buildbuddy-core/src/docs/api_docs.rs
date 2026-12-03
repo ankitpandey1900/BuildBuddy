@@ -1,3 +1,5 @@
+//! API documentation: every detected route with its handler and source line.
+
 use rusqlite::{params, Connection, Result};
 
 use crate::docs::model::{drop_secret_sentences, DocumentSection, DocumentType, GeneratedDocument};

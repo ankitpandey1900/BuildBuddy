@@ -12,8 +12,8 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ prefixIcon, suffix, onClear, size = "md", className, value, ...props }, ref) => {
     const sizeClasses = {
-      sm: "h-6 text-caption py-0.5",
-      md: "h-7 text-body py-1",
+      sm: "h-7 text-body py-0.5",
+      md: "h-8 text-body py-1",
     };
 
     const hasValue = Boolean(value && String(value).length > 0);
@@ -21,7 +21,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="relative flex items-center w-full">
         {prefixIcon && (
-          <span className="absolute left-2 text-text-muted pointer-events-none flex items-center justify-center">
+          <span className="absolute left-2.5 text-text-muted pointer-events-none flex items-center justify-center">
             {prefixIcon}
           </span>
         )}
@@ -30,8 +30,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           value={value}
           className={cn(
-            "w-full bg-elevated border border-border-default rounded-sm text-text-primary placeholder:text-text-muted transition-colors duration-150 ease-out focus-ring font-sans",
-            prefixIcon ? "pl-7" : "pl-2.5",
+            "w-full bg-surface border border-border-default rounded-md text-text-primary placeholder:text-text-muted transition-colors duration-150 ease-out focus-ring font-sans",
+            prefixIcon ? "pl-8" : "pl-3",
             hasValue && onClear ? "pr-7" : suffix ? "pr-8" : "pr-2.5",
             sizeClasses[size],
             className

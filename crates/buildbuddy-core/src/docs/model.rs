@@ -1,3 +1,5 @@
+//! Document and section types, and the helper that drops sentences that could reveal a secret.
+
 use serde::{Deserialize, Serialize};
 
 use crate::docs::lint::{check_banned_phrases, BannedPhraseViolation};

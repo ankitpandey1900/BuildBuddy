@@ -93,20 +93,20 @@ export const MotionProgressBar: React.FC<MotionProgressBarProps> = ({
   return (
     <div
       className={cn(
-        "w-full h-0.5 bg-border-subtle rounded-full overflow-hidden relative",
+        "w-full h-1 bg-elevated rounded-full overflow-hidden relative",
         className
       )}
     >
       {percent !== null ? (
         <motion.div
-          className="h-full bg-status-success-text rounded-full"
+          className="h-full bg-accent-default rounded-full"
           initial={{ width: 0 }}
           animate={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
           transition={{ duration: 0.2, ease: "easeOut" }}
         />
       ) : (
         <motion.div
-          className="h-full bg-status-success-text w-1/3 rounded-full"
+          className="h-full bg-accent-default w-1/3 rounded-full"
           initial={{ x: "-100%" }}
           animate={{ x: "300%" }}
           transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}

@@ -1,3 +1,6 @@
+//! Entry points: package.json main/bin/start scripts, framework roots (React DOM, Express listen,
+//! FastAPI apps) and Python `__main__` blocks.
+
 use crate::arch::model::{Confidence, EntryPoint};
 use crate::parser::FileParseResult;
 

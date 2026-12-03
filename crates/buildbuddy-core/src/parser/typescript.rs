@@ -1,3 +1,5 @@
+//! TypeScript/JavaScript adapter: symbols, imports (static, dynamic, require), exports and JSDoc.
+
 use tree_sitter::{Node, Parser};
 
 use crate::parser::traits::{FileParseResult, LanguageAdapter, ParseError, ParseStatus, ParserLimits};
@@ -96,6 +98,7 @@ impl LanguageAdapter for TypeScriptAdapter {
 
         let source_bytes = source.as_bytes();
         extract_from_node(root_node, source_bytes, relative_path, None, false, None, &mut symbols, &mut imports, &mut exports);
+        extract_dynamic_and_require_imports(root_node, source_bytes, &mut imports);
         mark_exported_symbols(root_node, source_bytes, &mut symbols);
 
         let analyzer = crate::parser::ast_ts::TypeScriptAstAnalyzer::new(
@@ -313,7 +316,7 @@ fn extract_function(
         is_exported,
         is_async,
         visibility: None,
-        docstring: None,
+        docstring: jsdoc(node, source),
         signature,
     });
 
@@ -362,7 +365,7 @@ fn extract_class(
         is_exported,
         is_async: false,
         visibility: None,
-        docstring: None,
+        docstring: jsdoc(node, source),
         signature,
     })
 }
@@ -432,7 +435,7 @@ fn extract_class_members(
                     is_exported: false,
                     is_async,
                     visibility,
-                    docstring: None,
+                    docstring: jsdoc(child, source),
                     signature,
                 });
             }
@@ -469,7 +472,7 @@ fn extract_interface(
         is_exported,
         is_async: false,
         visibility: None,
-        docstring: None,
+        docstring: jsdoc(node, source),
         signature: format!("interface {}", name),
     })
 }
@@ -503,7 +506,7 @@ fn extract_type_alias(
         is_exported,
         is_async: false,
         visibility: None,
-        docstring: None,
+        docstring: jsdoc(node, source),
         signature: format!("type {}", name),
     })
 }
@@ -562,7 +565,7 @@ fn extract_variable_declarations(
                                 is_exported: is_exported && parent_name.is_none(),
                                 is_async,
                                 visibility: None,
-                                docstring: None,
+                                docstring: jsdoc(node, source),
                                 signature: format!(
                                     "const {} = {}({}): {}",
                                     name,
@@ -599,7 +602,7 @@ fn extract_variable_declarations(
                         is_exported: is_exported && parent_name.is_none(),
                         is_async: false,
                         visibility: None,
-                        docstring: None,
+                        docstring: jsdoc(node, source),
                         signature: format!("{} {}", if is_const { "const" } else { "let" }, name),
                     });
                 }
@@ -732,6 +735,150 @@ fn extract_import(node: Node, source: &[u8], imports: &mut Vec<ExtractedImport>)
     }
 }
 
+/// Extracts literal `import("...")` and `require("...")` expressions anywhere in a TS/JS file.
+fn extract_dynamic_and_require_imports(
+    node: Node,
+    source: &[u8],
+    imports: &mut Vec<ExtractedImport>,
+) {
+    if node.kind() == "call_expression" {
+        if let Some(module_spec) = dynamic_call_module_spec(node, source) {
+            let line_number = node.start_position().row + 1;
+            let named_bindings = destructured_import_bindings(node, source);
+            if named_bindings.is_empty() {
+                push_unique_import(
+                    imports,
+                    ExtractedImport {
+                        source_module: module_spec,
+                        imported_name: "*".to_string(),
+                        alias: None,
+                        is_type_only: false,
+                        line_number,
+                    },
+                );
+            } else {
+                for (imported_name, alias) in named_bindings {
+                    push_unique_import(
+                        imports,
+                        ExtractedImport {
+                            source_module: module_spec.clone(),
+                            imported_name,
+                            alias,
+                            is_type_only: false,
+                            line_number,
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        extract_dynamic_and_require_imports(child, source, imports);
+    }
+}
+
+fn push_unique_import(imports: &mut Vec<ExtractedImport>, candidate: ExtractedImport) {
+    let dup = imports.iter().any(|existing| {
+        existing.source_module == candidate.source_module
+            && existing.imported_name == candidate.imported_name
+            && existing.line_number == candidate.line_number
+    });
+    if !dup {
+        imports.push(candidate);
+    }
+}
+
+fn dynamic_call_module_spec(call_node: Node, source: &[u8]) -> Option<String> {
+    let fn_node = call_node.child_by_field_name("function")?;
+    let is_dynamic_import = fn_node.kind() == "import";
+    let is_require = fn_node.kind() == "identifier" && node_text(fn_node, source) == "require";
+    if !is_dynamic_import && !is_require {
+        return None;
+    }
+
+    let args_node = call_node.child_by_field_name("arguments")?;
+    let mut cursor = args_node.walk();
+    let first_arg = args_node.named_children(&mut cursor).next()?;
+
+    match first_arg.kind() {
+        "string" => {
+            let raw = node_text(first_arg, source);
+            let spec = raw.trim_matches(|c| c == '\'' || c == '"').trim().to_string();
+            (!spec.is_empty()).then_some(spec)
+        }
+        "template_string" => {
+            // Only extract template literals with zero `${...}` substitutions.
+            let mut t_cursor = first_arg.walk();
+            let has_subst = first_arg
+                .children(&mut t_cursor)
+                .any(|c| c.kind() == "template_substitution");
+            if has_subst {
+                return None;
+            }
+            let raw = node_text(first_arg, source);
+            let spec = raw.trim_matches('`').trim().to_string();
+            (!spec.is_empty()).then_some(spec)
+        }
+        _ => None,
+    }
+}
+
+fn destructured_import_bindings(call_node: Node, source: &[u8]) -> Vec<(String, Option<String>)> {
+    let mut bindings = Vec::new();
+    let Some(mut holder) = call_node.parent() else {
+        return bindings;
+    };
+    if holder.kind() == "await_expression" {
+        let Some(parent) = holder.parent() else {
+            return bindings;
+        };
+        holder = parent;
+    }
+    if holder.kind() != "variable_declarator" {
+        return bindings;
+    }
+    let Some(name_node) = holder.child_by_field_name("name") else {
+        return bindings;
+    };
+    if name_node.kind() != "object_pattern" {
+        return bindings;
+    }
+
+    let mut cursor = name_node.walk();
+    for item in name_node.named_children(&mut cursor) {
+        match item.kind() {
+            "shorthand_property_identifier_pattern" => {
+                let name = node_text(item, source);
+                if !name.is_empty() {
+                    bindings.push((name, None));
+                }
+            }
+            "pair_pattern" => {
+                let key = item.child_by_field_name("key").map(|k| node_text(k, source));
+                let val = item.child_by_field_name("value").map(|v| node_text(v, source));
+                if let Some(k) = key.filter(|k| !k.is_empty()) {
+                    bindings.push((k, val.filter(|v| !v.is_empty())));
+                }
+            }
+            "object_assignment_pattern" => {
+                if let Some(left) = item.child_by_field_name("left") {
+                    if left.kind() == "shorthand_property_identifier_pattern" {
+                        let name = node_text(left, source);
+                        if !name.is_empty() {
+                            bindings.push((name, None));
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    bindings
+}
+
 fn extract_parameters(params_node: Option<Node>, source: &[u8]) -> Vec<Parameter> {
     let mut parameters = Vec::new();
     let node = match params_node {
@@ -791,6 +938,38 @@ fn format_param_list(parameters: &[Parameter]) -> String {
         .join(", ")
 }
 
+/// The `/** ... */` block directly above a declaration (or above its `export`), without `@tag` lines.
+fn jsdoc(node: Node, source: &[u8]) -> Option<String> {
+    let mut target = node;
+    // `export function f`, `export const f = () =>` and `const f = ...` put the comment above the outer statement.
+    while let Some(parent) = target.parent() {
+        if matches!(parent.kind(), "export_statement" | "lexical_declaration" | "variable_declaration" | "variable_declarator")
+            && parent.start_position().row == target.start_position().row
+        {
+            target = parent;
+        } else {
+            break;
+        }
+    }
+    let prev = target.prev_named_sibling()?;
+    if prev.kind() != "comment" || prev.end_position().row + 1 < target.start_position().row {
+        return None;
+    }
+    let raw = node_text(prev, source);
+    let body = raw.strip_prefix("/**")?.strip_suffix("*/")?;
+    let mut text = Vec::new();
+    for line in body.lines() {
+        let line = line.trim().trim_start_matches('*').trim();
+        if line.starts_with('@') {
+            break;
+        }
+        if !line.is_empty() {
+            text.push(line);
+        }
+    }
+    (!text.is_empty()).then(|| text.join(" "))
+}
+
 fn node_text(node: Node, source: &[u8]) -> String {
     node.utf8_text(source).unwrap_or("").to_string()
 }
@@ -798,6 +977,35 @@ fn node_text(node: Node, source: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_jsdoc_above_declarations_and_exports() {
+        let code = r#"
+/**
+ * Loads the overview for a project.
+ * Falls back to cached data when offline.
+ * @param id project id
+ */
+export async function loadOverview(id: number) {}
+
+/** Formats a byte count for display. */
+export const formatBytes = (n: number) => `${n} B`;
+
+// Plain line comments are not documentation.
+function helper() {}
+
+class Store {
+    /** Clears every cached entry. */
+    clear() {}
+}
+"#;
+        let result = TypeScriptAdapter::new().parse("src/a.ts", code, &ParserLimits::default()).unwrap();
+        let doc = |name: &str| result.symbols.iter().find(|s| s.name == name).and_then(|s| s.docstring.clone());
+        assert_eq!(doc("loadOverview").as_deref(), Some("Loads the overview for a project. Falls back to cached data when offline."));
+        assert_eq!(doc("formatBytes").as_deref(), Some("Formats a byte count for display."));
+        assert_eq!(doc("helper"), None);
+        assert_eq!(doc("clear").as_deref(), Some("Clears every cached entry."));
+    }
 
     #[test]
     fn test_ts_comprehensive_extraction() {
@@ -873,5 +1081,33 @@ export default function getStatus(): string {
         // Check exports
         assert!(result.exports.iter().any(|e| e.exported_name == "default" && e.local_name == "getStatus" && e.is_default));
         assert!(result.exports.iter().any(|e| e.exported_name == "API_VERSION" && !e.is_default));
+    }
+
+    #[test]
+    fn test_ts_extracts_dynamic_imports_and_requires() {
+        let code = r#"
+import React from 'react';
+const ExplorerView = React.lazy(() =>
+    import('@/components/explorer/ExplorerView').then((m) => ({ default: m.ExplorerView }))
+);
+
+async function saveSomething() {
+    const { renderMermaidSvg, extra: aliasedExtra } = await import('@/components/docs/MermaidViewer');
+    const { save } = await import('@tauri-apps/plugin-dialog');
+    const legacy = require('./legacy');
+    const dynamicPath = './x';
+    await import(`./pages/${dynamicPath}`);
+    return { ExplorerView, renderMermaidSvg, aliasedExtra, save, legacy };
+}
+"#;
+        let adapter = TypeScriptAdapter::new();
+        let result = adapter.parse("src/App.tsx", code, &ParserLimits::default()).unwrap();
+
+        assert!(result.imports.iter().any(|i| i.source_module == "@/components/explorer/ExplorerView" && i.imported_name == "*"));
+        assert!(result.imports.iter().any(|i| i.source_module == "@/components/docs/MermaidViewer" && i.imported_name == "renderMermaidSvg"));
+        assert!(result.imports.iter().any(|i| i.source_module == "@/components/docs/MermaidViewer" && i.imported_name == "extra" && i.alias.as_deref() == Some("aliasedExtra")));
+        assert!(result.imports.iter().any(|i| i.source_module == "@tauri-apps/plugin-dialog" && i.imported_name == "save"));
+        assert!(result.imports.iter().any(|i| i.source_module == "./legacy" && i.imported_name == "*"));
+        assert!(!result.imports.iter().any(|i| i.source_module.contains("./pages/")));
     }
 }

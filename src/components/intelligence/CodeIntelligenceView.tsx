@@ -15,16 +15,11 @@ import {
   ArrowDown,
   FileCode,
   Filter,
-  AlertTriangle,
-  GitBranch,
-  Layers,
-  Code,
-  Shield,
-  Zap,
 } from "lucide-react";
 import { listSymbols } from "@/lib/tauri";
 import type { ListSymbolsFilter, SymbolRecord } from "@/types/ipc";
-import { Badge } from "@/components/ui/Badge";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatFigures } from "@/components/ui/StatFigures";
 import { Button } from "@/components/ui/Button";
 import { SearchInput } from "@/components/ui/Input";
 import { Toolbar, ToolbarGroup } from "@/components/ui/Toolbar";
@@ -35,6 +30,39 @@ import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { SymbolDossierDrawer } from "./SymbolDossierDrawer";
 
+type SymbolColumnAlign = "left" | "right";
+
+interface SymbolColumnLayout {
+  track: string;
+  align: SymbolColumnAlign;
+}
+
+const SYMBOL_COLUMN_LAYOUT: Record<string, SymbolColumnLayout> = {
+  name: { track: "minmax(150px, 1.4fr)", align: "left" },
+  kind: { track: "148px", align: "left" },
+  file: { track: "minmax(170px, 1.7fr)", align: "left" },
+  line: { track: "64px", align: "right" },
+  complexity: { track: "104px", align: "right" },
+  callers: { track: "80px", align: "right" },
+  callees: { track: "82px", align: "right" },
+  flags: { track: "146px", align: "left" },
+};
+
+const SYMBOL_TABLE_GRID_COLS = [
+  SYMBOL_COLUMN_LAYOUT.name.track,
+  SYMBOL_COLUMN_LAYOUT.kind.track,
+  SYMBOL_COLUMN_LAYOUT.file.track,
+  SYMBOL_COLUMN_LAYOUT.line.track,
+  SYMBOL_COLUMN_LAYOUT.complexity.track,
+  SYMBOL_COLUMN_LAYOUT.callers.track,
+  SYMBOL_COLUMN_LAYOUT.callees.track,
+  SYMBOL_COLUMN_LAYOUT.flags.track,
+].join(" ");
+
+function formatCount(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 export interface CodeIntelligenceViewProps {
   projectId?: number | null;
   lastAnalysisRunId?: number;
@@ -42,7 +70,12 @@ export interface CodeIntelligenceViewProps {
   onSelectSymbol?: (symbol: SymbolRecord | null) => void;
   onNavigateToFileLine?: (filePath: string, line: number) => void;
   initialSymbols?: SymbolRecord[];
+  /** Project complexity threshold (settings); the same cut-off the Security findings use. */
+  complexityThreshold?: number;
 }
+
+/** A symbol counts as a call hub when this many distinct functions call it (callers_json is deduplicated by name). */
+const HUB_MIN_CALLERS = 3;
 
 export type PerspectiveTab =
   | "all"
@@ -61,6 +94,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
   onSelectSymbol,
   onNavigateToFileLine,
   initialSymbols,
+  complexityThreshold = 10,
 }) => {
   const [symbols, setSymbols] = useState<SymbolRecord[]>(initialSymbols || []);
   const [isLoading, setIsLoading] = useState<boolean>(!initialSymbols && !!projectId);
@@ -186,8 +220,8 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         types++;
       }
 
-      if ((s.complexity ?? 0) >= 10) hotspots++;
-      if ((s.callers?.length ?? 0) >= 1 || (s.callees?.length ?? 0) >= 2) hubs++;
+      if ((s.complexity ?? 0) >= complexityThreshold) hotspots++;
+      if ((s.callers?.length ?? 0) >= HUB_MIN_CALLERS) hubs++;
       if (s.is_exported) exported++;
       if (s.has_side_effects) sideEffects++;
       if (s.has_error_handling) errorHandling++;
@@ -204,7 +238,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
       sideEffects,
       errorHandling,
     };
-  }, [initialSymbols, symbols]);
+  }, [initialSymbols, symbols, complexityThreshold]);
 
   // Handle switching perspective tabs
   const handleSelectPerspective = (perspective: PerspectiveTab) => {
@@ -218,7 +252,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         break;
       case "hotspots":
         setKindFilter("all");
-        setMinComplexity(10);
+        setMinComplexity(complexityThreshold);
         setIsExportedOnly(false);
         setHasSideEffectsOnly(false);
         break;
@@ -323,8 +357,11 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         cell: (info) => {
           const row = info.row.original;
           return (
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-mono font-medium text-text-primary text-caption truncate" title={row.name}>
+            <div className="flex items-center min-w-0 w-full">
+              <span
+                className="font-mono text-text-primary text-meta truncate"
+                title={row.parent_name ? `${row.parent_name}.${row.name}` : row.name}
+              >
                 {row.parent_name ? (
                   <span className="text-text-muted font-normal">{row.parent_name}.</span>
                 ) : null}
@@ -337,14 +374,10 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
       columnHelper.accessor("kind", {
         header: "Kind",
         cell: (info) => (
-          <span className="inline-flex items-center gap-1">
-            <Badge variant="neutral" size="sm">
-              {info.getValue()}
-            </Badge>
-            <Badge variant={info.row.original.confidence} size="sm">
-              {info.row.original.confidence}
-            </Badge>
-          </span>
+          <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
+            <span className="text-meta text-text-secondary truncate capitalize">{info.getValue()}</span>
+            <span className="text-meta text-text-faint shrink-0">{info.row.original.confidence}</span>
+          </div>
         ),
       }),
       columnHelper.accessor("file_path", {
@@ -352,7 +385,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         header: "File",
         cell: (info) => (
           <div
-            className="flex items-center gap-1 text-text-muted text-micro font-mono truncate max-w-xs"
+            className="flex items-center gap-1 text-text-muted text-meta font-mono min-w-0 w-full"
             title={info.getValue()}
           >
             <FileCode className="w-3 h-3 flex-shrink-0 text-text-muted" />
@@ -364,7 +397,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         id: "line",
         header: "Line",
         cell: (info) => (
-          <span className="font-mono text-caption text-text-muted tabular-nums">
+          <span className="text-meta text-text-muted tabular-nums text-right block w-full">
             {info.getValue()}
           </span>
         ),
@@ -374,14 +407,24 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         cell: (info) => {
           const val = info.getValue();
           if (val === null || val === undefined) {
-            return <span className="text-caption text-text-muted text-center block">—</span>;
+            return <span className="text-caption text-text-muted text-right block w-full">—</span>;
           }
-          const isHigh = val >= 10;
-          const isMedium = val >= 5;
+          const cognitive = info.row.original.cognitive_complexity;
+          const isHigh = val >= complexityThreshold;
+          const isMedium = val >= Math.ceil(complexityThreshold / 2);
           return (
-            <div className="flex items-center justify-center gap-1">
+            <div
+              className="flex items-center justify-end gap-1.5 w-full"
+              title={`Cyclomatic ${val} (independent paths)${cognitive != null ? ` · Cognitive ${cognitive} (how hard to read; nesting costs extra)` : ""}`}
+            >
+              {isHigh && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-status-danger-text inline-block shrink-0"
+                  title={`Cyclomatic complexity ≥ ${complexityThreshold}: above the project threshold`}
+                />
+              )}
               <span
-                className={`tabular-nums text-caption font-mono font-medium ${isHigh
+                className={`tabular-nums text-meta font-medium ${isHigh
                   ? "text-status-danger-text"
                   : isMedium
                     ? "text-status-warning-text"
@@ -390,12 +433,6 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
               >
                 {val}
               </span>
-              {isHigh && (
-                <span
-                  className="w-1.5 h-1.5 rounded-full bg-status-danger-text inline-block"
-                  title="Cyclomatic Complexity ≥ 10: High complexity hotspot"
-                />
-              )}
             </div>
           );
         },
@@ -407,7 +444,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           const count = info.getValue();
           return (
             <span
-              className={`tabular-nums text-caption text-center block ${count > 0 ? "text-text-primary font-medium" : "text-text-muted"
+              className={`tabular-nums text-caption text-right block w-full ${count > 0 ? "text-text-primary font-medium" : "text-text-muted"
                 }`}
             >
               {count}
@@ -422,7 +459,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           const count = info.getValue();
           return (
             <span
-              className={`tabular-nums text-caption text-center block ${count > 0 ? "text-text-primary font-medium" : "text-text-muted"
+              className={`tabular-nums text-caption text-right block w-full ${count > 0 ? "text-text-primary font-medium" : "text-text-muted"
                 }`}
             >
               {count}
@@ -437,33 +474,26 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         cell: (info) => {
           const row = info.getValue();
           return (
-            <div className="flex items-center gap-1 flex-wrap">
-              {row.is_exported && (
-                <Badge variant="neutral" size="sm">
-                  export
-                </Badge>
-              )}
-              {row.is_async && (
-                <Badge variant="neutral" size="sm">
-                  async
-                </Badge>
-              )}
-              {row.has_error_handling && (
-                <Badge variant="neutral" size="sm">
-                  errors
-                </Badge>
-              )}
-              {row.has_side_effects && (
-                <Badge variant="neutral" size="sm">
-                  effects
-                </Badge>
-              )}
+            <div className="text-meta text-text-muted truncate w-full">
+              {[
+                row.is_exported && "export",
+                row.is_async && "async",
+                row.has_error_handling && "errors",
+                row.has_side_effects && "effects",
+              ]
+                .filter(Boolean)
+                .map((flag, idx) => (
+                  <span key={flag as string}>
+                    {idx > 0 && ", "}
+                    {flag}
+                  </span>
+                ))}
             </div>
           );
         },
       }),
     ],
-    []
+    [complexityThreshold]
   );
 
   const table = useReactTable({
@@ -685,9 +715,11 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           data-testid="filter-min-complexity"
         >
           <option value="all">All</option>
-          <option value="2">≥ 2</option>
-          <option value="5">≥ 5</option>
-          <option value="10">≥ 10 (Hotspot)</option>
+          {Array.from(new Set([2, 5, complexityThreshold])).sort((a, b) => a - b).map((n) => (
+            <option key={n} value={n}>
+              ≥ {n}{n === complexityThreshold ? " (project threshold)" : ""}
+            </option>
+          ))}
         </Select>
       </label>
       <label className="flex items-center gap-2 text-text-secondary cursor-pointer">
@@ -724,112 +756,62 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
       tabIndex={0}
       data-testid="code-intelligence-view"
     >
-      {/* Top Architectural Intelligence KPI Ribbon */}
-      <div className="border-b border-border-default bg-surface px-4 py-3">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {/* Card 1: Symbol Scale */}
-          <div
-            onClick={() => handleSelectPerspective("all")}
-            className={`p-3 rounded border transition-colors cursor-pointer ${activePerspective === "all"
-              ? "bg-elevated border-border-strong shadow-xs"
-              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
-              }`}
-            data-testid="kpi-card-total"
-            title="Click to view all symbols"
-          >
-            <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-              <span>Symbol Inventory</span>
-              <Layers className="w-3.5 h-3.5 text-text-muted" />
-            </div>
-            <div className="mt-1 text-xl font-mono font-bold text-text-primary tabular-nums">
-              {stats.total.toLocaleString()}
-            </div>
-            <div className="mt-0.5 text-caption text-text-secondary truncate">
-              {stats.functions} functions • {stats.classes} classes • {stats.types} types
-            </div>
-          </div>
+      <PageHeader
+        title="Code Intel"
+        subtitle="Functions, classes and types from the symbol index, with complexity and call counts."
+      />
 
-          {/* Card 2: Complexity Hotspots */}
-          <div
-            onClick={() => handleSelectPerspective("hotspots")}
-            className={`p-3 rounded border transition-colors cursor-pointer ${activePerspective === "hotspots"
-              ? "bg-elevated border-border-strong"
-              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
-              }`}
-            data-testid="kpi-card-hotspots"
-            title="Click to isolate high-complexity functions needing refactoring or testing"
-          >
-            <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-              <span>Complexity Hotspots</span>
-              <AlertTriangle className="w-3.5 h-3.5 text-text-muted" />
-            </div>
-            <div className="mt-1 text-xl font-mono font-bold text-text-primary tabular-nums flex items-baseline gap-2">
-              <span>{stats.hotspots}</span>
-              <span className="text-micro font-sans font-normal text-text-muted">
-                (CC ≥ 10)
-              </span>
-            </div>
-            <div className="mt-0.5 text-caption text-text-secondary truncate">
-              {stats.hotspots > 0
-                ? "Heavily branched logic needing tests"
-                : "No high-complexity functions detected"}
-            </div>
-          </div>
+      <StatFigures
+        className="px-5 sm:px-7 pb-2"
+        items={[
+          {
+            testId: "kpi-card-total",
+            label: "Symbols",
+            value: stats.total,
+            detail: `${formatCount(stats.functions, "function")} • ${formatCount(stats.classes, "class", "classes")} • ${formatCount(stats.types, "type")}`,
+            hint: "Show all indexed symbols",
+            selected: activePerspective === "all",
+            onClick: () => handleSelectPerspective("all"),
+          },
+          {
+            testId: "kpi-card-hotspots",
+            label: "Complex functions",
+            value: stats.hotspots,
+            detail: `Cyclomatic complexity of ${complexityThreshold} or more`,
+            hint: `Filter to functions with cyclomatic complexity ≥ ${complexityThreshold}`,
+            tone: stats.hotspots > 0 ? "warning" : undefined,
+            selected: activePerspective === "hotspots",
+            onClick: () => handleSelectPerspective("hotspots"),
+          },
+          {
+            testId: "kpi-card-hubs",
+            label: "Call hubs",
+            value: stats.hubs,
+            detail: `Called by ${HUB_MIN_CALLERS} or more functions`,
+            hint: "Sort by caller count to inspect central call targets",
+            selected: sorting[0]?.id === "callers" && sorting[0]?.desc,
+            onClick: () => setSorting([{ id: "callers", desc: true }]),
+          },
+          {
+            testId: "kpi-card-exports",
+            label: "Exported",
+            value: stats.exported,
+            detail: `${stats.sideEffects} with I/O, ${stats.errorHandling} with error handling`,
+            hint: "Filter to exported symbols",
+            selected: activePerspective === "exports",
+            onClick: () => handleSelectPerspective("exports"),
+          },
+        ]}
+      />
 
-          {/* Card 3: Core Hubs & Callers */}
-          <div
-            onClick={() => {
-              // Sort by callers descending to surface hubs
-              setSorting([{ id: "callers", desc: true }]);
-            }}
-            className="p-3 rounded border bg-surface border-border-subtle hover:border-border-default hover:bg-hover transition-colors cursor-pointer"
-            data-testid="kpi-card-hubs"
-            title="Click to sort by caller fan-in and view central project hubs"
-          >
-            <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-              <span>Architectural Hubs</span>
-              <GitBranch className="w-3.5 h-3.5 text-text-muted" />
-            </div>
-            <div className="mt-1 text-xl font-mono font-bold text-text-primary tabular-nums">
-              {stats.hubs}
-            </div>
-            <div className="mt-0.5 text-caption text-text-secondary truncate">
-              Central functions with inbound callers
-            </div>
-          </div>
-
-          {/* Card 4: Public Surface & I/O */}
-          <div
-            onClick={() => handleSelectPerspective("exports")}
-            className={`p-3 rounded border transition-colors cursor-pointer ${activePerspective === "exports"
-              ? "bg-elevated border-border-strong shadow-xs"
-              : "bg-surface border-border-subtle hover:border-border-default hover:bg-hover"
-              }`}
-            data-testid="kpi-card-exports"
-            title="Click to view exported module API surface"
-          >
-            <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-              <span>Public API Surface</span>
-              <Shield className="w-3.5 h-3.5 text-text-muted" />
-            </div>
-            <div className="mt-1 text-xl font-mono font-bold text-text-primary tabular-nums">
-              {stats.exported}
-            </div>
-            <div className="mt-0.5 text-caption text-text-secondary truncate">
-              {stats.sideEffects} with I/O effects • {stats.errorHandling} error handling
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Toolbar: Search, Perspective Pills, Filter, and Result Count */}
-      <Toolbar className="border-b border-border-default bg-surface/75 px-3 py-1.5 flex-wrap gap-2">
-        <ToolbarGroup className="flex-1 min-w-0 gap-2 items-center flex-wrap">
+      {/* Toolbar: Search, Perspective Filters, Advanced Filter, and Result Count */}
+      <Toolbar className="px-5 sm:px-7 py-2 flex-wrap gap-2">
+        <ToolbarGroup className="flex-1 min-w-0 gap-3 items-center">
           {/* FTS Search Input */}
-          <div className="w-64 max-w-sm">
+          <div className="w-52 shrink-0">
             <SearchInput
               ref={searchInputRef}
-              placeholder='Search symbols with FTS ("/" to focus)...'
+              placeholder="Search symbols"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onClear={() => setSearchQuery("")}
@@ -840,74 +822,52 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           </div>
 
           {/* Instant Perspective Pills (1-Click Filters) */}
-          <div className="flex items-center gap-1 overflow-x-auto py-0.5 max-w-full" data-testid="perspective-pills">
-            <button
-              onClick={() => handleSelectPerspective("all")}
-              className={`px-2.5 py-1 rounded text-caption font-medium whitespace-nowrap shrink-0 transition-colors ${activePerspective === "all"
-                ? "bg-elevated text-text-primary border border-border-strong"
-                : "text-text-secondary hover:text-text-primary hover:bg-hover"
-                }`}
-            >
-              All
-            </button>
-            <button
-              onClick={() => handleSelectPerspective("hotspots")}
-              className={`px-2.5 py-1 rounded text-caption font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors ${activePerspective === "hotspots"
-                ? "bg-elevated text-text-primary border border-border-strong font-semibold"
-                : "text-text-secondary hover:text-text-primary hover:bg-hover"
-                }`}
-            >
-              <Zap className="w-3 h-3" />
-              Hotspots (CC ≥ 10)
-              {stats.hotspots > 0 && (
-                <span className="text-micro font-mono bg-elevated px-1 rounded border border-border-subtle">
-                  {stats.hotspots}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => handleSelectPerspective("functions")}
-              className={`px-2.5 py-1 rounded text-caption font-medium flex items-center gap-1.5 transition-colors ${activePerspective === "functions"
-                ? "bg-elevated text-text-primary border border-border-strong"
-                : "text-text-secondary hover:text-text-primary hover:bg-hover"
-                }`}
-            >
-              <Code className="w-3 h-3" />
-              Functions
-            </button>
-            <button
-              onClick={() => handleSelectPerspective("classes")}
-              className={`px-2.5 py-1 rounded text-caption font-medium flex items-center gap-1.5 transition-colors ${activePerspective === "classes"
-                ? "bg-elevated text-text-primary border border-border-strong"
-                : "text-text-secondary hover:text-text-primary hover:bg-hover"
-                }`}
-            >
-              <Layers className="w-3 h-3" />
-              Classes & Types
-            </button>
-            <button
-              onClick={() => handleSelectPerspective("exports")}
-              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${activePerspective === "exports"
-                ? "bg-elevated text-text-primary border border-border-strong"
-                : "text-text-secondary hover:text-text-primary hover:bg-hover"
-                }`}
-            >
-              Exports
-            </button>
-            <button
-              onClick={() => handleSelectPerspective("side_effects")}
-              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${activePerspective === "side_effects"
-                ? "bg-elevated text-text-primary border border-border-strong"
-                : "text-text-secondary hover:text-text-primary hover:bg-hover"
-                }`}
-            >
-              Side Effects (I/O)
-            </button>
+          <div
+            className="flex items-center gap-0.5 h-7 bg-elevated p-0.5 rounded-md overflow-x-auto max-w-full"
+            data-testid="perspective-pills"
+          >
+            {(
+              [
+                { id: "all", label: "All" },
+                {
+                  id: "hotspots",
+                  label: "Hotspots",
+                  badge: stats.hotspots > 0 ? stats.hotspots : undefined,
+                  title: `Cyclomatic complexity ≥ ${complexityThreshold}`,
+                },
+                { id: "functions", label: "Functions" },
+                { id: "classes", label: "Classes and types" },
+                { id: "exports", label: "Exports" },
+                { id: "side_effects", label: "With I/O" },
+              ] as const
+            ).map((pill) => {
+              const isActive = activePerspective === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  onClick={() => handleSelectPerspective(pill.id)}
+                  title={"title" in pill ? pill.title : undefined}
+                  className={`h-6 px-2.5 rounded-[6px] text-meta font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors ${isActive
+                    ? "bg-surface dark:bg-white/[0.16] text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.06)]"
+                    : "text-text-secondary hover:text-text-primary"
+                    }`}
+                >
+                  <span>{pill.label}</span>
+                  {"badge" in pill && pill.badge !== undefined && (
+                    <span className="font-normal text-text-muted tabular-nums">
+                      {pill.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
+        </ToolbarGroup>
 
+        <div className="flex items-center gap-2 shrink-0">
           {/* Advanced Filter Popover */}
           <Popover
-            align="left"
+            align="right"
             className="w-72 p-2.5"
             trigger={
               <Button
@@ -917,7 +877,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
               >
                 <span>Filter</span>
                 {activeCustomFilterCount > 0 && (
-                  <span className="ml-1 px-1.5 py-0.2 bg-elevated text-micro font-mono rounded border border-border-default">
+                  <span className="ml-1 text-meta text-accent-text tabular-nums">
                     {activeCustomFilterCount}
                   </span>
                 )}
@@ -926,10 +886,10 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
           >
             {renderSymbolFilters()}
           </Popover>
-        </ToolbarGroup>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="text-caption text-text-muted tabular-nums whitespace-nowrap" data-testid="result-count">
+          <div className="h-4 w-px bg-border-default" role="separator" />
+
+          <div className="text-meta text-text-muted tabular-nums whitespace-nowrap" data-testid="result-count">
             {isLoading
               ? "Loading..."
               : `${rows.length.toLocaleString()} symbol${rows.length === 1 ? "" : "s"}`}
@@ -995,51 +955,45 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
             tabIndex={-1}
             data-testid="symbols-table-container"
           >
-            <table className="w-full text-left border-collapse table-fixed">
-              <thead className="bg-surface sticky top-0 z-10 text-text-secondary text-caption font-sans font-medium border-b border-border-default select-none shadow-sm">
+            <table className="min-w-[944px] w-full text-left border-collapse block">
+              <thead className="block bg-surface sticky top-0 z-10 text-text-secondary text-caption font-sans font-medium border-b border-border-default select-none">
                 {table.getHeaderGroups().map((headerGroup) => (
-                  <tr key={headerGroup.id}>
+                  <tr
+                    key={headerGroup.id}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: SYMBOL_TABLE_GRID_COLS,
+                      alignItems: "center",
+                      width: "100%",
+                    }}
+                  >
                     {headerGroup.headers.map((header) => {
                       const canSort = header.column.getCanSort();
                       const sortDir = header.column.getIsSorted();
+                      const isRight = SYMBOL_COLUMN_LAYOUT[header.id]?.align === "right";
                       return (
                         <th
                           key={header.id}
                           onClick={header.column.getToggleSortingHandler()}
-                          style={{
-                            width:
-                              header.id === "name"
-                                ? "24%"
-                                : header.id === "kind"
-                                  ? "10%"
-                                  : header.id === "file"
-                                    ? "26%"
-                                    : header.id === "line"
-                                      ? "8%"
-                                      : header.id === "complexity"
-                                        ? "10%"
-                                        : header.id === "callers"
-                                          ? "7%"
-                                          : header.id === "callees"
-                                            ? "7%"
-                                            : "14%",
-                          }}
-                          className={`py-2 px-3 font-medium ${canSort ? "cursor-pointer hover:text-text-primary hover:bg-hover" : ""
+                          className={`group h-8 px-2.5 flex items-center min-w-0 font-medium ${isRight ? "justify-end text-right" : "justify-start text-left"
+                            } ${canSort ? "cursor-pointer hover:text-text-primary hover:bg-hover transition-colors" : ""
                             }`}
                         >
-                          <div className="flex items-center gap-1.5">
-                            {flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
+                          <div className={`flex items-center gap-1 min-w-0 ${isRight ? "justify-end" : ""}`}>
+                            <span className="truncate">
+                              {flexRender(
+                                header.column.columnDef.header,
+                                header.getContext()
+                              )}
+                            </span>
                             {canSort && (
-                              <span className="text-text-muted">
+                              <span className="text-text-muted shrink-0">
                                 {sortDir === "asc" ? (
-                                  <ArrowUp className="w-3 h-3 text-accent" />
+                                  <ArrowUp className="w-3 h-3 text-accent-text" />
                                 ) : sortDir === "desc" ? (
-                                  <ArrowDown className="w-3 h-3 text-accent" />
+                                  <ArrowDown className="w-3 h-3 text-accent-text" />
                                 ) : (
-                                  <ArrowUpDown className="w-3 h-3 opacity-40 hover:opacity-100" />
+                                  <ArrowUpDown className="w-3 h-3 opacity-35 group-hover:opacity-80 transition-opacity" />
                                 )}
                               </span>
                             )}
@@ -1051,6 +1005,7 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
                 ))}
               </thead>
               <tbody
+                className="block"
                 style={{
                   height: `${totalSize}px`,
                   position: "relative",
@@ -1082,6 +1037,9 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
                         }
                       }}
                       style={{
+                        display: "grid",
+                        gridTemplateColumns: SYMBOL_TABLE_GRID_COLS,
+                        alignItems: "center",
                         position: "absolute",
                         top: 0,
                         left: 0,
@@ -1095,35 +1053,21 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
                         }`}
                       data-testid={`symbol-row-${virtualRow.index}`}
                     >
-                      {row.getVisibleCells().map((cell) => (
-                        <td
-                          key={cell.id}
-                          style={{
-                            width:
-                              cell.column.id === "name"
-                                ? "24%"
-                                : cell.column.id === "kind"
-                                  ? "10%"
-                                  : cell.column.id === "file"
-                                    ? "26%"
-                                    : cell.column.id === "line"
-                                      ? "8%"
-                                      : cell.column.id === "complexity"
-                                        ? "10%"
-                                        : cell.column.id === "callers"
-                                          ? "7%"
-                                          : cell.column.id === "callees"
-                                            ? "7%"
-                                            : "14%",
-                          }}
-                          className="py-1.5 px-3 truncate text-xs align-middle"
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </td>
-                      ))}
+                      {row.getVisibleCells().map((cell) => {
+                        const isRight = SYMBOL_COLUMN_LAYOUT[cell.column.id]?.align === "right";
+                        return (
+                          <td
+                            key={cell.id}
+                            className={`h-full px-2.5 flex items-center min-w-0 overflow-hidden text-xs ${isRight ? "justify-end text-right" : "justify-start text-left"
+                              }`}
+                          >
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext()
+                            )}
+                          </td>
+                        );
+                      })}
                     </tr>
                   );
                 })}
@@ -1135,36 +1079,13 @@ export const CodeIntelligenceView: React.FC<CodeIntelligenceViewProps> = ({
         {/* Selected Symbol Intelligence Dossier (Split Drawer / Inspector) */}
         {!isLoading && !error && selectedRecord && showDetailDrawer && (
           <SymbolDossierDrawer
+            complexityThreshold={complexityThreshold}
             record={selectedRecord}
             onFilterBySymbol={setSearchQuery}
             onNavigateToFileLine={onNavigateToFileLine}
             onClose={() => setShowDetailDrawer(false)}
           />
         )}
-      </div>
-
-      {/* Keyboard Shortcuts Hint Bar */}
-      <div className="h-7 border-t border-border-default bg-surface px-3 flex items-center justify-between text-caption text-text-muted font-sans">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1">
-            <Kbd>↑</Kbd>
-            <Kbd>↓</Kbd>
-            Select
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Kbd>Enter</Kbd>
-            Open in Editor
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Kbd>/</Kbd>
-            Search
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Kbd>Esc</Kbd>
-            Clear
-          </span>
-        </div>
-        <div>Double-click a row to open that line</div>
       </div>
     </div>
   );

@@ -52,54 +52,54 @@ function ensureMermaidInitialized(theme: "dark" | "light") {
     themeVariables: isLight
       ? {
         darkMode: false,
-        background: "#F3F4F6",
+        background: "#F6F6F4",
         primaryColor: "#FFFFFF",
         primaryTextColor: "#0F172A",
-        primaryBorderColor: "#475569",
+        primaryBorderColor: "#525866",
         textColor: "#0F172A",
         nodeTextColor: "#0F172A",
         lineColor: "#1E293B",
         arrowheadColor: "#1E293B",
-        secondaryColor: "#F1F5F9",
-        tertiaryColor: "#E2E8F0",
-        clusterBkg: "#EAEEF4",
-        clusterBorder: "#94A3B8",
+        secondaryColor: "#EFEFED",
+        tertiaryColor: "#E6E6E2",
+        clusterBkg: "#EFEFED",
+        clusterBorder: "#A8A8A0",
         titleColor: "#0F172A",
         edgeLabelBackground: "#FFFFFF",
         labelTextColor: "#0F172A",
         labelBoxBkgColor: "#FFFFFF",
-        labelBoxBorderColor: "#94A3B8",
+        labelBoxBorderColor: "#A8A8A0",
         classText: "#0F172A",
         mainBkg: "#FFFFFF",
-        nodeBorder: "#475569",
+        nodeBorder: "#525866",
         attributeBackgroundColorOdd: "#FFFFFF",
-        attributeBackgroundColorEven: "#F1F5F9",
+        attributeBackgroundColorEven: "#F6F6F4",
         fontSize: "12.5px",
       }
       : {
         darkMode: true,
-        background: "#0D1117",
-        primaryColor: "#161B22",
-        primaryTextColor: "#E6EDF3",
-        primaryBorderColor: "#4B5563",
-        textColor: "#E6EDF3",
-        nodeTextColor: "#E6EDF3",
-        lineColor: "#9CA3AF",
-        arrowheadColor: "#9CA3AF",
-        secondaryColor: "#1C2128",
-        tertiaryColor: "#21262D",
-        clusterBkg: "#14181F",
-        clusterBorder: "#30363D",
-        titleColor: "#E6EDF3",
-        edgeLabelBackground: "#0D1117",
-        labelTextColor: "#E6EDF3",
-        labelBoxBkgColor: "#161B22",
-        labelBoxBorderColor: "#3D444D",
-        classText: "#E6EDF3",
-        mainBkg: "#161B22",
-        nodeBorder: "#4B5563",
-        attributeBackgroundColorOdd: "#161B22",
-        attributeBackgroundColorEven: "#1C2128",
+        background: "#0D0E10",
+        primaryColor: "#141518",
+        primaryTextColor: "#F2F2F3",
+        primaryBorderColor: "#3F424A",
+        textColor: "#F2F2F3",
+        nodeTextColor: "#F2F2F3",
+        lineColor: "#9E9FA8",
+        arrowheadColor: "#9E9FA8",
+        secondaryColor: "#1C1E22",
+        tertiaryColor: "#23252A",
+        clusterBkg: "#121316",
+        clusterBorder: "#2B2D33",
+        titleColor: "#F2F2F3",
+        edgeLabelBackground: "#0D0E10",
+        labelTextColor: "#F2F2F3",
+        labelBoxBkgColor: "#141518",
+        labelBoxBorderColor: "#3F424A",
+        classText: "#F2F2F3",
+        mainBkg: "#141518",
+        nodeBorder: "#3F424A",
+        attributeBackgroundColorOdd: "#141518",
+        attributeBackgroundColorEven: "#1C1E22",
         fontSize: "12.5px",
       },
     themeCSS: isLight
@@ -278,7 +278,7 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
       }
       if (selectedNodeMermaidId && matched === selectedNodeMermaidId) {
         g.setAttribute("data-selected", "true");
-        (g as HTMLElement).style.outline = "2px solid var(--accent)";
+        (g as HTMLElement).style.outline = "2px solid var(--accent-default)";
         (g as HTMLElement).style.outlineOffset = "2px";
       } else {
         g.removeAttribute("data-selected");
@@ -427,16 +427,16 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
   const isStudio = chrome === "studio";
 
   const modeButtons = (
-    <div className="flex items-center bg-canvas border border-border-default rounded p-0.5">
+    <div className="flex items-center h-7 bg-elevated rounded-md p-0.5">
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
           setViewMode("diagram");
         }}
-        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] transition-colors ${viewMode === "diagram"
-          ? "bg-elevated text-text-primary font-semibold"
-          : "text-text-muted hover:text-text-primary"
+        className={`flex items-center gap-1 h-6 px-2.5 rounded-[6px] text-meta font-medium transition-colors ${viewMode === "diagram"
+          ? "bg-surface dark:bg-white/[0.16] text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.06)]"
+          : "text-text-secondary hover:text-text-primary"
           }`}
         title="Rendered Diagram"
       >
@@ -449,9 +449,9 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
           e.stopPropagation();
           setViewMode("source");
         }}
-        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] transition-colors ${viewMode === "source"
-          ? "bg-elevated text-text-primary font-semibold"
-          : "text-text-muted hover:text-text-primary"
+        className={`flex items-center gap-1 h-6 px-2.5 rounded-[6px] text-meta font-medium transition-colors ${viewMode === "source"
+          ? "bg-surface dark:bg-white/[0.16] text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.06)]"
+          : "text-text-secondary hover:text-text-primary"
           }`}
         title="Mermaid Source"
       >
@@ -468,19 +468,19 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
         ? "fixed inset-0 z-50 border-0"
         : isStudio
           ? `border-0 rounded-none my-0 ${className}`
-          : `border border-border-default rounded-md my-2 ${className}`
+          : `border border-border-subtle rounded-lg my-3 ${className}`
         }`}
     >
       {/* Header Toolbar (Compact card mode only; Studio mode uses floating HUD telemetry) */}
       {!isStudio && (
-        <div className="flex items-center justify-between px-3 py-1.5 bg-surface border-b border-border-default text-xs font-mono gap-2">
+        <div className="flex items-center justify-between px-3.5 py-2 bg-surface border-b border-border-subtle text-meta gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary truncate">
-              {title || "Mermaid Diagram"}
+            <span className="font-semibold text-text-primary truncate">
+              {title || "Diagram"}
             </span>
             {simplifiedNote && (
               <span
-                className="px-1.5 py-0.5 rounded border border-border-default bg-canvas text-[10px] text-text-muted flex-shrink-0"
+                className="text-text-muted flex-shrink-0"
                 title={simplifiedNote}
               >
                 Simplified
@@ -494,15 +494,15 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
             <button
               type="button"
               onClick={handleCopy}
-              className="p-1.5 rounded border border-border-default text-text-muted hover:text-text-primary hover:bg-hover transition-colors"
+              className="p-1.5 rounded-md text-text-muted hover:text-text-primary hover:bg-hover transition-colors"
               title="Copy Mermaid Syntax"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-status-success" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-3.5 h-3.5 text-status-success-text" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
             <button
               type="button"
               onClick={() => setIsFullscreen((f) => !f)}
-              className="p-1.5 rounded border border-border-default text-text-muted hover:text-text-primary hover:bg-hover transition-colors"
+              className="p-1.5 rounded-md text-text-muted hover:text-text-primary hover:bg-hover transition-colors"
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             >
               {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -519,18 +519,18 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
         >
           {isStudio && (
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-border-subtle">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                {title || "Mermaid Source"}
+              <span className="font-sans text-body font-semibold text-text-primary">
+                {title || "Diagram source"}
               </span>
               <div className="flex items-center gap-1.5">
                 {modeButtons}
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="p-1.5 rounded border border-border-default text-text-muted hover:text-text-primary hover:bg-hover"
+                  className="p-1.5 rounded-md text-text-muted hover:text-text-primary hover:bg-hover"
                   title="Copy Mermaid Syntax"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-status-success" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? <Check className="w-3.5 h-3.5 text-status-success-text" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
             </div>
@@ -554,26 +554,25 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
             touchAction: enableWheelZoom || isFullscreen ? "none" : "pan-y",
             backgroundImage:
               theme === "light"
-                ? "radial-gradient(rgba(15,23,42,0.13) 1px, transparent 1px)"
+                ? "radial-gradient(rgba(0,0,0,0.08) 1px, transparent 1px)"
                 : "radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px)",
             backgroundSize: "16px 16px",
           }}
         >
           {/* Studio Top-Left Telemetry Readout */}
           {isStudio && (
-            <div className="absolute top-3 left-3 z-10 flex items-center gap-2 px-2.5 py-1 bg-surface border border-border-strong rounded text-[11px] font-mono select-none shadow-xs">
-              <span className="font-semibold uppercase tracking-wider text-text-primary">
-                {title || "Mermaid Diagram"}
+            <div className="absolute top-3 left-3 z-10 flex items-center gap-2 px-3 py-1.5 bg-surface dark:bg-elevated rounded-lg text-meta select-none shadow-menu">
+              <span className="font-semibold text-text-primary">
+                {title || "Diagram"}
               </span>
               {telemetryText && (
                 <>
-                  <span className="text-border-strong">|</span>
                   <span className="text-text-muted tabular-nums">{telemetryText}</span>
                 </>
               )}
               {simplifiedNote && (
                 <span
-                  className="px-1.5 py-0.2 rounded border border-border-default bg-canvas text-[10px] text-text-muted"
+                  className="text-text-muted"
                   title={simplifiedNote}
                 >
                   Simplified
@@ -585,14 +584,14 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
           {renderError ? (
             <div
               data-testid="mermaid-render-error"
-              className="flex flex-col items-start justify-center h-full p-6 max-w-2xl mx-auto gap-3 font-mono text-xs"
+              className="flex flex-col items-start justify-center h-full p-6 max-w-2xl mx-auto gap-3 text-body"
             >
-              <div className="flex items-center gap-2 text-status-error font-semibold">
+              <div className="flex items-center gap-2 text-status-danger-text font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>Unable to render Mermaid syntax</span>
+                <span>This diagram could not be drawn</span>
               </div>
-              <p className="text-text-muted text-[11px]">{renderError}</p>
-              <pre className="w-full max-h-56 overflow-auto p-3 rounded border border-border-default bg-surface text-text-secondary text-[11px]">
+              <p className="text-text-muted text-meta">{renderError}</p>
+              <pre className="w-full max-h-56 overflow-auto p-3 rounded-md border border-border-subtle bg-surface font-mono text-text-secondary text-meta">
                 {code}
               </pre>
             </div>
@@ -605,7 +604,7 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
               className="w-full h-full flex items-center justify-center"
             >
               {isRendering && !renderedSvg ? (
-                <div className="font-mono text-xs text-text-muted">Rendering diagram...</div>
+                <div className="text-body text-text-muted">Drawing diagram…</div>
               ) : (
                 <div
                   ref={svgHostRef}
@@ -620,7 +619,7 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
           {/* Bottom-right Precision Workbench HUD Dock */}
           <div
             onMouseDown={(e) => e.stopPropagation()}
-            className="absolute bottom-3 right-3 flex items-center bg-surface border border-border-strong rounded px-1.5 py-1 gap-1 font-mono text-[11px] z-10 select-none shadow-xs"
+            className="absolute bottom-3 right-3 flex items-center bg-surface dark:bg-elevated rounded-lg px-1.5 py-1 gap-1 text-meta z-10 select-none shadow-menu"
           >
             {isStudio && (
               <>
@@ -635,7 +634,7 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
                 e.stopPropagation();
                 fitToScreen();
               }}
-              className="flex items-center gap-1 px-1.5 py-0.5 hover:bg-hover rounded text-text-secondary hover:text-text-primary"
+              className="flex items-center gap-1 px-1.5 py-0.5 hover:bg-hover rounded-md text-text-secondary hover:text-text-primary"
               title="Fit to Screen"
             >
               <Scan className="w-3.5 h-3.5" />
@@ -673,7 +672,7 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
                 e.stopPropagation();
                 setZoom((z) => (z >= 2 ? 1 : Number(Math.min(8, z * 1.5).toFixed(2))));
               }}
-              className="px-1 text-[11px] text-text-primary tabular-nums w-12 text-center hover:bg-hover rounded py-0.5"
+              className="px-1 text-meta text-text-primary tabular-nums w-12 text-center hover:bg-hover rounded-md py-0.5"
               title="Zoom readout (click to step / reset 100%)"
             >
               {Math.round(zoom * 100)}%
@@ -718,7 +717,7 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
                   className="p-1 hover:bg-hover rounded text-text-muted hover:text-text-primary"
                   title="Copy Mermaid Syntax"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-status-success" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? <Check className="w-3.5 h-3.5 text-status-success-text" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
                 <button
                   type="button"

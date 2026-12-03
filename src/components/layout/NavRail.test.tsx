@@ -20,13 +20,13 @@ describe("NavRail Sidebar Component", () => {
     expect(screen.getByText("Documentation")).toBeInTheDocument();
   });
 
-  it("applies soft filled pill styling to the active item without outlines", () => {
+  it("applies quiet native active pill styling without heavy outlines", () => {
     render(<NavRail activeView="architecture" onSelectView={vi.fn()} isCollapsed={false} />);
 
     const activeItem = screen.getByRole("button", { name: "Architecture" });
     expect(activeItem).toHaveAttribute("aria-current", "page");
-    expect(activeItem.className).toContain("dark:bg-[#27272a]");
-    expect(activeItem.className).toContain("text-white");
+    expect(activeItem.className).toContain("bg-active");
+    expect(activeItem.className).toContain("text-text-primary");
     // No hard borders/outlines
     expect(activeItem.className).not.toContain("border-accent");
   });
@@ -70,5 +70,28 @@ describe("NavRail Sidebar Component", () => {
     const nav = container.querySelector("nav");
     expect(aside.className).not.toContain("justify-between");
     expect(nav?.className).toContain("flex-1");
+  });
+
+  it("renders optional numeric count badges when expanded and hides them when collapsed", () => {
+    const { rerender } = render(
+      <NavRail
+        activeView="overview"
+        onSelectView={vi.fn()}
+        isCollapsed={false}
+        badges={{ explorer: { count: 268, title: "268 indexed workspace files" } }}
+      />
+    );
+    expect(screen.getByText("268")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Explorer" })).toBeInTheDocument();
+
+    rerender(
+      <NavRail
+        activeView="overview"
+        onSelectView={vi.fn()}
+        isCollapsed={true}
+        badges={{ explorer: { count: 268, title: "268 indexed workspace files" } }}
+      />
+    );
+    expect(screen.queryByText("268")).not.toBeInTheDocument();
   });
 });

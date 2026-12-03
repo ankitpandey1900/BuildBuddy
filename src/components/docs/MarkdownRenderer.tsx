@@ -1,3 +1,4 @@
+import { getHttpMethodBadgeClass } from "@/lib/httpMethod";
 import React from "react";
 import { MermaidViewer } from "./MermaidViewer";
 
@@ -30,7 +31,7 @@ function renderInlineFormatting(text: string): React.ReactNode {
       return (
         <code
           key={i}
-          className="px-1.5 py-0.5 rounded bg-surface border border-border-subtle font-mono text-xs text-accent"
+          className="px-1 py-px rounded-[4px] bg-elevated font-mono text-[0.9em] text-text-primary"
         >
           {part.slice(1, -1)}
         </code>
@@ -70,7 +71,7 @@ function renderInlineFormatting(text: string): React.ReactNode {
                       href={linkMatch[2]}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-accent hover:underline font-medium"
+                      className="text-accent-text underline decoration-accent-text/40 underline-offset-2 hover:decoration-accent-text font-medium"
                     >
                       {linkMatch[1]}
                     </a>
@@ -111,25 +112,25 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
         const key = `heading-${i}`;
         if (level === 1) {
           elements.push(
-            <h1 key={key} className="text-xl font-semibold text-text-primary mt-6 mb-2 border-b border-border-default pb-1">
+            <h1 key={key} className="text-heading font-semibold text-text-primary mt-7 mb-2">
               {renderInlineFormatting(text)}
             </h1>
           );
         } else if (level === 2) {
           elements.push(
-            <h2 key={key} className="text-lg font-semibold text-text-primary mt-5 mb-2 border-b border-border-subtle pb-1">
+            <h2 key={key} className="text-subheading font-semibold text-text-primary mt-6 mb-1.5">
               {renderInlineFormatting(text)}
             </h2>
           );
         } else if (level === 3) {
           elements.push(
-            <h3 key={key} className="text-sm font-semibold text-text-primary mt-4 mb-1">
+            <h3 key={key} className="text-[14px] font-semibold text-text-primary mt-5 mb-1">
               {renderInlineFormatting(text)}
             </h3>
           );
         } else {
           elements.push(
-            <h4 key={key} className="text-xs font-semibold font-mono uppercase tracking-wider text-text-secondary mt-3 mb-1">
+            <h4 key={key} className="text-body font-semibold text-text-secondary mt-4 mb-1">
               {renderInlineFormatting(text)}
             </h4>
           );
@@ -141,7 +142,7 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
 
     // 2. Horizontal Rule (---, ***, ___)
     if (/^(\*\*\*|---|___)$/.test(trimmed)) {
-      elements.push(<hr key={`hr-${i}`} className="border-border-default my-4" />);
+      elements.push(<hr key={`hr-${i}`} className="border-border-subtle my-6" />);
       i++;
       continue;
     }
@@ -160,7 +161,7 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
 
       if (lang === "mermaid") {
         elements.push(
-          <div key={`mermaid-${i}`} className="my-4 rounded-lg bg-surface border border-border-default p-2 overflow-hidden shadow-xs">
+          <div key={`mermaid-${i}`} className="my-5 overflow-hidden">
             <MermaidViewer code={codeContent} theme={theme} />
           </div>
         );
@@ -168,13 +169,13 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
       }
 
       elements.push(
-        <div key={`code-${i}`} className="my-3 rounded-md bg-surface border border-border-default overflow-hidden">
+        <div key={`code-${i}`} className="my-4 rounded-lg bg-canvas overflow-hidden">
           {lang && (
-            <div className="px-3 py-1 bg-elevated border-b border-border-subtle text-[11px] font-mono text-text-muted">
+            <div className="px-3.5 pt-2.5 text-meta text-text-muted">
               {lang}
             </div>
           )}
-          <pre className="p-3 text-xs font-mono overflow-x-auto text-text-primary leading-relaxed">
+          <pre className="px-3.5 py-3 text-meta font-mono overflow-x-auto text-text-primary leading-relaxed">
             <code>{codeContent}</code>
           </pre>
         </div>
@@ -208,23 +209,23 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
         const bodyRows = tableLines.slice(startDataIdx).map((rowLine) => splitRow(rowLine));
 
         elements.push(
-          <div key={`table-${i}`} className="my-4 overflow-x-auto rounded border border-border-default bg-surface/40 shadow-xs">
-            <table className="w-full text-caption border-collapse font-sans">
+          <div key={`table-${i}`} className="my-5 overflow-x-auto rounded-lg border border-border-subtle">
+            <table className="w-full text-body border-collapse font-sans">
               <thead>
-                <tr className="bg-surface border-b border-border-default">
+                <tr className="bg-canvas border-b border-border-subtle">
                   {headerCells.map((h, hIdx) => (
                     <th
                       key={hIdx}
-                      className="px-3.5 py-2.5 text-left text-xs font-semibold font-mono text-text-primary tracking-wide whitespace-nowrap"
+                      className="px-3.5 py-2 text-left text-meta font-semibold text-text-secondary whitespace-nowrap"
                     >
                       {renderInlineFormatting(h)}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-subtle bg-canvas">
+              <tbody className="divide-y divide-border-subtle bg-surface">
                 {bodyRows.map((row, rIdx) => (
-                  <tr key={rIdx} className="hover:bg-surface/60 transition-colors even:bg-surface/20">
+                  <tr key={rIdx}>
                     {row.map((cell, cIdx) => {
                       const trimmedCell = cell.trim();
                       const upper = trimmedCell.toUpperCase();
@@ -232,17 +233,9 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
                       const isNumeric = /^-?\d+(\.\d+)?%?$/.test(trimmedCell);
 
                       if (isHttpMethod) {
-                        const methodClass =
-                          upper === "GET"
-                            ? "bg-status-success-bg text-status-success-text border-status-success-text/30"
-                            : upper === "POST"
-                            ? "bg-status-warning-bg text-status-warning-text border-status-warning-text/30"
-                            : upper === "DELETE"
-                            ? "bg-status-danger-bg text-status-danger-text border-status-danger-text/30"
-                            : "bg-accent-subtle text-accent-text border-accent/30";
                         return (
-                          <td key={cIdx} className="px-3.5 py-2 text-xs whitespace-nowrap">
-                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border inline-block select-none ${methodClass}`}>
+                          <td key={cIdx} className="px-3.5 py-2 whitespace-nowrap">
+                            <span className={`font-mono text-meta font-semibold ${getHttpMethodBadgeClass(upper)}`}>
                               {upper}
                             </span>
                           </td>
@@ -252,8 +245,8 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
                       return (
                         <td
                           key={cIdx}
-                          className={`px-3.5 py-2 text-xs text-text-secondary whitespace-nowrap ${
-                            isNumeric ? "font-mono text-right text-text-primary" : "font-sans"
+                          className={`px-3.5 py-2 text-text-secondary whitespace-nowrap ${
+                            isNumeric ? "tabular-nums text-right text-text-primary" : "font-sans"
                           }`}
                         >
                           {renderInlineFormatting(cell)}
@@ -280,7 +273,7 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
       elements.push(
         <blockquote
           key={`quote-${i}`}
-          className="my-3 border-l-2 border-accent-default pl-3 py-1.5 italic text-text-secondary bg-surface/30 rounded-r text-xs leading-relaxed"
+          className="my-4 border-l-[3px] border-border-default pl-4 text-text-secondary text-[14px] leading-6"
         >
           {quoteLines.map((ql, qIdx) => (
             <p key={qIdx}>{renderInlineFormatting(ql)}</p>
@@ -309,7 +302,7 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
 
       if (isOrdered) {
         elements.push(
-          <ol key={`ol-${i}`} className="my-2 list-decimal pl-5 space-y-1 text-xs text-text-secondary leading-relaxed">
+          <ol key={`ol-${i}`} className="my-3 list-decimal pl-6 space-y-1 text-text-primary text-[14px] leading-6 marker:text-text-muted">
             {listItems.map((item, idx) => (
               <li key={idx}>{renderInlineFormatting(item)}</li>
             ))}
@@ -317,7 +310,7 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
         );
       } else {
         elements.push(
-          <ul key={`ul-${i}`} className="my-2 list-disc pl-5 space-y-1 text-xs text-text-secondary leading-relaxed">
+          <ul key={`ul-${i}`} className="my-3 list-disc pl-6 space-y-1 text-text-primary text-[14px] leading-6 marker:text-text-muted">
             {listItems.map((item, idx) => (
               <li key={idx}>{renderInlineFormatting(item)}</li>
             ))}
@@ -346,7 +339,7 @@ function renderMarkdownBlocks(markdown: string, theme: "dark" | "light" = "dark"
 
     if (paraLines.length > 0) {
       elements.push(
-        <p key={`p-${i}`} className="text-xs text-text-secondary leading-relaxed my-1.5 font-sans">
+        <p key={`p-${i}`} className="text-text-primary text-[14px] leading-6 my-3 font-sans">
           {renderInlineFormatting(paraLines.join(" "))}
         </p>
       );

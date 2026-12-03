@@ -1,12 +1,8 @@
 import React, { useEffect, useState, useMemo } from "react";
 import {
   Network,
-  ArrowRight,
   Database,
-  Code2,
   ExternalLink,
-  ShieldAlert,
-  Radio,
   FileCode,
   X,
   ArrowUpDown,
@@ -30,6 +26,8 @@ import {
   ToolbarGroup,
   SearchInput,
   MotionDrawer,
+  PageHeader,
+  SegmentedControl,
 } from "@/components/ui";
 
 interface ApiViewProps {
@@ -164,142 +162,49 @@ export const ApiView: React.FC<ApiViewProps> = ({
   const getMethodBadgeClass = (method: string) => getHttpMethodBadgeClass(method);
 
   const getBlastRadiusBadge = (radius?: string) => {
-    switch (radius) {
-      case "critical":
-        return (
-          <Badge variant="danger" size="sm">
-            Critical
-          </Badge>
-        );
-      case "warning":
-        return (
-          <Badge variant="warning" size="sm">
-            Warning
-          </Badge>
-        );
-      default:
-        return (
-          <Badge variant="neutral" size="sm">
-            Low
-          </Badge>
-        );
-    }
+    const [label, dot] =
+      radius === "critical"
+        ? ["Critical", "bg-status-danger-text"]
+        : radius === "warning"
+          ? ["Warning", "bg-status-warning-text"]
+          : ["Low", "bg-text-faint"];
+    return (
+      <span className="inline-flex items-center gap-1.5 text-meta text-text-secondary">
+        <span className={`w-1.5 h-1.5 rounded-full ${dot}`} aria-hidden="true" />
+        {label}
+      </span>
+    );
   };
 
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-canvas" data-testid="api-view">
-      {/* Header */}
-      <div className="px-5 py-3 border-b border-border-default bg-surface/40 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-subheading font-semibold text-text-primary">
-              API Communication & Workflow Map
-            </h1>
-            <span className="text-caption font-mono px-2 py-0.5 rounded bg-elevated text-text-muted border border-border-default">
-              {endpoints.length} routes detected
-            </span>
-          </div>
-          <p className="text-caption text-text-muted mt-0.5">
-            Full-stack call paths tracing Client Caller Components to API Endpoints and Database Models.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="APIs"
+        meta={`${endpoints.length} route${endpoints.length === 1 ? "" : "s"}`}
+        subtitle="HTTP routes found in the source, the code that calls them, and the tables they touch."
+      />
 
-      {/* Visual Workflow Pipeline Banner */}
-      {selectedEndpoint && (
-        <div className="px-5 py-3 border-b border-border-default bg-surface/20">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs py-0.5">
-            {/* Step 1: Client Callers */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-canvas border border-border-default min-w-0">
-              <Radio className="w-3.5 h-3.5 text-text-muted shrink-0" />
-              <div className="min-w-0">
-                <div className="text-[10px] uppercase font-mono text-text-muted tracking-wider">
-                  Client Callers
-                </div>
-                <div className="font-mono text-text-primary font-medium truncate">
-                  {selectedEndpoint.caller_files && selectedEndpoint.caller_files.length > 0
-                    ? `${selectedEndpoint.caller_files.length} UI Component${selectedEndpoint.caller_files.length > 1 ? "s" : ""
-                    }`
-                    : "No direct callers detected"}
-                </div>
-              </div>
-            </div>
-
-            <ArrowRight className="w-4 h-4 text-text-muted shrink-0 hidden sm:block" />
-
-            {/* Step 2: API Gateway Handler */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-canvas border border-border-default min-w-0 max-w-full">
-              <Code2 className="w-3.5 h-3.5 text-text-muted shrink-0" />
-              <div className="min-w-0">
-                <div className="text-[10px] uppercase font-mono text-text-muted tracking-wider">
-                  API Gateway Handler
-                </div>
-                <div className="font-mono text-text-primary font-medium flex items-center gap-1.5 min-w-0">
-                  <span
-                    className={`px-1 rounded text-[10px] border shrink-0 ${getMethodBadgeClass(
-                      selectedEndpoint.method
-                    )}`}
-                  >
-                    {selectedEndpoint.method}
-                  </span>
-                  <span className="truncate">{selectedEndpoint.route}</span>
-                </div>
-              </div>
-            </div>
-
-            <ArrowRight className="w-4 h-4 text-text-muted shrink-0 hidden sm:block" />
-
-            {/* Step 3: Database Entity */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-canvas border border-border-default min-w-0">
-              <Database className="w-3.5 h-3.5 text-text-muted shrink-0" />
-              <div className="min-w-0">
-                <div className="text-[10px] uppercase font-mono text-text-muted tracking-wider">
-                  Downstream Database
-                </div>
-                <div className="font-mono text-text-primary font-medium truncate">
-                  {selectedEndpoint.affected_models && selectedEndpoint.affected_models.length > 0
-                    ? selectedEndpoint.affected_models.join(", ")
-                    : "No specific model mapped"}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Toolbar & Filter Pills */}
-      <Toolbar className="px-5 py-2 flex-wrap gap-2">
-        <ToolbarGroup className="flex-1 min-w-0 flex-wrap items-center gap-3">
-          <div className="w-72 max-w-full">
+      <Toolbar className="px-5 sm:px-7 py-2 flex-wrap gap-2">
+        <ToolbarGroup className="flex-1 min-w-0 items-center gap-3">
+          <div className="w-60 shrink-0">
             <SearchInput
               size="sm"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onClear={() => setQuery("")}
-              placeholder="Search routes, callers, models, files..."
+              placeholder="Search routes, callers, models"
             />
           </div>
-
-          <div className="flex flex-wrap items-center gap-1">
-            {methods.map((m) => (
-              <button
-                key={m}
-                onClick={() => setSelectedMethod(m)}
-                className={`px-2 py-0.5 rounded text-[11px] font-mono font-medium transition-colors border ${
-                  selectedMethod === m
-                    ? m === "ALL"
-                      ? "bg-text-primary text-canvas border-text-primary"
-                      : getMethodBadgeClass(m)
-                    : "bg-surface/50 text-text-secondary hover:bg-surface border-border-subtle"
-                }`}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            ariaLabel="HTTP method"
+            size="sm"
+            value={selectedMethod}
+            onChange={setSelectedMethod}
+            items={methods.map((m) => ({ id: m, label: m === "ALL" ? "All" : m }))}
+          />
         </ToolbarGroup>
-        <span className="text-caption text-text-muted font-mono tabular-nums whitespace-nowrap shrink-0">
-          {filtered.length} of {endpoints.length} routes
+        <span className="text-meta text-text-muted tabular-nums whitespace-nowrap shrink-0">
+          {filtered.length} of {endpoints.length}
         </span>
       </Toolbar>
 
@@ -317,7 +222,7 @@ export const ApiView: React.FC<ApiViewProps> = ({
       ) : (
         <div className="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0 overflow-hidden">
           {/* Table Area */}
-          <div className="flex-1 min-w-0 min-h-0 overflow-auto bg-surface">
+          <div className="flex-1 min-w-0 min-h-0 overflow-auto bg-surface border-t border-border-subtle">
             <Table className="min-w-[680px]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -351,13 +256,13 @@ export const ApiView: React.FC<ApiViewProps> = ({
                       </TableHead>
                     );
                   })}
-                  <TableHead>Database Models</TableHead>
+                  <TableHead>Tables</TableHead>
                   <TableHead
                     onClick={() => toggleSort("blast_radius")}
                     className="cursor-pointer hover:text-text-primary"
                   >
                     <span className="inline-flex items-center gap-1">
-                      <span>Blast Radius</span>
+                      <span>Impact</span>
                       {sortBy === "blast_radius" ? (
                         sortDesc ? (
                           <ArrowDown className="w-3 h-3 text-text-primary" />
@@ -390,18 +295,14 @@ export const ApiView: React.FC<ApiViewProps> = ({
                       }}
                     >
                       <TableCell>
-                        <span
-                          className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-medium border ${getMethodBadgeClass(
-                            endpoint.method
-                          )}`}
-                        >
+                        <span className={`font-mono text-meta font-semibold ${getMethodBadgeClass(endpoint.method)}`}>
                           {endpoint.method}
                         </span>
                       </TableCell>
-                      <TableCell className="font-mono text-caption text-text-primary font-medium">
+                      <TableCell className="font-mono text-meta text-text-primary">
                         {endpoint.route}
                       </TableCell>
-                      <TableCell className="font-mono text-caption text-text-muted">
+                      <TableCell className="font-mono text-meta text-text-muted">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -409,7 +310,7 @@ export const ApiView: React.FC<ApiViewProps> = ({
                             setSelectedEndpoint(endpoint);
                             onNavigateToFileLine?.(endpoint.file_path, endpoint.start_line);
                           }}
-                          className="hover:text-text-primary hover:underline text-left font-mono"
+                          className="hover:text-accent-text text-left font-mono"
                           title="Open file at declaration"
                         >
                           {endpoint.file_path}:{endpoint.start_line}
@@ -417,11 +318,11 @@ export const ApiView: React.FC<ApiViewProps> = ({
                       </TableCell>
                       <TableCell>
                         {callersCount > 0 ? (
-                          <Badge variant="neutral" size="sm" className="font-mono">
+                          <span className="text-meta text-text-secondary tabular-nums">
                             {callersCount} caller{callersCount > 1 ? "s" : ""}
-                          </Badge>
+                          </span>
                         ) : (
-                          <span className="font-mono text-[11px] text-text-muted">None</span>
+                          <span className="text-meta text-text-faint">None</span>
                         )}
                       </TableCell>
                       <TableCell>
@@ -436,7 +337,7 @@ export const ApiView: React.FC<ApiViewProps> = ({
                                     e.stopPropagation();
                                     onNavigateToDatabase(m);
                                   }}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated hover:bg-hover border border-border-default hover:border-border-strong font-mono text-[11px] text-text-primary transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1 font-mono text-meta text-text-primary hover:text-accent-text transition-colors"
                                   title={`Inspect ${m} in Database view`}
                                 >
                                   <Database className="w-2.5 h-2.5 text-text-muted shrink-0" />
@@ -449,22 +350,20 @@ export const ApiView: React.FC<ApiViewProps> = ({
                               ),
                             )}
                             {modelsCount > 2 && (
-                              <span className="text-[10px] font-mono text-text-muted">
+                              <span className="text-meta text-text-muted">
                                 +{modelsCount - 2}
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="font-mono text-[11px] text-text-muted">—</span>
+                          <span className="text-meta text-text-faint">—</span>
                         )}
                       </TableCell>
                       <TableCell>{getBlastRadiusBadge(endpoint.blast_radius)}</TableCell>
                       <TableCell>
-                        <Badge variant={endpoint.confidence} size="sm">
-                          {endpoint.confidence}
-                        </Badge>
+                        <span className="text-meta text-text-muted">{endpoint.confidence}</span>
                       </TableCell>
-                      <TableCell className="text-caption text-text-secondary">
+                      <TableCell className="text-meta text-text-secondary">
                         {endpoint.framework}
                       </TableCell>
                     </TableRow>
@@ -474,199 +373,148 @@ export const ApiView: React.FC<ApiViewProps> = ({
             </Table>
           </div>
 
-          {/* Right Inspector Drawer */}
+          {/* Endpoint detail */}
           {selectedEndpoint && (
             <MotionDrawer
               key={`${selectedEndpoint.method}-${selectedEndpoint.route}`}
               direction="right"
-              className="w-full lg:w-80 xl:w-96 max-h-[45%] lg:max-h-none border-t lg:border-t-0 lg:border-l border-border-default bg-surface/40 flex flex-col min-h-0 min-w-0 shrink-0 overflow-y-auto p-4 space-y-4"
+              className="w-full lg:w-80 xl:w-96 max-h-[45%] lg:max-h-none border-t lg:border-t-0 lg:border-l border-border-subtle bg-canvas flex flex-col min-h-0 min-w-0 shrink-0 overflow-y-auto px-5 py-5 space-y-6"
               data-testid="api-detail-drawer"
             >
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold border shrink-0 ${getMethodBadgeClass(
-                        selectedEndpoint.method
-                      )}`}
-                    >
-                      {selectedEndpoint.method}
-                    </span>
-                    {getBlastRadiusBadge(selectedEndpoint.blast_radius)}
-                  </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className={`font-mono text-meta font-semibold ${getMethodBadgeClass(selectedEndpoint.method)}`}>
+                    {selectedEndpoint.method}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setSelectedEndpoint(null)}
-                    className="p-1 rounded text-text-muted hover:text-text-primary hover:bg-hover transition-colors shrink-0"
+                    className="p-1 -m-1 rounded-md text-text-muted hover:text-text-primary hover:bg-hover transition-colors shrink-0 focus-ring"
                     title="Close endpoint inspector"
                     aria-label="Close endpoint inspector"
                     data-testid="close-api-drawer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
-                <h2 className="font-mono text-sm font-semibold text-text-primary mt-2 break-all">
+                <h2 className="font-mono text-subheading font-semibold text-text-primary mt-1 break-all">
                   {selectedEndpoint.route}
                 </h2>
-                <div className="flex items-center gap-1.5 text-xs text-text-muted mt-1">
-                  <span>{selectedEndpoint.framework}</span>
-                  <span>•</span>
-                  <Badge variant={selectedEndpoint.confidence} size="sm">
-                    {selectedEndpoint.confidence}
-                  </Badge>
-                </div>
-              </div>
-
-              {/* Source Implementation */}
-              <div className="p-3 rounded-md bg-canvas border border-border-default min-w-0">
-                <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-between gap-2">
-                  <span>Source File</span>
-                  <button
-                    onClick={() =>
-                      onNavigateToFileLine?.(selectedEndpoint.file_path, selectedEndpoint.start_line)
-                    }
-                    className="text-text-primary hover:underline flex items-center gap-1 font-mono text-[10px] shrink-0"
-                  >
-                    Jump to code <ExternalLink className="w-3 h-3" />
-                  </button>
-                </div>
-                <div className="font-mono text-xs text-text-primary break-all">
-                  {selectedEndpoint.file_path}:{selectedEndpoint.start_line}
-                </div>
-                {selectedEndpoint.snippet && (
-                  <pre className="mt-2 p-2 rounded bg-surface font-mono text-[11px] text-text-secondary overflow-x-auto whitespace-pre-wrap break-all border border-border-subtle">
-                    {selectedEndpoint.snippet}
-                  </pre>
-                )}
-              </div>
-
-              {/* Plain English Workflow Explanation */}
-              <div className="p-3 rounded-md bg-canvas border border-border-default min-w-0">
-                <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
-                  Workflow Explanation
-                </div>
-                <p className="text-xs text-text-secondary leading-relaxed break-words">
-                  Handles incoming HTTP {selectedEndpoint.method} requests at{" "}
-                  <code className="text-text-primary font-mono break-all">{selectedEndpoint.route}</code>.
-                  {selectedEndpoint.caller_files && selectedEndpoint.caller_files.length > 0 ? (
-                    <>
-                      {" "}Called by {selectedEndpoint.caller_files.length} client component
-                      {selectedEndpoint.caller_files.length > 1 ? "s" : ""} to orchestrate user
-                      actions.
-                    </>
-                  ) : (
-                    <> No direct client callers detected via static pattern analysis.</>
-                  )}
-                  {selectedEndpoint.affected_models && selectedEndpoint.affected_models.length > 0 && (
-                    <>
-                      {" "}Mutates or reads data from the{" "}
-                      <strong>{selectedEndpoint.affected_models.join(", ")}</strong> schema entity.
-                    </>
-                  )}
+                <p className="mt-1 text-meta text-text-muted">
+                  {selectedEndpoint.framework} · {selectedEndpoint.confidence} evidence
                 </p>
               </div>
 
-              {/* Linked Database Models */}
+              <DetailSection
+                title="Declared in"
+                action={
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToFileLine?.(selectedEndpoint.file_path, selectedEndpoint.start_line)}
+                    className="inline-flex items-center gap-1 text-meta text-accent-text hover:underline"
+                  >
+                    Open <ExternalLink className="w-3 h-3" />
+                  </button>
+                }
+              >
+                <p className="font-mono text-meta text-text-primary break-all">
+                  {selectedEndpoint.file_path}:{selectedEndpoint.start_line}
+                </p>
+                {selectedEndpoint.snippet && (
+                  <pre className="mt-2 p-3 rounded-md bg-surface font-mono text-meta text-text-secondary overflow-x-auto whitespace-pre-wrap break-all border border-border-subtle">
+                    {selectedEndpoint.snippet}
+                  </pre>
+                )}
+              </DetailSection>
+
+              <DetailSection title="What it does">
+                <p className="text-body text-text-secondary leading-relaxed break-words">
+                  Handles HTTP {selectedEndpoint.method} requests at{" "}
+                  <code className="text-text-primary font-mono break-all">{selectedEndpoint.route}</code>.
+                  {selectedEndpoint.caller_files && selectedEndpoint.caller_files.length > 0 ? (
+                    <>
+                      {" "}Called from {selectedEndpoint.caller_files.length} client file
+                      {selectedEndpoint.caller_files.length > 1 ? "s" : ""}.
+                    </>
+                  ) : (
+                    <> No client callers were found by static analysis.</>
+                  )}
+                  {selectedEndpoint.affected_models && selectedEndpoint.affected_models.length > 0 && (
+                    <>
+                      {" "}Reads or writes{" "}
+                      <span className="text-text-primary">{selectedEndpoint.affected_models.join(", ")}</span>.
+                    </>
+                  )}
+                </p>
+              </DetailSection>
+
               {selectedEndpoint.affected_models && selectedEndpoint.affected_models.length > 0 && (
-                <div className="p-3 rounded-md bg-canvas border border-border-default min-w-0">
-                  <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-2 flex items-center justify-between">
-                    <span>Database Models</span>
-                    <span className="font-mono text-[10px] text-text-muted">
-                      {selectedEndpoint.affected_models.length}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedEndpoint.affected_models.map((model) =>
-                      onNavigateToDatabase ? (
-                        <button
-                          key={model}
-                          type="button"
-                          onClick={() => onNavigateToDatabase(model)}
-                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-surface hover:bg-hover border border-border-default hover:border-border-strong font-mono text-xs text-text-primary transition-colors cursor-pointer"
-                          title={`Open ${model} in Database view`}
-                        >
-                          <Database className="w-3 h-3 text-text-muted shrink-0" />
-                          <span>{model}</span>
-                          <ExternalLink className="w-2.5 h-2.5 text-text-muted shrink-0" />
-                        </button>
-                      ) : (
-                        <Badge key={model} variant="neutral" size="sm" className="font-mono">
-                          {model}
-                        </Badge>
-                      ),
-                    )}
-                  </div>
-                </div>
+                <DetailSection title="Tables" count={selectedEndpoint.affected_models.length}>
+                  <ul className="bg-surface rounded-lg border border-border-subtle divide-y divide-border-subtle overflow-hidden">
+                    {selectedEndpoint.affected_models.map((model) => (
+                      <li key={model}>
+                        {onNavigateToDatabase ? (
+                          <button
+                            type="button"
+                            onClick={() => onNavigateToDatabase(model)}
+                            className="w-full flex items-center gap-2 px-3 py-2 text-left font-mono text-meta text-text-primary hover:bg-hover transition-colors"
+                            title={`Open ${model} in Database view`}
+                          >
+                            <Database className="w-3.5 h-3.5 text-text-muted shrink-0" />
+                            <span className="flex-1 truncate">{model}</span>
+                            <ExternalLink className="w-3 h-3 text-text-faint shrink-0" />
+                          </button>
+                        ) : (
+                          <span className="flex items-center gap-2 px-3 py-2 font-mono text-meta text-text-primary">
+                            <Database className="w-3.5 h-3.5 text-text-muted shrink-0" />
+                            {model}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </DetailSection>
               )}
 
-              {/* Client Caller Files */}
-              <div className="p-3 rounded-md bg-canvas border border-border-default min-w-0">
-                <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-2 flex items-center justify-between">
-                  <span>Calling Components</span>
-                  <span className="font-mono text-[10px] text-text-muted">
-                    {selectedEndpoint.caller_files?.length || 0}
-                  </span>
-                </div>
+              <DetailSection title="Called from" count={selectedEndpoint.caller_files?.length || 0}>
                 {selectedEndpoint.caller_files && selectedEndpoint.caller_files.length > 0 ? (
-                  <div className="space-y-1.5">
+                  <ul className="bg-surface rounded-lg border border-border-subtle divide-y divide-border-subtle overflow-hidden">
                     {selectedEndpoint.caller_files.map((caller) => {
                       const colonMatch = caller.match(/^(.*):(\d+)$/);
                       const file = colonMatch ? colonMatch[1] : caller;
                       const lineNum = colonMatch ? parseInt(colonMatch[2], 10) || 1 : 1;
                       return (
-                        <button
-                          key={caller}
-                          type="button"
-                          onClick={() => onNavigateToFileLine?.(file, lineNum)}
-                          className="w-full text-left flex items-center justify-between p-1.5 rounded bg-surface hover:bg-hover cursor-pointer border border-border-subtle group"
-                        >
-                          <div className="flex items-center gap-1.5 min-w-0">
+                        <li key={caller}>
+                          <button
+                            type="button"
+                            onClick={() => onNavigateToFileLine?.(file, lineNum)}
+                            className="w-full text-left flex items-center gap-2 px-3 py-2 hover:bg-hover transition-colors"
+                          >
                             <FileCode className="w-3.5 h-3.5 text-text-muted shrink-0" />
-                            <span className="font-mono text-xs text-text-primary truncate">
-                              {file}
-                            </span>
-                          </div>
-                          <span className="font-mono text-[10px] text-text-muted group-hover:text-text-primary shrink-0 ml-2">
-                            L{lineNum}
-                          </span>
-                        </button>
+                            <span className="flex-1 font-mono text-meta text-text-primary truncate">{file}</span>
+                            <span className="font-mono text-meta text-text-muted shrink-0">L{lineNum}</span>
+                          </button>
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
                 ) : (
-                  <div className="text-xs text-text-muted italic">
-                    No client callers detected. (Could be an external webhook or internal microservice route)
-                  </div>
+                  <p className="text-body text-text-muted">
+                    No client callers found. The route may be called by an external service or webhook.
+                  </p>
                 )}
-              </div>
+              </DetailSection>
 
-              {/* Blast Radius / Impact Warning */}
-              <div className="p-3 rounded-md bg-canvas border border-border-default min-w-0">
-                <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                  <ShieldAlert className="w-3.5 h-3.5 text-text-muted" />
-                  <span>Blast Radius Analysis</span>
-                </div>
-                <p className="text-xs text-text-secondary leading-relaxed mt-1 break-words">
-                  {selectedEndpoint.blast_radius === "critical" ? (
-                    <span className="text-status-danger-text font-medium">
-                      High Impact: Modifying this route signature or response payload will break{" "}
-                      {selectedEndpoint.caller_files?.length || 0} client components and may affect{" "}
-                      {selectedEndpoint.affected_models?.join(", ")} database models.
-                    </span>
-                  ) : selectedEndpoint.blast_radius === "warning" ? (
-                    <span className="text-status-warning-text font-medium">
-                      Moderate Impact: Changes will directly propagate to{" "}
-                      {selectedEndpoint.caller_files?.length || 0} calling components. Verify input
-                      validation before modifying.
-                    </span>
-                  ) : (
-                    <span className="text-text-muted">
-                      Low Impact: No direct dependent client components detected. Safe to refactor or
-                      extend.
-                    </span>
-                  )}
+              <DetailSection title="Impact of changing it">
+                {getBlastRadiusBadge(selectedEndpoint.blast_radius)}
+                <p className="mt-1.5 text-body text-text-secondary leading-relaxed break-words">
+                  {selectedEndpoint.blast_radius === "critical"
+                    ? `Changing this route's signature or response affects ${selectedEndpoint.caller_files?.length || 0} client files and the ${selectedEndpoint.affected_models?.join(", ")} tables.`
+                    : selectedEndpoint.blast_radius === "warning"
+                      ? `Changes reach ${selectedEndpoint.caller_files?.length || 0} calling files directly. Check input validation before editing.`
+                      : "No dependent client files were found."}
                 </p>
-              </div>
+              </DetailSection>
             </MotionDrawer>
           )}
         </div>
@@ -674,3 +522,21 @@ export const ApiView: React.FC<ApiViewProps> = ({
     </div>
   );
 };
+
+const DetailSection: React.FC<{
+  title: string;
+  count?: number;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ title, count, action, children }) => (
+  <section className="min-w-0">
+    <div className="flex items-baseline justify-between gap-2 mb-1.5">
+      <h3 className="text-meta font-semibold text-text-secondary">
+        {title}
+        {count !== undefined && <span className="ml-1.5 font-normal text-text-muted tabular-nums">{count}</span>}
+      </h3>
+      {action}
+    </div>
+    {children}
+  </section>
+);

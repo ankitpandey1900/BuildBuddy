@@ -1,4 +1,6 @@
-use rusqlite::{params, Connection, Result};
+//! Import edges, findings and the file details the inspector shows.
+
+use rusqlite::{params, Connection, OptionalExtension, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::graph::model::{DependencyOverview, ImportEdge, ResolutionStatus};
@@ -124,6 +126,36 @@ impl GraphStore {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    pub fn insert_finding_evidence(
+        conn: &Connection,
+        project_id: i64,
+        file_path: &str,
+        line_number: usize,
+        snippet: &str,
+        confidence: &str,
+        evidence_type: &str,
+    ) -> Option<i64> {
+        let line = line_number.max(1) as i64;
+        conn.query_row(
+            "INSERT INTO source_evidence (
+                project_id, file_path, start_line, end_line,
+                start_column, end_column, snippet, confidence, evidence_type
+            ) VALUES (?1, ?2, ?3, ?4, 0, 0, ?5, ?6, ?7)
+            RETURNING id",
+            params![
+                project_id,
+                file_path,
+                line,
+                line,
+                snippet,
+                confidence,
+                evidence_type,
+            ],
+            |row| row.get(0),
+        )
+        .ok()
     }
 
     pub fn insert_finding(
@@ -344,6 +376,95 @@ impl GraphStore {
         Ok(())
     }
 
+    /// Status of the dependency-vulnerability check from the most recent run that recorded one.
+    pub fn get_latest_vuln_scan(conn: &Connection, project_id: i64) -> Result<Option<crate::vuln::VulnScanStatus>> {
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT vuln_scan_json FROM analysis_runs
+                 WHERE project_id = ?1 AND vuln_scan_json IS NOT NULL
+                 ORDER BY id DESC LIMIT 1",
+                params![project_id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(raw.and_then(|json| serde_json::from_str(&json).ok()))
+    }
+
+    /// One security finding per (package version, advisory), anchored to the lockfile line.
+    pub fn append_vulnerable_dependency_findings(
+        conn: &Connection,
+        project_id: i64,
+        matches: &[crate::vuln::VulnerableMatch],
+    ) -> Result<()> {
+        for m in matches {
+            let p = &m.package;
+            let a = &m.advisory;
+            let title = format!("{} {} has a known vulnerability ({})", p.name, p.version, a.id);
+            let mut description = if a.summary.is_empty() { a.id.clone() } else { a.summary.clone() };
+            if !description.ends_with('.') {
+                description.push('.');
+            }
+            match &m.fixed_in {
+                Some(fix) => description.push_str(&format!(" Fixed in {}.", fix)),
+                None => description.push_str(" The advisory lists no fixed version."),
+            }
+            let cves: Vec<&str> = a.aliases.iter().filter(|x| x.starts_with("CVE-")).map(String::as_str).collect();
+            if !cves.is_empty() {
+                description.push_str(&format!(" Also tracked as {}.", cves.join(", ")));
+            }
+            let evidence_id = Self::insert_finding_evidence(
+                conn,
+                project_id,
+                &p.lockfile,
+                p.line,
+                &format!("{} {} ({})", p.name, p.version, p.ecosystem),
+                "static",
+                "manifest_entry",
+            );
+            let metadata = serde_json::json!({
+                "rule": "known_vulnerable_dependency",
+                "cwe": a.cwe_ids.first().cloned().unwrap_or_else(|| "CWE-1395".to_string()),
+                "advisory_id": a.id,
+                "aliases": a.aliases,
+                "ecosystem": p.ecosystem,
+                "package": p.name,
+                "version": p.version,
+                "fixed_in": m.fixed_in,
+                "file_path": p.lockfile,
+                "line": p.line,
+            })
+            .to_string();
+            Self::insert_finding(conn, project_id, "security", &title, &description, a.severity, "static", evidence_id, &metadata)?;
+        }
+        Ok(())
+    }
+
+    /// Files no import chain from an entry point reaches (category dead_code, cleared with health findings).
+    pub fn append_unreachable_file_findings(conn: &Connection, project_id: i64, paths: &[String]) -> Result<()> {
+        for path in paths {
+            let evidence_id = Self::insert_finding_evidence(conn, project_id, path, 1, "File-level reachability", "inferred", "heuristic");
+            let metadata = serde_json::json!({
+                "rule": "unreachable_file",
+                "cwe": crate::health::cwe_for_rule("unreachable_file"),
+                "file_path": path,
+                "line": 1,
+            })
+            .to_string();
+            Self::insert_finding(
+                conn,
+                project_id,
+                "dead_code",
+                "File not reached from any entry point",
+                "No chain of imports from a detected entry point or route reaches this file. It may be unused, or loaded in a way static imports do not show (dynamic import, plugin, script).",
+                "low",
+                "inferred",
+                evidence_id,
+                &metadata,
+            )?;
+        }
+        Ok(())
+    }
+
     pub fn refresh_health_findings(conn: &Connection, project_id: i64, candidates: &[HealthFinding]) -> Result<()> {
         conn.execute("DELETE FROM findings WHERE project_id = ?1 AND category IN ('security', 'dead_code')", params![project_id])?;
         for candidate in candidates {
@@ -353,7 +474,13 @@ impl GraphStore {
                  VALUES (?1, ?2, ?3, ?3, 0, 0, ?4, ?5, ?6) RETURNING id",
                 params![project_id, candidate.file_path, candidate.line_number as i64, candidate.evidence_snippet, candidate.confidence, evidence_type], |row| row.get(0),
             )?;
-            let metadata = format!(r#"{{"rule":{},"file_path":{},"line":{}}}"#, serde_json::to_string(candidate.rule).unwrap_or_default(), serde_json::to_string(&candidate.file_path).unwrap_or_default(), candidate.line_number);
+            let metadata = serde_json::json!({
+                "rule": candidate.rule,
+                "cwe": crate::health::cwe_for_rule(candidate.rule),
+                "file_path": candidate.file_path,
+                "line": candidate.line_number,
+            })
+            .to_string();
             Self::insert_finding(conn, project_id, candidate.category, candidate.title, candidate.description, candidate.severity, candidate.confidence, Some(evidence_id), &metadata)?;
         }
         Ok(())
@@ -484,13 +611,13 @@ impl GraphStore {
         let trimmed_fwd = norm_fwd.trim_start_matches("./").trim_start_matches('/');
         let trimmed_back = norm_back.trim_start_matches(".\\").trim_start_matches('\\');
 
-        let file_id_res: Result<i64> = conn.query_row(
-            "SELECT id FROM files WHERE project_id = ?1 AND (relative_path = ?2 OR relative_path = ?3 OR relative_path = ?4 OR relative_path = ?5 OR relative_path = ?6)",
+        let file_row: Result<(i64, String, String)> = conn.query_row(
+            "SELECT id, relative_path, status FROM files WHERE project_id = ?1 AND (relative_path = ?2 OR relative_path = ?3 OR relative_path = ?4 OR relative_path = ?5 OR relative_path = ?6)",
             params![project_id, file_path, norm_fwd, norm_back, trimmed_fwd, trimmed_back],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         );
-        let file_id = match file_id_res {
-            Ok(id) => id,
+        let (file_id, stored_path, file_status) = match file_row {
+            Ok(row) => row,
             Err(_) => return Ok(None),
         };
 
@@ -531,7 +658,8 @@ impl GraphStore {
 
         // 4. Exported symbols (join source_evidence for start_line and functions for cyclomatic_complexity)
         let mut sym_stmt = conn.prepare(
-            "SELECT s.name, s.kind, COALESCE(se.start_line, 1), s.is_exported, COALESCE(f.cyclomatic_complexity, 1)
+            "SELECT s.name, s.kind, COALESCE(se.start_line, 1), s.is_exported, COALESCE(f.cyclomatic_complexity, 1),
+                    s.docstring, s.parent_name
              FROM symbols s
              LEFT JOIN source_evidence se ON s.source_evidence_id = se.id
              LEFT JOIN functions f ON f.symbol_id = s.id
@@ -546,6 +674,8 @@ impl GraphStore {
                 line_number: r.get(2)?,
                 is_exported: is_exp_int != 0,
                 complexity: r.get(4)?,
+                doc: r.get::<_, Option<String>>(5)?.map(|d| first_paragraph(&d)).filter(|d| !d.is_empty()),
+                parent_name: r.get(6)?,
             })
         })?
         .filter_map(|r| r.ok())
@@ -582,77 +712,141 @@ impl GraphStore {
             "low".to_string()
         };
 
-        // 7. Role & Explanation
-        let p_lower = file_path.to_ascii_lowercase();
-        let (role, explanation) = if !api_endpoints.is_empty() {
-            (
-                "API Gateway Route Handler",
-                format!("Exposes {} HTTP endpoint(s) ({}) for external consumers. Handles requests, input validation, and coordinates business workflows.",
-                    api_endpoints.len(),
-                    api_endpoints.iter().map(|e| format!("{} {}", e.method, e.route)).collect::<Vec<_>>().join(", ")
-                ),
-            )
-        } else if p_lower.contains("/api/") || p_lower.ends_with("route.ts") || p_lower.ends_with("route.js") {
-            (
-                "API Gateway Route Handler",
-                "Handles incoming HTTP requests, parses payloads, validates input schemas, and coordinates responses.".to_string(),
-            )
-        } else if p_lower.ends_with(".prisma") {
-            (
-                "Database Persistence Schema",
-                "Defines Prisma entity models, relational foreign keys, database columns, and storage schemas.".to_string(),
-            )
-        } else if p_lower.ends_with(".tsx") || p_lower.ends_with(".jsx") {
-            (
-                "UI Presentation Component",
-                "Renders interactive visual interface components and binds user interactions.".to_string(),
-            )
-        } else if p_lower.contains("store") || p_lower.contains("state") || p_lower.contains("slice") || p_lower.contains("atom") {
-            (
-                "State Management Store",
-                "Maintains reactive application state, mutations, and cross-component subscriptions.".to_string(),
-            )
-        } else if p_lower.contains("validation") || p_lower.contains("schema") || p_lower.contains("contract") {
-            (
-                "Data Contract & Validation",
-                "Enforces runtime data schema boundaries, field assertions, and TypeScript type contracts.".to_string(),
-            )
-        } else if p_lower.contains("db") || p_lower.contains("repo") || p_lower.contains("client") || p_lower.contains("repository") {
-            (
-                "Database Access Layer",
-                "Interfaces directly with persistence storage, executing queries, mutations, and connection pooling.".to_string(),
-            )
-        } else if p_lower.contains("hook") {
-            (
-                "Custom React Hook",
-                "Encapsulates reusable stateful logic, asynchronous side effects, and lifecycle interactions.".to_string(),
-            )
-        } else if p_lower.contains("test") || p_lower.contains("spec") {
-            (
-                "Automated Verification Suite",
-                "Executes functional test suites, unit assertions, and verifies regression safety.".to_string(),
-            )
-        } else if p_lower.ends_with(".json") || p_lower.ends_with(".yaml") || p_lower.ends_with(".yml") || p_lower.ends_with(".toml") {
-            (
-                "Configuration & Project Manifest",
-                "Defines build configurations, runtime parameters, container topologies, or dependency manifests.".to_string(),
-            )
-        } else if p_lower.ends_with(".md") {
-            (
-                "Project Documentation",
-                "Provides architecture overviews, developer onboarding guides, and operational runbooks.".to_string(),
-            )
-        } else {
-            (
-                "Domain Business Logic",
-                "Encapsulates domain algorithms, reusable services, and core operational workflows.".to_string(),
-            )
+        // 7. Detected side effects per function -> behaviours.
+        let mut fx_stmt = conn.prepare(
+            "SELECT name, COALESCE(side_effects_json, '[]') FROM functions WHERE file_id = ?1 ORDER BY name ASC",
+        )?;
+        let mut by_category: std::collections::BTreeMap<String, Vec<String>> = std::collections::BTreeMap::new();
+        for row in fx_stmt.query_map(params![file_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+            let Ok((func, json)) = row else { continue };
+            let markers: Vec<serde_json::Value> = serde_json::from_str(&json).unwrap_or_default();
+            for marker in markers {
+                if let Some(cat) = marker.get("category").and_then(|c| c.as_str()) {
+                    let list = by_category.entry(cat.to_string()).or_default();
+                    if !list.contains(&func) {
+                        list.push(func.clone());
+                    }
+                }
+            }
+        }
+        let mut behaviours: Vec<String> = Vec::new();
+        if !api_endpoints.is_empty() {
+            let routes: Vec<String> = api_endpoints.iter().map(|e| format!("{} {}", e.method.to_uppercase(), e.route)).collect();
+            behaviours.push(format!(
+                "Handles {} HTTP route{}: {}",
+                routes.len(),
+                if routes.len() == 1 { "" } else { "s" },
+                crate::explain::list_names(&routes, 4)
+            ));
+        }
+        for (cat, funcs) in &by_category {
+            if let Some(phrase) = crate::explain::behaviour_phrase(cat) {
+                behaviours.push(format!("{} (in {})", phrase, crate::explain::list_names(funcs, 3)));
+            }
+        }
+
+        // 8. Active findings in this file.
+        let mut fc_stmt = conn.prepare(
+            "SELECT f.category, COUNT(*) FROM active_findings f
+             JOIN source_evidence se ON se.id = f.source_evidence_id
+             WHERE f.project_id = ?1 AND se.file_path = ?2
+             GROUP BY f.category ORDER BY COUNT(*) DESC",
+        )?;
+        let finding_counts: Vec<FileFindingCount> = fc_stmt
+            .query_map(params![project_id, stored_path], |r| Ok(FileFindingCount { category: r.get(0)?, count: r.get(1)? }))?
+            .filter_map(|r| r.ok())
+            .collect();
+
+        // 9. The author's own header comment, read from disk (read-only, first lines only).
+        let root: Option<String> = conn
+            .query_row("SELECT root_path FROM projects WHERE id = ?1", params![project_id], |r| r.get(0))
+            .ok();
+        let self_description = root.and_then(|root| {
+            let path = std::path::Path::new(&root).join(&stored_path);
+            let meta = std::fs::metadata(&path).ok()?;
+            if meta.len() > 2 * 1024 * 1024 {
+                return None;
+            }
+            let content = std::fs::read_to_string(&path).ok()?;
+            crate::explain::leading_description(&content, &stored_path)
+        });
+
+        // 10. Kind and a plain summary assembled only from the facts above.
+        let lower = stored_path.to_ascii_lowercase();
+        let top_level: Vec<&SymbolSummaryDto> = exported_symbols.iter().filter(|s| s.parent_name.is_none()).collect();
+        let uses_react = external_packages_used.iter().any(|p| p == "react" || p.starts_with("react/") || p == "react-dom");
+        let renders_ui = (lower.ends_with(".tsx") || lower.ends_with(".jsx"))
+            && uses_react
+            && top_level.iter().any(|s| s.name.chars().next().is_some_and(|c| c.is_ascii_uppercase()));
+        let role = crate::explain::file_kind(&stored_path, renders_ui);
+
+        let mut sentences: Vec<String> = Vec::new();
+        let mut kinds: std::collections::BTreeMap<&str, Vec<String>> = std::collections::BTreeMap::new();
+        for sym in &top_level {
+            let group = match sym.kind.as_str() {
+                "function" | "method" => "function",
+                "class" | "struct" => "class",
+                "interface" | "trait" | "protocol" => "interface",
+                "type" | "type_alias" | "enum" => "type",
+                _ => "value",
+            };
+            kinds.entry(group).or_default().push(sym.name.clone());
+        }
+        let plural = |group: &str, n: usize| -> String {
+            let word = match group {
+                "function" => "function",
+                "class" => "class",
+                "interface" => "interface",
+                "type" => "type",
+                _ => "top-level value",
+            };
+            if n == 1 { word.to_string() } else if word == "class" { "classes".into() } else { format!("{}s", word) }
         };
+        let parts: Vec<String> = ["function", "class", "interface", "type", "value"]
+            .iter()
+            .filter_map(|g| kinds.get(g).map(|names| format!("{} {} ({})", names.len(), plural(g, names.len()), crate::explain::list_names(names, 3))))
+            .collect();
+        if !parts.is_empty() {
+            sentences.push(format!("Defines {}.", crate::explain::list_names(&parts, 5)));
+        } else if file_status == "parsed" && crate::scanner::classifier::classify_file(std::path::Path::new(&stored_path)).is_some_and(|l| l.category == "programming") {
+            sentences.push("Has no named functions, classes or types; it runs code at the top level or only re-exports.".into());
+        }
+        let is_code = !exported_symbols.is_empty() || !internal_dependencies.is_empty() || !external_packages_used.is_empty();
+        if is_code {
+            sentences.push(match dep_count {
+                0 => "No other project file imports it.".to_string(),
+                1 => "1 other project file imports it, so changes here can affect it.".to_string(),
+                n => format!("{} other project files import it, so changes here can affect them.", n),
+            });
+            let mut uses = Vec::new();
+            if !internal_dependencies.is_empty() {
+                uses.push(format!(
+                    "{} project file{}",
+                    internal_dependencies.len(),
+                    if internal_dependencies.len() == 1 { "" } else { "s" }
+                ));
+            }
+            if !external_packages_used.is_empty() {
+                uses.push(format!(
+                    "the package{} {}",
+                    if external_packages_used.len() == 1 { "" } else { "s" },
+                    crate::explain::list_names(&external_packages_used, 3)
+                ));
+            }
+            if !uses.is_empty() {
+                sentences.push(format!("It uses {}.", uses.join(" and ")));
+            }
+        }
+        let explanation = sentences.join(" ");
+        let role = role.as_str();
 
         Ok(Some(FileIntelligenceDto {
             file_path: file_path.to_string(),
             role: role.to_string(),
             explanation,
+            self_description,
+            behaviours,
+            finding_counts,
             blast_radius_level,
             direct_dependants_count: dep_count,
             direct_dependants,
@@ -692,6 +886,12 @@ pub struct SymbolSummaryDto {
     pub line_number: i64,
     pub is_exported: bool,
     pub complexity: Option<i64>,
+    /// First paragraph of the symbol's doc comment, when it has one.
+    #[serde(default)]
+    pub doc: Option<String>,
+    /// Enclosing class or type for methods; `None` for top-level definitions.
+    #[serde(default)]
+    pub parent_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -704,8 +904,19 @@ pub struct FileApiEndpointDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileIntelligenceDto {
     pub file_path: String,
+    /// What kind of file this is, from its name and language (e.g. "React component (TypeScript)").
     pub role: String,
+    /// Plain-language summary built from the index: definitions, routes, who imports it, what it uses.
     pub explanation: String,
+    /// The author's own description from the top of the file, quoted as written.
+    #[serde(default)]
+    pub self_description: Option<String>,
+    /// Detected behaviours such as "Makes network requests (in fetchUser)".
+    #[serde(default)]
+    pub behaviours: Vec<String>,
+    /// Active findings located in this file, per category.
+    #[serde(default)]
+    pub finding_counts: Vec<FileFindingCount>,
     pub blast_radius_level: String,
     pub direct_dependants_count: usize,
     pub direct_dependants: Vec<String>,
@@ -714,6 +925,12 @@ pub struct FileIntelligenceDto {
     pub exported_symbols: Vec<SymbolSummaryDto>,
     #[serde(default)]
     pub api_endpoints: Vec<FileApiEndpointDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileFindingCount {
+    pub category: String,
+    pub count: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -882,7 +1099,9 @@ mod tests {
         assert!(intel_opt.is_some());
         let intel = intel_opt.unwrap();
 
-        assert_eq!(intel.role, "API Gateway Route Handler");
+        assert_eq!(intel.role, "TypeScript source file");
+        assert_eq!(intel.behaviours, vec!["Handles 1 HTTP route: GET /api/academies/[id]".to_string()]);
+        assert!(intel.explanation.starts_with("Defines 1 function (GET)."), "{}", intel.explanation);
         assert_eq!(intel.exported_symbols.len(), 1);
         assert_eq!(intel.exported_symbols[0].name, "GET");
         assert_eq!(intel.exported_symbols[0].line_number, 15);
@@ -998,4 +1217,9 @@ mod tests {
         assert_eq!(after.len(), 2);
         assert!(after.iter().any(|f| f.category == "dead_code" && f.title == "Unused export: runJob"));
     }
+}
+
+/// First paragraph of a doc comment, on one line.
+fn first_paragraph(doc: &str) -> String {
+    doc.split("\n\n").next().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ")
 }

@@ -1,3 +1,7 @@
+/**
+ * Per-project settings stored as JSON in the projects table: ignore rules, complexity threshold,
+ * dismissed findings, auto re-scan and the vulnerability database folder.
+ */
 import type { Finding } from "@/types/ipc";
 
 export interface DismissedFindingRecord {
@@ -15,6 +19,8 @@ export interface ProjectSettingsData {
   dismissed_findings: DismissedFindingRecord[];
   /** Re-run the analysis automatically when project files change. Default on. */
   auto_rescan: boolean;
+  /** Folder of extracted OSV advisories for the offline dependency check. Unset turns it off. */
+  vulnerability_db_path?: string;
   [key: string]: unknown;
 }
 

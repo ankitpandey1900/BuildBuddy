@@ -1,3 +1,5 @@
+//! Python import resolution: dotted and relative imports, packages and `__init__.py`.
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

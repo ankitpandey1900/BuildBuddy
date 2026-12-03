@@ -1,3 +1,5 @@
+//! Commands for files, file contents and symbols.
+
 use std::fs::File;
 use std::io::Read;
 use std::path::PathBuf;

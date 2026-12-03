@@ -78,7 +78,7 @@ export const FileTreeNode: React.FC<FileTreeNodeProps> = ({
       onClick={() => file && onSelectFile(file)}
       className={`h-7 flex items-center justify-between pr-2 cursor-pointer text-body select-none group transition-colors duration-150 rounded-sm mx-1 ${
         isSelected
-          ? "bg-accent-subtle text-accent-text"
+          ? "bg-accent-subtle text-text-primary font-medium"
           : "hover:bg-hover text-text-secondary hover:text-text-primary"
       }`}
     >

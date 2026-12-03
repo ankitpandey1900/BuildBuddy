@@ -1,3 +1,5 @@
+//! Parses files in parallel with per-file size and time limits, so one huge file can't stall a scan.
+
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

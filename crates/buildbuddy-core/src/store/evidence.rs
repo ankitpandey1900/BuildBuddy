@@ -1,3 +1,5 @@
+//! Source evidence rows (file, lines, confidence), and pruning of rows nothing points at anymore.
+
 use rusqlite::{Connection, Result};
 
 /// Deletes this project's evidence rows that no table references any more.

@@ -1,3 +1,6 @@
+//! Generated documents. Each generator turns index facts into sections with source keys, and the
+//! lint rejects filler wording. If a fact isn't in the index, the document doesn't state it.
+
 pub mod dependencies;
 pub mod lint;
 pub mod model;

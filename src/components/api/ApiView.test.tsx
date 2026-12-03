@@ -67,10 +67,10 @@ describe("ApiView", () => {
       />
     );
     const rows = document.querySelectorAll("tbody tr");
-    expect(rows[0]?.querySelector("span")?.className).toContain("emerald");
-    expect(rows[1]?.querySelector("span")?.className).toContain("blue");
-    expect(rows[2]?.querySelector("span")?.className).toContain("amber");
-    expect(rows[3]?.querySelector("span")?.className).toContain("rose");
+    expect(rows[0]?.querySelector("span")?.className).toContain("text-status-success-text");
+    expect(rows[1]?.querySelector("span")?.className).toContain("text-accent-text");
+    expect(rows[2]?.querySelector("span")?.className).toContain("text-status-warning-text");
+    expect(rows[3]?.querySelector("span")?.className).toContain("text-status-danger-text");
   });
 
   it("navigates to database view when clicking a mapped database model pill", () => {

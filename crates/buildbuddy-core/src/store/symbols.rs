@@ -1,3 +1,5 @@
+//! Symbol search (FTS5), filtering, sorting and symbol details.
+
 use rusqlite::{params, Connection, OptionalExtension, Result};
 use serde::{Deserialize, Serialize};
 
@@ -353,6 +355,9 @@ pub struct SymbolRecord {
     pub end_column: usize,
     pub confidence: String,
     pub complexity: Option<usize>,
+    /// Cognitive complexity of the function, when the symbol is one.
+    #[serde(default)]
+    pub cognitive_complexity: Option<usize>,
     pub has_error_handling: bool,
     pub has_side_effects: bool,
     pub callers: Vec<String>,
@@ -423,7 +428,8 @@ pub fn get_symbol_by_id(conn: &Connection, symbol_id: i64) -> Result<Option<Symb
                 CASE WHEN func.has_error_handling = 1 THEN 1 ELSE 0 END,
                 CASE WHEN func.side_effects_json IS NOT NULL AND func.side_effects_json != '[]' THEN 1 ELSE 0 END,
                 COALESCE(func.callers_json, '[]'),
-                COALESCE(func.callees_json, '[]')
+                COALESCE(func.callees_json, '[]'),
+                func.cognitive_complexity
          FROM symbols s
          JOIN files f ON s.file_id = f.id
          LEFT JOIN source_evidence e ON s.source_evidence_id = e.id
@@ -460,6 +466,7 @@ pub fn get_symbol_by_id(conn: &Connection, symbol_id: i64) -> Result<Option<Symb
             end_column: row.get::<_, i64>(18)? as usize,
             confidence: row.get(19)?,
             complexity: row.get::<_, Option<i64>>(20)?.map(|c| c as usize),
+            cognitive_complexity: row.get::<_, Option<i64>>(25)?.map(|c| c as usize),
             has_error_handling: row.get::<_, i64>(21)? == 1,
             has_side_effects: row.get::<_, i64>(22)? == 1,
             callers,
@@ -486,7 +493,8 @@ pub fn list_symbols(
                 CASE WHEN func.has_error_handling = 1 THEN 1 ELSE 0 END,
                 CASE WHEN func.side_effects_json IS NOT NULL AND func.side_effects_json != '[]' THEN 1 ELSE 0 END,
                 COALESCE(func.callers_json, '[]'),
-                COALESCE(func.callees_json, '[]')
+                COALESCE(func.callees_json, '[]'),
+                func.cognitive_complexity
          FROM symbols s
          JOIN files f ON s.file_id = f.id
          LEFT JOIN source_evidence e ON s.source_evidence_id = e.id
@@ -631,6 +639,7 @@ pub fn list_symbols(
             end_column: row.get::<_, i64>(18)? as usize,
             confidence: row.get(19)?,
             complexity: row.get::<_, Option<i64>>(20)?.map(|c| c as usize),
+            cognitive_complexity: row.get::<_, Option<i64>>(25)?.map(|c| c as usize),
             has_error_handling: row.get::<_, i64>(21)? == 1,
             has_side_effects: row.get::<_, i64>(22)? == 1,
             callers,
@@ -1062,6 +1071,7 @@ mod tests {
                 branch_count: 5,
                 loop_count: 2,
                 cyclomatic_complexity: 8,
+                cognitive_complexity: 0,
                 has_error_handling: true,
                 side_effects: vec![SideEffectMarker {
                     category: "fs".to_string(),
@@ -1108,6 +1118,7 @@ mod tests {
                 branch_count: 0,
                 loop_count: 0,
                 cyclomatic_complexity: 1,
+                cognitive_complexity: 0,
                 has_error_handling: false,
                 side_effects: Vec::new(),
                 imports_used: Vec::new(),
@@ -1163,6 +1174,7 @@ mod tests {
                 branch_count: 2,
                 loop_count: 1,
                 cyclomatic_complexity: 4,
+                cognitive_complexity: 0,
                 has_error_handling: false,
                 side_effects: Vec::new(),
                 imports_used: Vec::new(),
@@ -1509,6 +1521,7 @@ mod tests {
                 branch_count: 2,
                 loop_count: 1,
                 cyclomatic_complexity: 4,
+                cognitive_complexity: 0,
                 has_error_handling: true,
                 side_effects: Vec::new(),
                 imports_used: vec!["dbClient".to_string()],
@@ -1657,6 +1670,7 @@ mod tests {
                         branch_count: 1,
                         loop_count: 0,
                         cyclomatic_complexity: 1,
+                        cognitive_complexity: 0,
                         has_error_handling: false,
                         side_effects: Vec::new(),
                     },
@@ -1678,6 +1692,7 @@ mod tests {
                         branch_count: 1,
                         loop_count: 0,
                         cyclomatic_complexity: 1,
+                        cognitive_complexity: 0,
                         has_error_handling: false,
                         side_effects: Vec::new(),
                     },

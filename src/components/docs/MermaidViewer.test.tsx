@@ -213,7 +213,7 @@ describe("MermaidViewer Component (Official Mermaid)", () => {
 
     await waitFor(
       () => {
-        expect(screen.getByText("Unable to render Mermaid syntax")).toBeInTheDocument();
+        expect(screen.getByText("This diagram could not be drawn")).toBeInTheDocument();
       },
       { timeout: 15000 }
     );

@@ -156,7 +156,7 @@ describe("WelcomeView Component", () => {
     expect(screen.getByText("ByteMap")).toBeInTheDocument();
     expect(screen.getByText("InventoryService")).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText("Filter projects...");
+    const searchInput = screen.getByPlaceholderText("Filter projects");
     fireEvent.change(searchInput, { target: { value: "Inventory" } });
 
     expect(screen.getByText("InventoryService")).toBeInTheDocument();

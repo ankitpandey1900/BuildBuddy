@@ -1,3 +1,6 @@
+//! One analysis run, start to finish: scan, parse, link, check, save. Each stage checks the cancel
+//! flag, and unchanged files (same BLAKE3 hash) are not parsed again.
+
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -128,7 +131,7 @@ impl PipelineRunner {
             total: 0,
         });
 
-        let (custom_ignores, complexity_threshold) = get_project_by_id(conn, project_id)
+        let (custom_ignores, complexity_threshold, vulnerability_db) = get_project_by_id(conn, project_id)
             .ok()
             .and_then(|proj| serde_json::from_str::<serde_json::Value>(&proj.settings_json).ok())
             .map(|val| {
@@ -137,9 +140,15 @@ impl PipelineRunner {
                     .get("complexity_threshold")
                     .and_then(|v| v.as_i64())
                     .unwrap_or(10);
-                (ignores, threshold)
+                let vuln_db = val
+                    .get("vulnerability_db_path")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(std::path::PathBuf::from);
+                (ignores, threshold, vuln_db)
             })
-            .unwrap_or_else(|| (Vec::new(), 10));
+            .unwrap_or_else(|| (Vec::new(), 10, None));
 
         let scanned_files = scan_directory(
             root_path,
@@ -460,7 +469,19 @@ impl PipelineRunner {
 
         let unused = UnusedDependencyDetector::find_unused(&manifest_deps, &edges);
         for u in unused {
-            let sev = if u.is_likely_tooling { "info" } else { "low" };
+            if u.is_likely_tooling {
+                continue;
+            }
+            let desc = format!("{} ({})", u.package_name, u.source_file);
+            let evidence_id = GraphStore::insert_finding_evidence(
+                conn,
+                project_id,
+                &u.source_file,
+                u.line_number.unwrap_or(1),
+                &desc,
+                "inferred",
+                "manifest_entry",
+            );
             let meta = serde_json::json!({
                 "package_name": u.package_name,
                 "file": u.source_file,
@@ -472,10 +493,10 @@ impl PipelineRunner {
                 project_id,
                 "unused_dependency",
                 "Potentially unused dependency",
-                &format!("{} ({})", u.package_name, u.source_file),
-                sev,
+                &desc,
+                "low",
                 "inferred",
-                None,
+                evidence_id,
                 &meta,
             ).ok();
         }
@@ -500,11 +521,26 @@ impl PipelineRunner {
         DatabaseStore::replace(conn, project_id, &engines, &schemas).map_err(|e| e.to_string())?;
         GraphStore::refresh_complexity_findings_with_threshold(conn, project_id, complexity_threshold)
             .map_err(|e| e.to_string())?;
-        let secret_candidates = SecretDetector::scan(&all_files_refs);
+        let mut secret_candidates = SecretDetector::scan(&all_files_refs);
+        secret_candidates.extend(crate::health::scan_env_files(root_path));
         GraphStore::refresh_health_findings(conn, project_id, &secret_candidates).map_err(|e| e.to_string())?;
         let unused_exports = UnusedExportDetector::detect(conn, project_id).unwrap_or_default();
         GraphStore::append_unused_export_findings(conn, project_id, &unused_exports)
             .map_err(|e| e.to_string())?;
+        let all_paths: Vec<String> = files.iter().map(|(_, p)| p.clone()).collect();
+        let route_files: Vec<String> = endpoints.iter().map(|e| e.file_path.clone()).collect();
+        let unreachable = crate::graph::reachability::unreachable_files(&all_paths, &edges, &report.entry_points, &route_files);
+        GraphStore::append_unreachable_file_findings(conn, project_id, &unreachable)
+            .map_err(|e| e.to_string())?;
+
+        // Runs after refresh_health_findings, which clears all 'security' findings for this project.
+        let (vulnerable, vuln_status) = crate::vuln::scan(root_path, vulnerability_db.as_deref());
+        GraphStore::append_vulnerable_dependency_findings(conn, project_id, &vulnerable)
+            .map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE analysis_runs SET vuln_scan_json = ?1 WHERE id = ?2",
+            params![serde_json::to_string(&vuln_status).unwrap_or_default(), run_id],
+        ).map_err(|e| e.to_string())?;
 
         Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
         ArchStore::persist_architecture(
@@ -518,6 +554,9 @@ impl PipelineRunner {
         ).map_err(|e| e.to_string())?;
 
         Self::abort_if_cancelled(conn, run_id, &cancel_flag, "Pipeline cancelled")?;
+        let edited_or_removed: Vec<String> = changed_modified.iter().chain(changed_deleted.iter()).cloned().collect();
+        crate::docs::store::DocStore::mark_sections_stale_for_files(conn, project_id, &edited_or_removed)
+            .map_err(|e| e.to_string())?;
         let snapshot = crate::store::changes::capture_snapshot(
             conn,
             project_id,
@@ -776,13 +815,14 @@ const key = 'sk_live_abcdefghijklmnop';
         let cycle_val: serde_json::Value = serde_json::from_str(&cycle_meta).unwrap();
         assert!(cycle_val.get("cycle").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false));
 
-        let unused_meta: String = conn.query_row(
-            "SELECT metadata_json FROM findings WHERE project_id = ?1 AND category = 'unused_dependency' LIMIT 1",
+        let (unused_meta, unused_ev_id): (String, Option<i64>) = conn.query_row(
+            "SELECT metadata_json, source_evidence_id FROM findings WHERE project_id = ?1 AND category = 'unused_dependency' LIMIT 1",
             params![proj.id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         ).unwrap();
         let unused_val: serde_json::Value = serde_json::from_str(&unused_meta).unwrap();
         assert_eq!(unused_val.get("package_name").and_then(|v| v.as_str()), Some("unusedpkg"));
+        assert!(unused_ev_id.is_some(), "Expected unused_dependency finding to link source_evidence provenance");
     }
 
     #[test]
@@ -814,5 +854,72 @@ const key = 'sk_live_abcdefghijklmnop';
             .query_row("SELECT status FROM analysis_runs WHERE id = ?1", params![run_id], |r| r.get(0))
             .unwrap();
         assert_eq!(status, "cancelled");
+    }
+
+    #[test]
+    fn pipeline_tracks_dynamic_imports_and_skips_fixtures_and_rust_cfg_test() {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::create_dir_all(root.join("fixtures/demo")).unwrap();
+        fs::create_dir_all(root.join("crates/core/src")).unwrap();
+
+        fs::write(
+            root.join("package.json"),
+            r#"{"name":"dyn-test","dependencies":{"@tauri-apps/plugin-dialog":"^2.0.1"},"devDependencies":{"typescript":"^5.7.2","@tauri-apps/cli":"^2.1.0","jsdom":"^25.0.1"}}"#,
+        ).unwrap();
+        fs::write(
+            root.join("src/main.ts"),
+            "import { run } from './app';\nvoid run();\n",
+        ).unwrap();
+        fs::write(
+            root.join("src/app.ts"),
+            "export async function run() {\n  const { save } = await import('@tauri-apps/plugin-dialog');\n  const { renderChart } = await import('./chart');\n  const lazy = await import('./lazy');\n  return { save, renderChart, lazy };\n}\n",
+        ).unwrap();
+        fs::write(
+            root.join("src/chart.ts"),
+            "export function renderChart() { return 'ok'; }\n",
+        ).unwrap();
+        fs::write(
+            root.join("src/lazy.ts"),
+            "export function LazyView() { return 'lazy'; }\n",
+        ).unwrap();
+        fs::write(
+            root.join("fixtures/demo/package.json"),
+            r#"{"name":"demo","dependencies":{"uvicorn":"^0.30.0"}}"#,
+        ).unwrap();
+        fs::write(
+            root.join("fixtures/demo/routes.py"),
+            "def fixture_only():\n    return 'unused'\n",
+        ).unwrap();
+        fs::write(
+            root.join("crates/core/src/lib.rs"),
+            "pub fn rules(line: &str) -> bool { line.contains(\"sk_live_\") || line.contains(\"ssl_verify=false\") }\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sample() {\n        let _k = \"sk_live_1234567890abcdef\";\n    }\n}\n",
+        ).unwrap();
+
+        let mut conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let proj = create_or_get_project(&conn, &root.to_string_lossy(), "dyn-test").unwrap();
+        conn.execute(
+            "INSERT INTO analysis_runs (project_id, status) VALUES (?1, 'in_progress')",
+            params![proj.id],
+        ).unwrap();
+        let run_id = conn.last_insert_rowid();
+
+        PipelineRunner::run(&mut conn, proj.id, run_id, root, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+
+        let categories: Vec<(String, String)> = conn
+            .prepare("SELECT category, title FROM findings WHERE project_id = ?1")
+            .unwrap()
+            .query_map(params![proj.id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .filter_map(|r| r.ok())
+            .collect();
+
+        assert!(
+            categories.is_empty(),
+            "Expected zero false-positive findings across dynamic imports, fixtures, and Rust cfg(test), got: {:?}",
+            categories
+        );
     }
 }

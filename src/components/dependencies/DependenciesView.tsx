@@ -2,7 +2,8 @@ import React, { useEffect, useState, useCallback } from "react";
 import { Boxes, GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Tooltip } from "@/components/ui/Tooltip";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatFigures } from "@/components/ui/StatFigures";
 import type {
   CircularDependencyCycle,
   DependencyOverview,
@@ -130,7 +131,7 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
       hint: "Strongly connected groups of internal imports.",
     },
     {
-      label: "Unused manifest deps",
+      label: "Unused packages",
       value: overview?.unused_dependencies_count ?? 0,
       hint: "Packages declared in a manifest with no matching import in the index.",
     },
@@ -138,53 +139,40 @@ export const DependenciesView: React.FC<DependenciesViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-canvas">
-      <div className="px-4 py-3 border-b border-border-default flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-subheading font-semibold text-text-primary">Dependencies</h1>
-          <p className="text-caption text-text-muted mt-0.5">
-            Module edges, package imports, and import cycles from the local index.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {gitStatus?.is_git_repo && (
-            <div className="flex items-center gap-1.5 text-caption text-text-secondary">
+      <PageHeader
+        title="Dependencies"
+        subtitle="How files import each other and which packages they use."
+        actions={
+          gitStatus?.is_git_repo ? (
+            <span className="inline-flex items-center gap-1.5 text-body text-text-secondary">
               <GitBranch className="w-3.5 h-3.5 text-text-muted" />
-              <span>{gitStatus.current_branch || "HEAD"}</span>
+              {gitStatus.current_branch || "HEAD"}
               {gitStatus.commit_hash && (
-                <span className="font-mono text-text-muted">{gitStatus.commit_hash.substring(0, 7)}</span>
+                <span className="font-mono text-meta text-text-muted">{gitStatus.commit_hash.substring(0, 7)}</span>
               )}
-            </div>
-          )}
-        </div>
-      </div>
+            </span>
+          ) : undefined
+        }
+      />
 
       {loading && edges.length === 0 && (
         <EmptyState title="Loading dependencies" description="Reading import edges from the local database." />
       )}
 
       {error && (
-        <p className="px-4 py-2 text-caption text-status-danger-text border-b border-border-subtle">{error}</p>
+        <p className="px-8 py-2 text-body text-status-danger-text">{error}</p>
       )}
 
-      <div className="flex items-stretch border-b border-border-default">
-        {figures.map((item, idx) => (
-          <Tooltip key={item.label} content={item.hint} wrapperClassName="flex flex-1 min-w-0">
-            <div
-              className={`w-full px-4 py-3 ${idx < figures.length - 1 ? "border-r border-border-subtle" : ""}`}
-              title={item.hint}
-            >
-              <div className="text-heading font-semibold text-text-primary tabular-nums">{item.value}</div>
-              <div className="text-caption text-text-muted mt-0.5">{item.label}</div>
-            </div>
-          </Tooltip>
-        ))}
-      </div>
+      <StatFigures
+        className="px-5 sm:px-7 pb-3 border-b border-border-subtle"
+        items={figures.map((f) => ({ ...f, tone: f.label === "Cycles" && f.value > 0 ? ("warning" as const) : undefined }))}
+      />
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <div className="flex-1 min-w-0 overflow-hidden">
           <DependenciesTable edges={edges} packages={packages} onSelectFile={onSelectFile} />
         </div>
-        <div className="w-80 border-l border-border-default overflow-y-auto bg-surface">
+        <div className="w-72 xl:w-80 border-l border-border-subtle overflow-y-auto bg-canvas shrink-0">
           <CircularDependencyList cycles={cycles} onSelectFile={onSelectFile} />
         </div>
       </div>

@@ -1,3 +1,5 @@
+//! Table, column and engine records for the database extractor.
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

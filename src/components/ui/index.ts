@@ -1,3 +1,6 @@
+/**
+ * Shared UI building blocks. Screens import from here rather than styling raw elements.
+ */
 export * from "./Button";
 export * from "./SegmentedControl";
 export * from "./Input";
@@ -17,3 +20,5 @@ export * from "./dialog";
 export * from "./dropdown-menu";
 export * from "./motion";
 export * from "./Toast";
+export * from "./PageHeader";
+export * from "./StatFigures";

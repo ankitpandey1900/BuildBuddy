@@ -1,3 +1,5 @@
+//! Symbols, imports, call sites and function metrics as extracted from source.
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,6 +134,9 @@ pub struct FunctionMetrics {
     pub branch_count: usize,
     pub loop_count: usize,
     pub cyclomatic_complexity: usize,
+    /// Nesting-weighted readability score (SonarSource cognitive complexity).
+    #[serde(default)]
+    pub cognitive_complexity: usize,
     pub has_error_handling: bool,
     pub side_effects: Vec<SideEffectMarker>,
 }

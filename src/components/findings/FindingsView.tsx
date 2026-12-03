@@ -2,27 +2,28 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ShieldAlert,
   ShieldCheck,
-  AlertTriangle,
-  Code,
-  Boxes,
-  Lock,
   ExternalLink,
   RotateCcw,
   Download,
   Eye,
   EyeOff,
   ArchiveRestore,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { getFindings } from "@/lib/tauri";
 import { exportFindingsToCsv } from "@/lib/csvExport";
+import { exportFindingsToSarif } from "@/lib/sarifExport";
+import { VulnCheckNote } from "./VulnCheckNote";
 import {
   getFindingTriageKey,
   parseProjectSettings,
   serializeProjectSettings,
 } from "@/lib/projectSettings";
 import type { Finding } from "@/types/ipc";
-import { Badge, Button, EmptyState, SearchInput, Select, Skeleton, Toolbar, ToolbarGroup } from "@/components/ui";
+import { Button, EmptyState, PageHeader, SearchInput, SegmentedControl, Select, Skeleton, StatFigures, Toolbar, ToolbarGroup } from "@/components/ui";
 import { projectPrefKey, usePersistentState } from "@/lib/usePersistentState";
+import { categoryLabel, getDisplayCategory, getFindingCwe, getRemediationAdvice } from "@/lib/findingRules";
 
 export interface FindingsViewProps {
   projectId?: number | null;
@@ -34,14 +35,19 @@ export interface FindingsViewProps {
   initialFindings?: Finding[];
 }
 
-const severityVariant = (
-  severity: Finding["severity"]
-): "danger" | "warning" | "neutral" =>
+const severityDotClass = (severity: Finding["severity"]): string =>
   severity === "critical" || severity === "high"
-    ? "danger"
+    ? "bg-status-danger-text"
     : severity === "medium"
-    ? "warning"
-    : "neutral";
+    ? "bg-status-warning-text"
+    : "bg-text-muted";
+
+const severityTextClass = (severity: Finding["severity"]): string =>
+  severity === "critical" || severity === "high"
+    ? "text-status-danger-text"
+    : severity === "medium"
+    ? "text-status-warning-text"
+    : "text-text-secondary";
 
 export const FindingsView: React.FC<FindingsViewProps> = ({
   projectId,
@@ -57,9 +63,14 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
   const [severityFilter, setSeverityFilter] = usePersistentState(projectPrefKey(projectId, "security.severity"), "all");
   const [categoryFilter, setCategoryFilter] = usePersistentState(projectPrefKey(projectId, "security.category"), "all");
   const [showDismissed, setShowDismissed] = usePersistentState(projectPrefKey(projectId, "security.showDismissed"), false);
+  const [expandedGuidanceIds, setExpandedGuidanceIds] = useState<Record<number, boolean>>({});
   const [triageBusyKey, setTriageBusyKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const toggleGuidance = (id: number) => {
+    setExpandedGuidanceIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const loadFindings = async () => {
     if (!projectId) {
@@ -149,7 +160,7 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
     const securityCount = activeFindings.filter((f) => f.category === "security").length;
     const complexityCount = activeFindings.filter((f) => f.category === "complexity").length;
     const cycleCount = activeFindings.filter((f) => f.category === "circular_dependency").length;
-    const deadCodeCount = activeFindings.filter((f) => f.category === "dead_code").length;
+    const deadCodeCount = activeFindings.filter((f) => getDisplayCategory(f) === "dead_code").length;
 
     return {
       total,
@@ -181,14 +192,14 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
       }
 
       // Category filter
-      if (categoryFilter !== "all" && finding.category !== categoryFilter) {
+      if (categoryFilter !== "all" && getDisplayCategory(finding) !== categoryFilter) {
         return false;
       }
 
       // Text query
       if (query.trim()) {
         const normalized = query.trim().toLowerCase();
-        const matches = `${finding.category} ${finding.title} ${finding.description} ${finding.file_path ?? ""}`
+        const matches = `${categoryLabel(getDisplayCategory(finding))} ${finding.title} ${finding.description} ${finding.file_path ?? ""}`
           .toLowerCase()
           .includes(normalized);
         if (!matches) return false;
@@ -197,24 +208,6 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
       return true;
     });
   }, [findings, showDismissed, dismissedKeys, severityFilter, categoryFilter, query]);
-
-  const getRemediationAdvice = (category: string, title: string) => {
-    const cat = category.toLowerCase();
-    const t = title.toLowerCase();
-    if (cat.includes("security") || t.includes("secret") || t.includes("key")) {
-      return "Recommended remediation: Remove hardcoded credentials from source code. Migrate to environment variables (.env) or runtime secret manager.";
-    }
-    if (cat.includes("complexity") || t.includes("complexity")) {
-      return "Recommended remediation: Decompose this function into smaller, single-responsibility helper routines to reduce branching paths and simplify testability.";
-    }
-    if (cat.includes("circular") || t.includes("cycle")) {
-      return "Recommended remediation: Break dependency loop by extracting shared models/interfaces into a common types module or inverting control.";
-    }
-    if (cat.includes("dead") || t.includes("unused")) {
-      return "Recommended remediation: Confirm if this export is referenced dynamically or safely remove it to reduce bundle size and maintenance overhead.";
-    }
-    return "Recommended remediation: Review source context at this line and verify conformance with project architecture standards.";
-  };
 
   if (!projectId && !initialFindings) {
     return (
@@ -260,231 +253,131 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
       className="flex-1 min-h-0 flex flex-col bg-canvas select-text font-sans"
       data-testid="findings-view"
     >
-      {/* Executive Security Header & Posture Status */}
-      <header className="px-6 py-4 border-b border-border-default bg-surface flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 rounded-lg bg-elevated border border-border-default text-text-secondary shrink-0">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-base font-semibold text-text-primary tracking-tight">
-                Security & Code Health
-              </h1>
-              {metrics.criticalHigh === 0 && metrics.total > 0 && (
-                <Badge size="sm" variant="neutral">
-                  No Critical Risks
-                </Badge>
-              )}
-            </div>
-            <p className="mt-0.5 text-xs text-text-muted">
-              Evidence-backed static audits for secret leaks, unsafe sinks, complexity hotspots, and dependency cycles.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {(dismissedCount > 0 || showDismissed) && (
+      <PageHeader
+        title="Security"
+        meta={metrics.total > 0 && metrics.criticalHigh === 0 ? "No critical risks" : undefined}
+        subtitle="Secrets, unsafe calls, complex functions, import cycles and unused code found by static analysis."
+        actions={
+          <>
+            {(dismissedCount > 0 || showDismissed) && (
+              <Button
+                variant="plain"
+                size="lg"
+                onClick={() => setShowDismissed((prev) => !prev)}
+                data-testid="toggle-dismissed-findings"
+                icon={showDismissed ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              >
+                {showDismissed ? "Hide dismissed" : `Show dismissed (${dismissedCount})`}
+              </Button>
+            )}
             <Button
-              variant={showDismissed ? "secondary" : "plain"}
-              size="sm"
-              onClick={() => setShowDismissed((prev) => !prev)}
-              className="gap-1.5"
-              data-testid="toggle-dismissed-findings"
+              variant="secondary"
+              size="lg"
+              onClick={() => exportFindingsToCsv(filtered, projectName)}
+              disabled={filtered.length === 0}
+              data-testid="export-findings-csv"
+              icon={<Download className="w-3.5 h-3.5" />}
             >
-              {showDismissed ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              {showDismissed ? "Hide dismissed" : `Show dismissed (${dismissedCount})`}
+              Export CSV
             </Button>
-          )}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => exportFindingsToCsv(filtered, projectName)}
-            disabled={filtered.length === 0}
-            className="gap-1.5"
-            data-testid="export-findings-csv"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Export CSV
-          </Button>
-          <Button
-            variant="plain"
-            size="sm"
-            onClick={() => void loadFindings()}
-            disabled={loading}
-            className="gap-1.5 text-text-secondary hover:text-text-primary"
-          >
-            <RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            Re-evaluate
-          </Button>
-        </div>
-      </header>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => exportFindingsToSarif(filtered, projectName)}
+              disabled={filtered.length === 0}
+              data-testid="export-findings-sarif"
+              title="SARIF 2.1.0 for GitHub code scanning and other security dashboards"
+            >
+              Export SARIF
+            </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => void loadFindings()}
+              disabled={loading}
+              title="Reload findings"
+              aria-label="Reload findings"
+              icon={<RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
+            />
+          </>
+        }
+      />
 
-      {/* KPI Posture Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 p-6 border-b border-border-default bg-surface/50">
-        {/* Card 1: Total Issues */}
-        <div
-          onClick={() => {
-            setSeverityFilter("all");
-            setCategoryFilter("all");
-          }}
-          className={`p-3.5 rounded-lg border transition-colors cursor-pointer ${
-            severityFilter === "all" && categoryFilter === "all"
-              ? "bg-elevated border-border-strong"
-              : "bg-surface border-border-default hover:border-border-strong hover:bg-hover"
-          }`}
-          title="Click to view all findings"
-        >
-          <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-            <span>Total Findings</span>
-            <AlertTriangle className="w-4 h-4 text-text-muted" />
-          </div>
-          <div className="mt-1.5 text-2xl font-mono font-bold text-text-primary tabular-nums">
-            {metrics.total}
-          </div>
-          <div className="mt-0.5 text-caption text-text-secondary truncate">
-            {metrics.criticalHigh} urgent • {metrics.medium} moderate
-          </div>
-        </div>
+      {!initialFindings && <VulnCheckNote projectId={projectId} lastAnalysisRunId={lastAnalysisRunId} />}
 
-        {/* Card 2: Critical & High */}
-        <div
-          onClick={() => {
-            setSeverityFilter("critical_high");
-            setCategoryFilter("all");
-          }}
-          className={`p-3.5 rounded-lg border transition-colors cursor-pointer ${
-            severityFilter === "critical_high"
-              ? "bg-elevated border-border-strong"
-              : "bg-surface border-border-default hover:border-border-strong hover:bg-hover"
-          }`}
-          title="Click to isolate critical and high severity issues"
-        >
-          <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-            <span>Critical & High</span>
-            <Lock className="w-4 h-4 text-text-muted" />
-          </div>
-          <div className="mt-1.5 text-2xl font-mono font-bold text-text-primary tabular-nums">
-            {metrics.criticalHigh}
-          </div>
-          <div className="mt-0.5 text-caption text-text-secondary truncate">
-            {metrics.criticalHigh > 0
-              ? "Immediate developer action required"
-              : "Zero urgent vulnerabilities detected"}
-          </div>
-        </div>
+      <StatFigures
+        className="px-5 sm:px-7 pb-2"
+        items={[
+          {
+            label: "Open findings",
+            value: metrics.total,
+            detail: `${metrics.criticalHigh} urgent, ${metrics.medium} moderate`,
+            onClick: () => {
+              setSeverityFilter("all");
+              setCategoryFilter("all");
+            },
+          },
+          {
+            label: "Critical and high",
+            value: metrics.criticalHigh,
+            tone: metrics.criticalHigh > 0 ? "danger" : undefined,
+            onClick: () => {
+              setSeverityFilter("critical_high");
+              setCategoryFilter("all");
+            },
+          },
+          {
+            label: "Complex functions",
+            value: metrics.complexityCount,
+            onClick: () => {
+              setSeverityFilter("all");
+              setCategoryFilter("complexity");
+            },
+          },
+          {
+            label: "Import cycles",
+            value: metrics.cycleCount,
+            onClick: () => {
+              setSeverityFilter("all");
+              setCategoryFilter("circular_dependency");
+            },
+          },
+          {
+            label: "Dead code",
+            value: metrics.deadCodeCount,
+            detail: "Unused exports, unreachable code and unused files",
+            onClick: () => {
+              setSeverityFilter("all");
+              setCategoryFilter("dead_code");
+            },
+          },
+        ]}
+      />
 
-        {/* Card 3: Complexity Debt */}
-        <div
-          onClick={() => {
-            setSeverityFilter("all");
-            setCategoryFilter("complexity");
-          }}
-          className={`p-3.5 rounded-lg border transition-colors cursor-pointer ${
-            categoryFilter === "complexity"
-              ? "bg-elevated border-border-strong"
-              : "bg-surface border-border-default hover:border-border-strong hover:bg-hover"
-          }`}
-          title="Click to isolate cyclomatic complexity hotspots"
-        >
-          <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-            <span>Complexity Hotspots</span>
-            <Code className="w-4 h-4 text-text-muted" />
-          </div>
-          <div className="mt-1.5 text-2xl font-mono font-bold text-text-primary tabular-nums">
-            {metrics.complexityCount}
-          </div>
-          <div className="mt-0.5 text-caption text-text-secondary truncate">
-            High cyclomatic branch density
-          </div>
-        </div>
-
-        {/* Card 4: Architecture Cycles & Dead Code */}
-        <div
-          onClick={() => {
-            setSeverityFilter("all");
-            setCategoryFilter("circular_dependency");
-          }}
-          className={`p-3.5 rounded-lg border transition-colors cursor-pointer ${
-            categoryFilter === "circular_dependency"
-              ? "bg-elevated border-border-strong"
-              : "bg-surface border-border-default hover:border-border-strong hover:bg-hover"
-          }`}
-          title="Click to isolate circular dependencies and structural debt"
-        >
-          <div className="flex items-center justify-between text-micro uppercase tracking-wider text-text-muted font-mono font-medium">
-            <span>Structural Debt</span>
-            <Boxes className="w-4 h-4 text-text-muted" />
-          </div>
-          <div className="mt-1.5 text-2xl font-mono font-bold text-text-primary tabular-nums">
-            {metrics.cycleCount + metrics.deadCodeCount}
-          </div>
-          <div className="mt-0.5 text-caption text-text-secondary truncate">
-            {metrics.cycleCount} circular cycles • {metrics.deadCodeCount} dead code
-          </div>
-        </div>
-      </div>
-
-      {/* Filter Toolbar */}
-      <Toolbar className="px-6 py-2.5 border-b border-border-default bg-surface flex flex-wrap items-center justify-between gap-3">
-        <ToolbarGroup className="flex-1 min-w-0 items-center gap-3 flex-wrap">
-          {/* Search Box */}
-          <div className="w-72 max-w-full">
+      <Toolbar className="px-5 sm:px-7 py-2 flex flex-wrap items-center justify-between gap-2">
+        <ToolbarGroup className="flex-1 min-w-0 items-center gap-3">
+          <div className="w-56 shrink-0">
             <SearchInput
               size="sm"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onClear={() => setQuery("")}
-              placeholder="Search findings, files, or rules..."
+              placeholder="Search findings"
             />
           </div>
-
-          {/* Severity Pills */}
-          <div className="flex items-center flex-wrap gap-1 bg-elevated/50 p-0.5 rounded-md border border-border-subtle text-caption">
-            <button
-              onClick={() => setSeverityFilter("all")}
-              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
-                severityFilter === "all"
-                  ? "bg-elevated text-text-primary font-semibold border border-border-default"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
-            >
-              All ({metrics.total})
-            </button>
-            <button
-              onClick={() => setSeverityFilter("critical_high")}
-              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
-                severityFilter === "critical_high"
-                  ? "bg-elevated text-text-primary border border-border-strong font-semibold"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
-            >
-              Critical / High ({metrics.criticalHigh})
-            </button>
-            <button
-              onClick={() => setSeverityFilter("medium")}
-              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
-                severityFilter === "medium"
-                  ? "bg-elevated text-text-primary border border-border-strong font-semibold"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
-            >
-              Medium ({metrics.medium})
-            </button>
-            <button
-              onClick={() => setSeverityFilter("low")}
-              className={`px-2.5 py-1 rounded text-caption font-medium transition-colors ${
-                severityFilter === "low"
-                  ? "bg-elevated text-text-primary border border-border-strong font-semibold"
-                  : "text-text-secondary hover:text-text-primary hover:bg-hover"
-              }`}
-            >
-              Low / Info ({metrics.low})
-            </button>
-          </div>
-
-          {/* Category Dropdown */}
-          <div className="w-48">
+          <SegmentedControl
+            ariaLabel="Severity"
+            size="sm"
+            value={severityFilter}
+            onChange={setSeverityFilter}
+            items={[
+              { id: "all", label: "All", badge: metrics.total },
+              { id: "critical_high", label: "Critical and high", badge: metrics.criticalHigh },
+              { id: "medium", label: "Medium", badge: metrics.medium },
+              { id: "low", label: "Low", badge: metrics.low },
+            ]}
+          />
+          <div className="w-44 shrink-0">
             <Select
               size="sm"
               value={categoryFilter}
@@ -492,27 +385,30 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
               data-testid="category-filter-select"
               aria-label="Filter by category"
             >
-              <option value="all">All Categories</option>
-              <option value="security">Security & Secrets</option>
-              <option value="complexity">Complexity Hotspots</option>
-              <option value="circular_dependency">Circular Dependencies</option>
-              <option value="dead_code">Dead Code</option>
+              <option value="all">All categories</option>
+              <option value="security">Secrets and security</option>
+              <option value="complexity">Complex functions</option>
+              <option value="circular_dependency">Circular dependencies</option>
+              <option value="dead_code">Dead code</option>
+              <option value="error_handling">Error handling</option>
+              <option value="unused_dependency">Unused packages</option>
             </Select>
           </div>
         </ToolbarGroup>
 
-        <div className="flex items-center gap-2">
-          <span className="text-caption text-text-muted tabular-nums">
-            {filtered.length} finding{filtered.length === 1 ? "" : "s"} shown
+        <div className="flex items-center gap-3 shrink-0 text-meta">
+          <span className="text-text-muted tabular-nums whitespace-nowrap">
+            {filtered.length} shown
           </span>
           {(severityFilter !== "all" || categoryFilter !== "all" || query) && (
             <button
+              type="button"
               onClick={() => {
                 setSeverityFilter("all");
                 setCategoryFilter("all");
                 setQuery("");
               }}
-              className="text-micro text-text-muted hover:text-text-primary underline ml-1"
+              className="text-accent-text hover:underline"
             >
               Reset
             </button>
@@ -520,131 +416,119 @@ export const FindingsView: React.FC<FindingsViewProps> = ({
         </div>
       </Toolbar>
 
-      {/* Findings Content List */}
-      <div className="flex-1 overflow-auto p-6">
+      {/* Borderless Findings List */}
+      <div className="flex-1 overflow-auto">
         {filtered.length === 0 ? (
-          <EmptyState
-            icon={<ShieldCheck className="w-6 h-6 text-status-success-text" />}
-            title={findings.length ? "No findings match the current filters" : "No issues found"}
-            description={
-              findings.length
-                ? "Try adjusting search terms or clearing the severity and category filters."
-                : "No active security or code health issues detected in this repository."
-            }
-            action={
-              (severityFilter !== "all" || categoryFilter !== "all" || query) && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setSeverityFilter("all");
-                    setCategoryFilter("all");
-                    setQuery("");
-                  }}
-                >
-                  Clear filters
-                </Button>
-              )
-            }
-          />
+          <div className="h-full flex items-center justify-center p-6">
+            <EmptyState
+              icon={<ShieldCheck className="w-6 h-6 text-status-success-text" />}
+              title={findings.length ? "No findings match the current filters" : "No issues found"}
+              description={
+                findings.length
+                  ? "Try adjusting search terms or clearing the severity and category filters."
+                  : "No active security or code health issues detected in this repository."
+              }
+              action={
+                (severityFilter !== "all" || categoryFilter !== "all" || query) && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSeverityFilter("all");
+                      setCategoryFilter("all");
+                      setQuery("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                )
+              }
+            />
+          </div>
         ) : (
-          <div className="max-w-5xl space-y-3">
-            {filtered.map((finding) => {
-              const triageKey = getFindingTriageKey(finding);
-              const isDismissed = dismissedKeys.has(triageKey);
-              const isTriageBusy = triageBusyKey === triageKey;
-              return (
-                <article
-                  key={finding.id}
-                  className={`border bg-surface rounded-lg p-4 hover:border-border-strong transition-colors ${
-                    isDismissed ? "border-border-subtle opacity-75" : "border-border-default"
-                  }`}
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
-                    <div className="min-w-0 flex-1">
-                      {/* Top Badges & Meta */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge size="sm" variant={severityVariant(finding.severity)}>
-                          {finding.severity.toUpperCase()}
-                        </Badge>
-                        <Badge size="sm" variant="neutral">
-                          {finding.category.replace(/_/g, " ")}
-                        </Badge>
-                        <Badge size="sm" variant={finding.confidence}>
-                          {finding.confidence}
-                        </Badge>
-                        {isDismissed && (
-                          <Badge size="sm" variant="neutral">
-                            dismissed
-                          </Badge>
+          <div className="px-5 sm:px-8 pt-3 pb-10">
+            <div className="max-w-5xl border border-border-subtle rounded-lg bg-surface divide-y divide-border-subtle overflow-hidden">
+              {filtered.map((finding) => {
+                const triageKey = getFindingTriageKey(finding);
+                const isDismissed = dismissedKeys.has(triageKey);
+                const isTriageBusy = triageBusyKey === triageKey;
+                const isGuidanceOpen = !!expandedGuidanceIds[finding.id];
+                return (
+                  <article
+                    key={finding.id}
+                    className={`px-4 py-3.5 ${isDismissed ? "opacity-60" : ""}`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
+                          <span className={`inline-flex items-center gap-1.5 font-medium capitalize ${severityTextClass(finding.severity)}`}>
+                            <span className={`w-2 h-2 rounded-full ${severityDotClass(finding.severity)}`} />
+                            {finding.severity}
+                          </span>
+                          <span className="text-text-muted">{categoryLabel(getDisplayCategory(finding))}</span>
+                          <span className="text-text-muted">{finding.confidence}</span>
+                          {getFindingCwe(finding) && (
+                            <span className="text-text-muted tabular-nums" title="Common Weakness Enumeration id">
+                              {getFindingCwe(finding)}
+                            </span>
+                          )}
+                          {isDismissed && <span className="text-text-muted">Dismissed</span>}
+                        </div>
+
+                        <h2 className="text-body font-semibold text-text-primary mt-1">{finding.title}</h2>
+                        <p className="mt-0.5 text-body text-text-secondary leading-relaxed">{finding.description}</p>
+
+                        {isGuidanceOpen && (
+                          <p className="mt-2.5 px-3 py-2 rounded-md bg-canvas text-body text-text-secondary leading-relaxed">
+                            {getRemediationAdvice(finding)}
+                          </p>
                         )}
-                        <span className="text-micro font-mono text-text-muted">
-                          ID: #{finding.id}
-                        </span>
+
+                        <div className="mt-2 flex items-center gap-4 text-meta">
+                          <button
+                            type="button"
+                            onClick={() => toggleGuidance(finding.id)}
+                            aria-expanded={isGuidanceOpen}
+                            data-testid={`remediation-toggle-${finding.id}`}
+                            className="text-accent-text hover:underline inline-flex items-center gap-0.5"
+                          >
+                            {isGuidanceOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                            How to fix
+                          </button>
+                          {onUpdateProjectSettings && (
+                            <button
+                              type="button"
+                              disabled={isTriageBusy}
+                              onClick={() => void handleToggleDismissFinding(finding, isDismissed)}
+                              className="text-text-muted hover:text-text-primary inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                              data-testid={isDismissed ? `restore-finding-${finding.id}` : `dismiss-finding-${finding.id}`}
+                              title={isDismissed ? "Restore finding to active posture" : "Dismiss finding across re-scans"}
+                            >
+                              {isDismissed ? <ArchiveRestore className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                              {isDismissed ? "Restore" : "Dismiss"}
+                            </button>
+                          )}
+                        </div>
                       </div>
 
-                      {/* Finding Title */}
-                      <h2 className="text-sm font-semibold text-text-primary mt-2">
-                        {finding.title}
-                      </h2>
-
-                      {/* Description */}
-                      <p className="mt-1.5 text-xs text-text-secondary leading-relaxed">
-                        {finding.description}
-                      </p>
-
-                      {/* Actionable Remediation Box */}
-                      <div className="mt-3 px-3 py-2 rounded-md bg-canvas border border-border-default text-caption text-text-secondary">
-                        <span className="text-xs">
-                          {getRemediationAdvice(finding.category, finding.title)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* File Provenance & Triage Controls */}
-                    <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-1.5 flex-shrink-0 max-w-full">
                       {finding.file_path && finding.start_line && (
                         <button
                           type="button"
-                          onClick={() =>
-                            onNavigateToFileLine?.(finding.file_path!, finding.start_line!)
-                          }
-                          className="max-w-full px-2.5 py-1 text-xs font-mono bg-elevated hover:bg-hover border border-border-default rounded text-text-primary hover:underline focus-ring inline-flex items-center gap-1.5 transition-colors"
-                          title="Click to jump directly to this source code line"
+                          onClick={() => onNavigateToFileLine?.(finding.file_path!, finding.start_line!)}
+                          className="max-w-full sm:max-w-[45%] shrink-0 inline-flex items-center gap-1 font-mono text-meta text-text-secondary hover:text-accent-text focus-ring rounded-sm transition-colors"
+                          title="Open this line in Explorer"
                         >
-                          <ExternalLink className="w-3 h-3 flex-shrink-0 text-text-muted" />
                           <span className="truncate">
                             {finding.file_path}:{finding.start_line}
                           </span>
-                        </button>
-                      )}
-                      {onUpdateProjectSettings && (
-                        <button
-                          type="button"
-                          disabled={isTriageBusy}
-                          onClick={() => void handleToggleDismissFinding(finding, isDismissed)}
-                          className="px-2 py-1 text-[11px] font-medium text-text-muted hover:text-text-primary hover:bg-hover border border-border-subtle rounded inline-flex items-center gap-1 transition-colors disabled:opacity-50"
-                          data-testid={isDismissed ? `restore-finding-${finding.id}` : `dismiss-finding-${finding.id}`}
-                          title={isDismissed ? "Restore finding to active posture" : "Dismiss finding across re-scans"}
-                        >
-                          {isDismissed ? (
-                            <>
-                              <ArchiveRestore className="w-3 h-3" />
-                              Restore
-                            </>
-                          ) : (
-                            <>
-                              <EyeOff className="w-3 h-3" />
-                              Dismiss
-                            </>
-                          )}
+                          <ExternalLink className="w-3 h-3 shrink-0 text-text-faint" aria-hidden="true" />
                         </button>
                       )}
                     </div>
-                  </div>
-                </article>
-              );
-            })}
+                  </article>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>

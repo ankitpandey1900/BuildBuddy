@@ -10,7 +10,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({ children, className, ...props 
     <div
       role="toolbar"
       className={cn(
-        "min-h-10 px-3 bg-surface border-b border-border-default flex items-center justify-between text-body font-sans select-none z-10 flex-shrink-0",
+        "min-h-11 px-3 bg-canvas border-b border-border-subtle flex items-center justify-between text-body font-sans select-none z-10 flex-shrink-0",
         className
       )}
       {...props}
@@ -30,8 +30,4 @@ export const ToolbarGroup: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
       {children}
     </div>
   );
-};
-
-export const ToolbarDivider: React.FC = () => {
-  return <div className="w-[1px] h-4 bg-border-subtle mx-1" role="separator" />;
 };

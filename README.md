@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.2-0f172a?style=flat-square&logo=github" alt="Latest Release" /></a>
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest"><img src="https://img.shields.io/badge/release-v1.1.0-0f172a?style=flat-square&logo=github" alt="Latest Release" /></a>
   <a href="https://buildbuddy-website.vercel.app/"><img src="https://img.shields.io/badge/website-buildbuddy--website.vercel.app-4F46E5?style=flat-square&logo=googlechrome&logoColor=white" alt="Website" /></a>
   <img src="https://img.shields.io/badge/platforms-Windows_%7C_macOS_%7C_Linux-0284C7?style=flat-square" alt="Platforms" />
   <img src="https://img.shields.io/badge/built_with-Rust_2021_%2B_Tauri_2-DEA584?style=flat-square&logo=rust" alt="Rust and Tauri 2" />
@@ -21,9 +21,9 @@
 
 <p align="center">
   <a href="https://buildbuddy-website.vercel.app/"><strong>Download Page (All Platforms)</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_x64-setup.exe"><strong>Windows (.exe)</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_universal.dmg"><strong>macOS (.dmg)</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.0.2_amd64.AppImage"><strong>Linux (.AppImage)</strong></a>
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.1.0_x64-setup.exe"><strong>Windows (.exe)</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.1.0_universal.dmg"><strong>macOS (.dmg)</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ankitpandey1900/BuildBuddy/releases/latest/download/BuildBuddy_1.1.0_amd64.AppImage"><strong>Linux (.AppImage)</strong></a>
 </p>
 
 <p align="center">
@@ -48,6 +48,20 @@ BuildBuddy sits in between as a deterministic local index:
 - **Evidence and confidence on every result:** Edges, routes, and findings carry the source file, line number, and a confidence tag (`confirmed`, `static`, `inferred`, or `unknown`) so heuristic matches stay visibly distinct from direct syntax matches.
 - **Incremental re-scans:** Subsequent scans hash files with BLAKE3 and only re-parse files whose contents changed.
 - **Read-only by design:** BuildBuddy opens files read-only, never executes project scripts or package managers, and blocks exports from writing inside the repository being scanned.
+
+Here's what happens when you open a folder:
+
+```mermaid
+flowchart LR
+    A["Your project folder"] -->|"read-only"| B["Scan + hash<br/>(skip unchanged files)"]
+    B --> C["Parse with Tree-sitter"]
+    C --> D["Link imports, calls,<br/>routes, tables"]
+    D --> E["Run checks<br/>security, dead code, dependencies"]
+    E --> F[("Local SQLite index")]
+    F --> G["Screens, diagrams,<br/>docs, exports"]
+```
+
+Nothing in that chain leaves your machine. The only network call the app makes is checking GitHub for a newer version of itself.
 
 ---
 
@@ -90,7 +104,11 @@ Extracts server routes (`Express`, `Next.js` App & Pages Router, `FastAPI`, `Fla
 ---
 
 ### 5. Security, Code Health & Exports
-Runs static checks for hardcoded secret prefixes/assignments, `eval`/`new Function`, unsafe HTML sinks, disabled TLS verification, high-complexity functions, unused exports, and unreachable statements. Findings can be dismissed per project or exported to CSV, single-file HTML reports, and editable Markdown design docs.
+Runs static checks for hardcoded credentials (21 provider token formats plus JWTs), `.env` files git would commit, SQL built from strings, shell commands built at runtime, unsafe deserialization, weak password hashing, predictable randomness for secrets, `eval`/`new Function`, unsafe HTML sinks and disabled TLS verification. Each finding carries its CWE id and fix advice for that exact rule.
+
+Code health covers complex functions (cyclomatic and cognitive), import cycles, unused packages and exports, unreachable statements, and files no entry point reaches.
+
+There's also an offline dependency vulnerability check: point Project settings at a folder of OSV advisories (extracted from osv.dev) and BuildBuddy matches your lockfiles against it. Findings can be dismissed per project or exported to CSV, SARIF (for GitHub code scanning), single-file HTML reports, and editable Markdown design docs.
 
 <p align="center">
   <img src="./website/assets/screens/security.png" width="880" alt="BuildBuddy Security and Code Health View" />
@@ -105,7 +123,8 @@ Runs static checks for hardcoded secret prefixes/assignments, `eval`/`new Functi
 | Symbols, imports & exports | Yes | Yes | Yes |
 | Dependency graph & import cycles | Yes | Yes | Yes |
 | Unused package detection | `package.json` | `requirements.txt`, `pyproject.toml` | `go.mod` |
-| Call graph & cyclomatic complexity | Yes | Yes | Not yet |
+| Call graph & complexity (cyclomatic + cognitive) | Yes | Yes | Not yet |
+| Lockfile vulnerability check | npm, Yarn | Poetry, uv, Pipfile, pinned requirements | `go.sum` |
 | Framework detection | React, Next.js, Express, Vue | FastAPI, Flask, Django | Not yet |
 | API route extraction | Express, Next.js | FastAPI, Flask | Not yet |
 
@@ -119,7 +138,8 @@ Other file extensions (`.rs`, `.java`, Markdown, JSON, YAML, `.sql`, `.prisma`, 
 2. **Symlink & export confinement:** Directory symlinks and symlinks pointing outside the scanned root are skipped; diagram, doc, HTML, and CSV exports cannot write inside the scanned directory.
 3. **Local SQLite storage:** Indexes are saved in `%APPDATA%\BuildBuddy\buildbuddy.db` on Windows and `~/.local/share/BuildBuddy/buildbuddy.db` on macOS and Linux. Removing a project from the welcome list deletes its rows.
 4. **Ignore rules:** Follows `.gitignore` and an optional `.buildbuddyignore` file, and skips `node_modules`, `.git`, `dist`, `build`, `target`, `.venv`, lock files, and files over 2 MB.
-5. **Unsigned installers:** Release binaries are not code-signed or notarized yet. Verify downloads against `SHA256SUMS.txt` on the release page; on Windows choose **More info -> Run anyway**, and on macOS allow the app in **System Settings -> Privacy & Security -> Open Anyway** (`xattr -dr com.apple.quarantine /Applications/BuildBuddy.app` if flagged).
+5. **Automatic updates:** Once installed, BuildBuddy checks GitHub Releases on launch and offers to update itself. Updates are signed and the app refuses any bundle that doesn't match its key, so you only need to download an installer once.
+6. **Unsigned installers:** Release binaries are not code-signed or notarized yet. Verify downloads against `SHA256SUMS.txt` on the release page; on Windows choose **More info -> Run anyway**, and on macOS allow the app in **System Settings -> Privacy & Security -> Open Anyway** (`xattr -dr com.apple.quarantine /Applications/BuildBuddy.app` if flagged).
 
 Details on path validation, CSP, and vulnerability reporting are in [SECURITY.md](SECURITY.md).
 
@@ -194,7 +214,9 @@ docs/                     Internal specifications and design notes
 website/                  Static website pages and screenshots
 ```
 
-- [Architecture Specification](docs/ARCHITECTURE.md)
+- [How BuildBuddy is put together](docs/ARCHITECTURE.md)
+- [Releasing and auto-update](docs/RELEASING.md)
+- [Changelog](CHANGELOG.md)
 - [Data Model](docs/DATA_MODEL.md)
 - [Language Scope](docs/LANGUAGE_SCOPE.md)
 - [Design Tokens](docs/DESIGN_TOKENS.md)

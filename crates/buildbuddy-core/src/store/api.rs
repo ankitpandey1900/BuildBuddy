@@ -1,3 +1,5 @@
+//! Saves and reads HTTP routes and the client calls matched to them.
+
 use rusqlite::{params, Connection, Result};
 use serde::{Deserialize, Serialize};
 

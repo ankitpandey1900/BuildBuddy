@@ -1,3 +1,5 @@
+//! Compares this scan with the stored one: added, changed, deleted and untouched files.
+
 use std::collections::{HashMap, HashSet};
 use rusqlite::{params, Connection, Result};
 

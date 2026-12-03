@@ -12,7 +12,6 @@ import { ArrowUpDown, ArrowUp, ArrowDown, FileCode, ExternalLink } from "lucide-
 import type { ImportEdge, PackageInventoryItem } from "@/types/ipc";
 import { SearchInput } from "@/components/ui/Input";
 import { Toolbar, ToolbarGroup } from "@/components/ui/Toolbar";
-import { Badge } from "@/components/ui/Badge";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   Table,
@@ -172,17 +171,17 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
             <button
               type="button"
               onClick={() => onSelectFile?.(row.filePath || row.name)}
-              className="text-text-primary hover:underline hover:text-accent flex items-center gap-1.5 truncate text-left"
+              className="text-text-primary hover:text-accent-text flex items-center gap-1.5 truncate text-left transition-colors"
               title={row.name}
             >
               <FileCode className="w-3 h-3 text-text-muted flex-shrink-0" />
-              <span className="truncate font-mono text-caption">{row.name}</span>
+              <span className="truncate font-mono text-meta">{row.name}</span>
             </button>
           ) : row.filePath ? (
             <button
               type="button"
               onClick={() => onSelectFile?.(row.filePath!)}
-              className="font-semibold text-text-primary hover:underline flex items-center gap-1.5 truncate text-left"
+              className="font-medium text-text-primary hover:text-accent-text flex items-center gap-1.5 truncate text-left"
               title={`Declared in ${row.filePath}`}
             >
               <ExternalLink className="w-3 h-3 text-text-muted flex-shrink-0" />
@@ -190,7 +189,7 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
             </button>
           ) : (
             <span
-              className="font-semibold text-text-primary flex items-center gap-1.5 truncate"
+              className="font-medium text-text-primary flex items-center gap-1.5 truncate"
               title="Imported but not declared in a manifest"
             >
               <ExternalLink className="w-3 h-3 text-text-muted flex-shrink-0" />
@@ -203,26 +202,7 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
         header: "Category",
         cell: (info) => {
           const kind = info.getValue();
-          switch (kind) {
-            case "internal":
-              return (
-                <Badge variant="confirmed" size="sm">
-                  internal
-                </Badge>
-              );
-            case "external":
-              return (
-                <Badge variant="static" size="sm">
-                  external
-                </Badge>
-              );
-            case "dev":
-              return (
-                <Badge variant="unknown" size="sm">
-                  dev
-                </Badge>
-              );
-          }
+          return <span className="text-meta text-text-secondary capitalize">{kind}</span>;
         },
       }),
       columnHelper.accessor("version", {
@@ -273,8 +253,8 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
   });
 
   return (
-    <div className="flex flex-col h-full bg-surface border border-border-default rounded-md overflow-hidden text-body">
-      <Toolbar>
+    <div className="flex flex-col h-full bg-canvas overflow-hidden text-body">
+      <Toolbar className="px-5 sm:px-7 py-2">
         <ToolbarGroup>
           <SegmentedControl
             ariaLabel="Dependency category"
@@ -282,18 +262,19 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
             value={kindFilter}
             onChange={(v) => setKindFilter(v)}
             items={[
-              { id: "all", label: "all" },
-              { id: "internal", label: "internal" },
-              { id: "external", label: "external" },
-              { id: "dev", label: "dev" },
+              { id: "all", label: "All" },
+              { id: "internal", label: "Internal" },
+              { id: "external", label: "External" },
+              { id: "dev", label: "Dev" },
             ]}
           />
         </ToolbarGroup>
-        <div className="w-64">
+        <div className="w-56">
           <SearchInput
-            placeholder="Search dependencies..."
+            placeholder="Search dependencies"
             value={globalFilter ?? ""}
             onChange={(e) => setGlobalFilter(e.target.value)}
+            onClear={() => setGlobalFilter("")}
             size="sm"
           />
         </div>
@@ -308,13 +289,19 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
                 {headerGroup.headers.map((header) => {
                   const canSort = header.column.getCanSort();
                   const sortDir = header.column.getIsSorted();
+                  const isNumericCol =
+                    header.id === "import_count" ||
+                    header.id === "fan_in" ||
+                    header.id === "fan_out";
                   return (
                     <TableHead
                       key={header.id}
                       onClick={header.column.getToggleSortingHandler()}
-                      className={canSort ? "cursor-pointer hover:text-text-primary" : undefined}
+                      className={`${isNumericCol ? "text-right" : ""} ${
+                        canSort ? "cursor-pointer hover:text-text-primary" : ""
+                      }`.trim()}
                     >
-                      <div className="flex items-center gap-1.5">
+                      <div className={`flex items-center gap-1.5 ${isNumericCol ? "justify-end" : ""}`}>
                         {flexRender(
                           header.column.columnDef.header,
                           header.getContext()
@@ -366,7 +353,7 @@ export const DependenciesTable: React.FC<DependenciesTableProps> = ({
       </div>
 
       {/* Footer summary */}
-      <div className="p-2 px-3 border-t border-border-default bg-canvas/30 text-micro text-text-muted flex items-center justify-between">
+      <div className="py-2 px-5 border-t border-border-subtle text-meta text-text-muted flex items-center justify-between">
         <span>
           Showing {table.getRowModel().rows.length} of {data.length} dependencies
         </span>

@@ -1,12 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   FileBarChart,
-  ShieldAlert,
-  AlertTriangle,
   RotateCcw,
   ChevronRight,
-  Code,
-  Boxes,
   Zap,
   ArrowUpDown,
   ArrowUp,
@@ -26,12 +22,15 @@ import {
 import { buildHtmlReport } from "@/lib/htmlReport";
 import { version as APP_VERSION } from "../../../package.json";
 import { exportFindingsToCsv } from "@/lib/csvExport";
+import { exportFindingsToSarif } from "@/lib/sarifExport";
 import { getFindingTriageKey, parseProjectSettings } from "@/lib/projectSettings";
+import { categoryLabel, getDisplayCategory } from "@/lib/findingRules";
 import {
-  Badge,
   Button,
   EmptyState,
+  PageHeader,
   SearchInput,
+  StatFigures,
   SegmentedControl,
   Table,
   TableBody,
@@ -53,6 +52,9 @@ export interface ReportsViewProps {
   /** Project settings JSON; findings dismissed there are left out of reports. */
   projectSettingsJson?: string | null;
 }
+
+const SEV_TEXT = { danger: "text-status-danger-text", warning: "text-status-warning-text", neutral: "text-text-secondary" } as const;
+const SEV_DOT = { danger: "bg-status-danger-text", warning: "bg-status-warning-text", neutral: "bg-text-faint" } as const;
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
   projectId,
@@ -163,7 +165,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const complexityCount = findings.filter((f) => f.category === "complexity").length;
     const securityCount = findings.filter((f) => f.category === "security").length;
     const circularCount = findings.filter((f) => f.category === "circular_dependency").length;
-    const deadCodeCount = findings.filter((f) => f.category === "dead_code").length;
+    const deadCodeCount = findings.filter((f) => getDisplayCategory(f) === "dead_code").length;
+    const errorHandlingCount = findings.filter((f) => getDisplayCategory(f) === "error_handling").length;
+    const unusedDepCount = findings.filter((f) => f.category === "unused_dependency").length;
 
     return {
       total,
@@ -172,13 +176,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       securityCount,
       circularCount,
       deadCodeCount,
+      errorHandlingCount,
+      unusedDepCount,
     };
   }, [findings]);
 
   const filteredFindings = useMemo(() => {
     const severityOrder: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
     const base = findings.filter((item) => {
-      if (selectedCategory !== "all" && item.category !== selectedCategory) {
+      if (selectedCategory !== "all" && getDisplayCategory(item) !== selectedCategory) {
         return false;
       }
       if (searchQuery.trim()) {
@@ -195,7 +201,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       if (sortBy === "severity") {
         cmp = (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9);
       } else if (sortBy === "category") {
-        cmp = a.category.localeCompare(b.category);
+        cmp = categoryLabel(getDisplayCategory(a)).localeCompare(categoryLabel(getDisplayCategory(b)));
       } else if (sortBy === "title") {
         cmp = a.title.localeCompare(b.title);
       } else {
@@ -210,8 +216,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       <div className="flex-1 flex items-center justify-center p-6 bg-canvas">
         <EmptyState
           icon={<FileBarChart className="w-6 h-6" />}
-          title="No Project Selected"
-          description="Open a project workspace to inspect engineering health and technical debt audits."
+          title="No project open"
+          description="Open a project to see its findings and export reports."
         />
       </div>
     );
@@ -219,185 +225,141 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col h-full bg-canvas overflow-hidden select-text">
-      {/* Header bar */}
-      <div className="px-6 py-4 border-b border-border-default bg-surface flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 rounded-md bg-elevated border border-border-default text-text-secondary shrink-0">
-            <FileBarChart className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-base font-semibold text-text-primary tracking-tight">
-              Engineering Health & Quality Audit
-            </h1>
-            <p className="text-xs text-text-muted">
-              Objective static analysis audit of structural debt, security posture, and complexity.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {onNavigateToDocs && (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onNavigateToDocs("security_report")}
-                className="gap-1.5"
-              >
-                <ShieldAlert className="w-3.5 h-3.5 text-text-secondary" />
-                Security Report
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onNavigateToDocs("tech_debt_report")}
-                className="gap-1.5"
-              >
-                <FileBarChart className="w-3.5 h-3.5 text-text-secondary" />
-                Debt Report
-              </Button>
-            </>
-          )}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => exportFindingsToCsv(filteredFindings, projectName)}
-            disabled={filteredFindings.length === 0}
-            className="gap-1.5"
-            data-testid="export-reports-csv"
-          >
-            <Download className="w-3.5 h-3.5 text-text-secondary" />
-            Export CSV
-          </Button>
-          {projectId && (
+      <PageHeader
+        title="Reports"
+        subtitle="Everything the last analysis flagged, in one table you can export."
+        actions={
+          <>
+            {onNavigateToDocs && (
+              <>
+                <Button variant="plain" size="lg" onClick={() => onNavigateToDocs("security_report")}>
+                  Security report
+                </Button>
+                <Button variant="plain" size="lg" onClick={() => onNavigateToDocs("tech_debt_report")}>
+                  Debt report
+                </Button>
+              </>
+            )}
             <Button
               variant="secondary"
-              size="sm"
-              onClick={() => void exportHtmlReport()}
-              disabled={exportingHtml}
-              className="gap-1.5"
-              data-testid="export-reports-html"
-              title="One HTML file with the overview, architecture diagram, findings, packages, routes and tables"
+              size="lg"
+              onClick={() => exportFindingsToCsv(filteredFindings, projectName)}
+              disabled={filteredFindings.length === 0}
+              data-testid="export-reports-csv"
+              icon={<Download className="w-3.5 h-3.5" />}
             >
-              <FileBarChart className="w-3.5 h-3.5 text-text-secondary" />
-              {exportingHtml ? "Exporting..." : "Export HTML report"}
+              Export CSV
             </Button>
-          )}
-          <Button
-            variant="plain"
-            size="sm"
-            onClick={() => void loadReportData()}
-            disabled={loading}
-            className="gap-1"
-          >
-            <RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => exportFindingsToSarif(filteredFindings, projectName)}
+              disabled={filteredFindings.length === 0}
+              data-testid="export-reports-sarif"
+              title="SARIF 2.1.0 for GitHub code scanning and other security dashboards"
+            >
+              Export SARIF
+            </Button>
+            {projectId && (
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={() => void exportHtmlReport()}
+                disabled={exportingHtml}
+                data-testid="export-reports-html"
+                title="One HTML file with the overview, architecture diagram, findings, packages, routes and tables"
+              >
+                {exportingHtml ? "Exporting…" : "Export HTML report"}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => void loadReportData()}
+              disabled={loading}
+              title="Reload report data"
+              aria-label="Reload report data"
+              icon={<RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
+            />
+          </>
+        }
+      />
+
+      <StatFigures
+        className="px-5 sm:px-7 pb-2"
+        items={[
+          { label: "Critical and high", value: metrics.criticalHigh, tone: metrics.criticalHigh > 0 ? "danger" : undefined },
+          { label: "Complex functions", value: metrics.complexityCount },
+          { label: "Import cycles", value: metrics.circularCount },
+          { label: "Security alerts", value: metrics.securityCount },
+        ]}
+      />
+
+      <div className="px-5 sm:px-7 py-2 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 flex-wrap min-w-0 flex-1">
+          <div className="w-56 shrink-0">
+            <SearchInput
+              size="sm"
+              placeholder="Search report items"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onClear={() => setSearchQuery("")}
+            />
+          </div>
+          <div className="overflow-x-auto max-w-full">
+            <SegmentedControl
+              ariaLabel="Category"
+              value={selectedCategory}
+              onChange={setSelectedCategory}
+              size="sm"
+              items={[
+                { id: "all", label: "All", badge: metrics.total },
+                { id: "security", label: "Security", badge: metrics.securityCount },
+                { id: "complexity", label: "Complexity", badge: metrics.complexityCount },
+                { id: "circular_dependency", label: "Cycles", badge: metrics.circularCount },
+                { id: "dead_code", label: "Dead code", badge: metrics.deadCodeCount },
+                { id: "error_handling", label: "Error handling", badge: metrics.errorHandlingCount },
+                { id: "unused_dependency", label: "Unused packages", badge: metrics.unusedDepCount },
+              ]}
+            />
+          </div>
         </div>
+
+        <span className="text-meta text-text-muted tabular-nums whitespace-nowrap shrink-0">
+          {filteredFindings.length} of {findings.length}
+        </span>
       </div>
 
-      {/* Metric Cards Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-6 border-b border-border-default bg-canvas">
-        <div className="p-4 rounded-lg bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-colors">
-          <div className="flex items-center justify-between text-text-muted text-xs font-medium">
-            <span>Critical / High Issues</span>
-            <AlertTriangle className="w-4 h-4 text-text-muted" />
-          </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-text-primary">
-            {metrics.criticalHigh}
-          </div>
-          <div className="text-[11px] text-text-muted mt-1">Requires immediate attention</div>
-        </div>
-
-        <div className="p-4 rounded-lg bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-colors">
-          <div className="flex items-center justify-between text-text-muted text-xs font-medium">
-            <span>Complexity Hotspots</span>
-            <Code className="w-4 h-4 text-text-muted" />
-          </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-text-primary">
-            {metrics.complexityCount}
-          </div>
-          <div className="text-[11px] text-text-muted mt-1">Functions with Cyclomatic ≥ 10</div>
-        </div>
-
-        <div className="p-4 rounded-lg bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-colors">
-          <div className="flex items-center justify-between text-text-muted text-xs font-medium">
-            <span>Dependency Loops</span>
-            <Boxes className="w-4 h-4 text-text-muted" />
-          </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-text-primary">
-            {metrics.circularCount}
-          </div>
-          <div className="text-[11px] text-text-muted mt-1">Circular import cycles</div>
-        </div>
-
-        <div className="p-4 rounded-lg bg-surface border border-border-default flex flex-col justify-between hover:border-border-strong transition-colors">
-          <div className="flex items-center justify-between text-text-muted text-xs font-medium">
-            <span>Security Alerts</span>
-            <ShieldAlert className="w-4 h-4 text-text-muted" />
-          </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-text-primary">
-            {metrics.securityCount}
-          </div>
-          <div className="text-[11px] text-text-muted mt-1">Hardcoded secrets & sinks</div>
-        </div>
-      </div>
-
-      {/* Toolbar / Filters */}
-      <div className="px-6 py-3 border-b border-border-default bg-surface flex flex-wrap items-center justify-between gap-4">
-        <div className="overflow-x-auto max-w-full">
-          <SegmentedControl
-            value={selectedCategory}
-            onChange={setSelectedCategory}
-            items={[
-              { id: "all", label: `All (${metrics.total})` },
-              { id: "security", label: `Security (${metrics.securityCount})` },
-              { id: "complexity", label: `Complexity (${metrics.complexityCount})` },
-              { id: "circular_dependency", label: `Cycles (${metrics.circularCount})` },
-              { id: "dead_code", label: `Dead Code (${metrics.deadCodeCount})` },
-            ]}
-          />
-        </div>
-
-        <div className="w-72 max-w-full">
-          <SearchInput
-            size="sm"
-            placeholder="Search report items..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onClear={() => setSearchQuery("")}
-          />
-        </div>
-      </div>
-
-      {/* Findings Inventory Table */}
-      <div className="flex-1 overflow-auto p-6">
+      {/* Flush Findings Inventory Table */}
+      <div className="flex-1 overflow-auto">
         {filteredFindings.length === 0 ? (
-          <EmptyState
-            icon={<Zap className="w-6 h-6" />}
-            title={findings.length ? "No findings match the current filters" : "No issues found"}
-            description={
-              findings.length
-                ? "Change the category or search to see more findings."
-                : "The last analysis found no security, dependency, complexity or dead-code issues."
-            }
-            action={
-              findings.length > 0 && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setSelectedCategory("all");
-                    setSearchQuery("");
-                  }}
-                >
-                  Clear filters
-                </Button>
-              )
-            }
-          />
+          <div className="h-full flex items-center justify-center p-6">
+            <EmptyState
+              icon={<Zap className="w-6 h-6" />}
+              title={findings.length ? "No findings match the current filters" : "No issues found"}
+              description={
+                findings.length
+                  ? "Change the category or search to see more findings."
+                  : "The last analysis found no security, dependency, complexity or dead-code issues."
+              }
+              action={
+                findings.length > 0 && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedCategory("all");
+                      setSearchQuery("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                )
+              }
+            />
+          </div>
         ) : (
-          <div className="border border-border-default rounded-lg overflow-hidden bg-surface">
+          <div className="min-w-0">
             <Table className="min-w-[680px]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -405,8 +367,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     [
                       { id: "severity", label: "Severity", cls: "w-28 px-4" },
                       { id: "category", label: "Category", cls: "w-32 px-4" },
-                      { id: "title", label: "Finding Description", cls: "px-4" },
-                      { id: "file", label: "File Location", cls: "w-64 px-4" },
+                      { id: "title", label: "Finding", cls: "px-4" },
+                      { id: "file", label: "Location", cls: "w-64 px-4" },
                     ] as const
                   ).map((col) => {
                     const active = sortBy === col.id;
@@ -432,10 +394,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     );
                   })}
                   <TableHead className="w-28 px-4">Confidence</TableHead>
-                  <TableHead className="w-20 px-4 text-right">Action</TableHead>
+                  <TableHead className="w-12 px-4"><span className="sr-only">Open</span></TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody className="font-mono text-[11px]">
+              <TableBody>
                 {filteredFindings.map((item) => {
                   const sevVariant: "danger" | "warning" | "neutral" =
                     item.severity === "critical" || item.severity === "high"
@@ -447,26 +409,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   return (
                     <TableRow key={item.id} className="group">
                       <TableCell className="py-2.5 px-4">
-                        <Badge variant={sevVariant}>
-                          {item.severity.toUpperCase()}
-                        </Badge>
+                        <span className={`inline-flex items-center gap-1.5 text-meta font-medium capitalize ${SEV_TEXT[sevVariant]}`}>
+                          <span className={`w-2 h-2 rounded-full ${SEV_DOT[sevVariant]}`} aria-hidden="true" />
+                          {item.severity}
+                        </span>
                       </TableCell>
-                      <TableCell className="py-2.5 px-4 font-sans text-xs text-text-secondary">
-                        {item.category.replace(/_/g, " ")}
+                      <TableCell className="py-2.5 px-4 text-meta text-text-secondary">
+                        {categoryLabel(getDisplayCategory(item))}
                       </TableCell>
-                      <TableCell className="py-2.5 px-4 font-sans whitespace-normal">
-                        <div className="font-medium text-text-primary text-xs">
+                      <TableCell className="py-2.5 px-4 whitespace-normal">
+                        <div className="font-medium text-text-primary text-body">
                           {item.title}
                         </div>
-                        <div className="text-text-muted text-[11px] mt-0.5 leading-relaxed line-clamp-2">
+                        <div className="text-text-muted text-meta mt-0.5 leading-relaxed line-clamp-2">
                           {item.description}
                         </div>
                       </TableCell>
-                      <TableCell className="py-2.5 px-4 text-text-secondary truncate max-w-xs">
+                      <TableCell className="py-2.5 px-4 font-mono text-meta text-text-secondary truncate max-w-xs">
                         {item.file_path ? (
                           <span
                             title={`${item.file_path}:${item.start_line || 1}`}
-                            className="cursor-pointer hover:underline hover:text-text-primary"
+                            className="cursor-pointer hover:text-accent-text"
                             onClick={() =>
                               onNavigateToFileLine?.(item.file_path!, item.start_line || 1)
                             }
@@ -475,20 +438,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             {item.start_line ? `:${item.start_line}` : ""}
                           </span>
                         ) : (
-                          <span className="text-text-muted">Repository level</span>
+                          <span className="font-sans text-text-muted">Whole project</span>
                         )}
                       </TableCell>
                       <TableCell className="py-2.5 px-4">
-                        <span className="text-[11px] text-text-muted uppercase tracking-wider">
-                          {item.confidence}
-                        </span>
+                        <span className="text-meta text-text-muted">{item.confidence}</span>
                       </TableCell>
                       <TableCell className="py-2.5 px-4 text-right">
                         {item.file_path && onNavigateToFileLine && (
                           <Button
                             variant="plain"
                             size="sm"
-                            className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="h-7 w-7 p-0"
                             title="Jump to source code"
                             onClick={() =>
                               onNavigateToFileLine(item.file_path!, item.start_line || 1)

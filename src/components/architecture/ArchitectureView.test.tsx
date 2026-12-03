@@ -151,6 +151,12 @@ describe("ArchitectureView Mermaid Workbench", () => {
         node: expect.objectContaining({ id: "file:src/index.ts" }),
       })
     );
+    expect(screen.getByTestId("selected-diagram-bar")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open selected node source" }));
+    expect(onNavigate).toHaveBeenCalledWith("src/index.ts", 1);
+    fireEvent.click(screen.getByRole("button", { name: "Clear diagram selection" }));
+    expect(screen.queryByTestId("selected-diagram-bar")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "index.ts" }));
 
     // Jump to source
     const sourceButtons = screen.getAllByRole("button", { name: "Open node source location" });

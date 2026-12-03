@@ -29,7 +29,8 @@ describe("FindingsView", () => {
     expect(screen.getByRole("button", { name: "src/calc.ts:12" })).toBeInTheDocument();
     const article = container.querySelector("article");
     expect(article?.className).not.toContain("border-l-4");
-    expect(screen.getByText(/0 circular cycles • 0 dead code/)).toBeInTheDocument();
+    expect(screen.getByText("Import cycles")).toBeInTheDocument();
+    expect(screen.getByText("Unused exports, unreachable code and unused files")).toBeInTheDocument();
   });
 
   it("supports dismissing and restoring findings via project settings and toggles visibility", async () => {
@@ -101,5 +102,51 @@ describe("FindingsView", () => {
     );
 
     expect(screen.getByTestId("export-findings-csv")).not.toBeDisabled();
+  });
+
+  it("collapses remediation notes by default, expands on click, and filters unused dependencies", () => {
+    render(
+      <FindingsView
+        projectId={1}
+        initialFindings={[
+          {
+            id: 11,
+            category: "complexity",
+            title: "High complexity: parseGraph",
+            description: "parseGraph has cyclomatic complexity 18.",
+            severity: "high",
+            confidence: "static",
+            file_path: "src/graph.ts",
+            start_line: 10,
+            end_line: 80,
+            source_evidence_id: 21,
+            metadata_json: "{}",
+          },
+          {
+            id: 12,
+            category: "unused_dependency",
+            title: "Potentially unused dependency",
+            description: "lodash (package.json)",
+            severity: "low",
+            confidence: "inferred",
+            file_path: "package.json",
+            start_line: 14,
+            end_line: 14,
+            source_evidence_id: 22,
+            metadata_json: "{}",
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.queryByText(/Recommended remediation:/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("remediation-toggle-11"));
+    expect(screen.getByText(/Decompose this function into smaller/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("category-filter-select"), {
+      target: { value: "unused_dependency" },
+    });
+    expect(screen.getByText("lodash (package.json)")).toBeInTheDocument();
+    expect(screen.queryByText("High complexity: parseGraph")).not.toBeInTheDocument();
   });
 });

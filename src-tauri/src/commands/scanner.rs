@@ -1,3 +1,5 @@
+//! Starts and cancels analysis runs on a background thread, sending progress events.
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};

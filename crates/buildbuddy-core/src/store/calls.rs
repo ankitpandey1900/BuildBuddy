@@ -1,3 +1,5 @@
+//! Saves parse results: symbols, functions, classes, call sites and their evidence.
+
 use std::collections::HashMap;
 use rusqlite::{params, Connection, Result, Transaction};
 use serde::{Deserialize, Serialize};
@@ -19,6 +21,8 @@ pub struct StoredFunction {
     pub branch_count: usize,
     pub loop_count: usize,
     pub cyclomatic_complexity: usize,
+    #[serde(default)]
+    pub cognitive_complexity: usize,
     pub has_error_handling: bool,
     pub side_effects: Vec<SideEffectMarker>,
     pub imports_used: Vec<String>,
@@ -132,8 +136,9 @@ pub fn persist_file_calls_and_metrics_tx(
             "INSERT OR REPLACE INTO functions (
                 project_id, file_id, symbol_id, name, parameters_json, return_type,
                 branch_count, loop_count, cyclomatic_complexity, has_error_handling,
-                side_effects_json, imports_used_json, callers_json, callees_json, source_evidence_id
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                side_effects_json, imports_used_json, callers_json, callees_json, source_evidence_id,
+                cognitive_complexity
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         )?;
 
         for func in &result.functions {
@@ -160,6 +165,7 @@ pub fn persist_file_calls_and_metrics_tx(
                     callers_json,
                     callees_json,
                     ev_id,
+                    func.metrics.cognitive_complexity as i64,
                 ])?;
             }
         }
@@ -209,8 +215,8 @@ pub fn persist_file_calls_and_metrics_tx(
         let mut call_stmt = tx.prepare(
             "INSERT INTO call_relationships (
                 project_id, file_id, caller_symbol_id, callee_symbol_id, callee_name,
-                resolution_status, is_dynamic, source_evidence_id
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                resolution_status, is_dynamic, source_evidence_id, receiver
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         )?;
 
         for call in &result.calls {
@@ -243,6 +249,7 @@ pub fn persist_file_calls_and_metrics_tx(
                 call.resolution_status.as_str(),
                 if call.is_dynamic { 1 } else { 0 },
                 evidence_id,
+                call.receiver,
             ])?;
         }
     }
@@ -361,7 +368,8 @@ pub fn get_functions_for_file(conn: &Connection, file_id: i64) -> Result<Vec<Sto
     let mut stmt = conn.prepare(
         "SELECT id, symbol_id, file_id, name, parameters_json, return_type,
                 branch_count, loop_count, cyclomatic_complexity, has_error_handling,
-                side_effects_json, imports_used_json, callers_json, callees_json, source_evidence_id
+                side_effects_json, imports_used_json, callers_json, callees_json, source_evidence_id,
+                COALESCE(cognitive_complexity, 0)
          FROM functions
          WHERE file_id = ?1
          ORDER BY id ASC",
@@ -393,6 +401,7 @@ pub fn get_functions_for_file(conn: &Connection, file_id: i64) -> Result<Vec<Sto
             branch_count: row.get::<_, i64>(6)? as usize,
             loop_count: row.get::<_, i64>(7)? as usize,
             cyclomatic_complexity: row.get::<_, i64>(8)? as usize,
+            cognitive_complexity: row.get::<_, i64>(15)? as usize,
             has_error_handling: row.get::<_, i64>(9)? == 1,
             side_effects,
             imports_used,
@@ -586,7 +595,8 @@ pub fn get_function_by_symbol_id(conn: &Connection, symbol_id: i64) -> Result<Op
     let mut stmt = conn.prepare(
         "SELECT id, symbol_id, file_id, name, parameters_json, return_type,
                 branch_count, loop_count, cyclomatic_complexity, has_error_handling,
-                side_effects_json, imports_used_json, callers_json, callees_json, source_evidence_id
+                side_effects_json, imports_used_json, callers_json, callees_json, source_evidence_id,
+                COALESCE(cognitive_complexity, 0)
          FROM functions
          WHERE symbol_id = ?1",
     )?;
@@ -618,6 +628,7 @@ pub fn get_function_by_symbol_id(conn: &Connection, symbol_id: i64) -> Result<Op
             branch_count: row.get::<_, i64>(6)? as usize,
             loop_count: row.get::<_, i64>(7)? as usize,
             cyclomatic_complexity: row.get::<_, i64>(8)? as usize,
+            cognitive_complexity: row.get::<_, i64>(15)? as usize,
             has_error_handling: row.get::<_, i64>(9)? == 1,
             side_effects,
             imports_used,

@@ -259,17 +259,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     <AnimatePresence>
       {isOpen && (
         <MotionFade
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-start justify-center pt-20 px-4 select-none"
+          className="fixed inset-0 bg-black/20 dark:bg-black/45 z-50 flex items-start justify-center pt-[14vh] px-4 select-none"
           onClick={onClose}
           data-testid="command-palette-backdrop"
         >
           <MotionDialogSurface
-            className="w-full max-w-[580px] bg-surface border border-border-default shadow-modal rounded-lg overflow-hidden flex flex-col max-h-[500px] font-sans"
+            className="w-full max-w-[640px] bg-surface dark:bg-elevated shadow-modal rounded-xl overflow-hidden flex flex-col max-h-[520px] font-sans"
             onClick={(e) => e.stopPropagation()}
           >
         {/* Search Input Bar */}
-        <div className="h-11 border-b border-border-default px-3.5 flex items-center gap-2.5 bg-elevated/40">
-          <Search className="w-4 h-4 text-text-muted flex-shrink-0" />
+        <div className="h-14 border-b border-border-subtle px-4 flex items-center gap-3">
+          <Search className="w-5 h-5 text-text-muted flex-shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -279,17 +279,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            className="w-full bg-transparent text-text-primary placeholder:text-text-muted text-body outline-none font-sans"
+            className="w-full bg-transparent text-text-primary placeholder:text-text-muted text-[17px] outline-none font-sans"
           />
           <Kbd>Esc</Kbd>
         </div>
 
         {/* Command, Symbol & File Groups */}
-        <div className="flex-1 overflow-y-auto p-2 text-body space-y-1">
+        <div className="flex-1 overflow-y-auto p-2 text-body space-y-1.5">
           {/* Quick Actions */}
           {allItems.some((item) => item.type === "action") && (
             <div>
-              <div className="px-2 py-1 text-caption text-text-muted font-medium">Actions</div>
+              <div className="px-2.5 pt-1.5 pb-1 text-meta text-text-muted font-semibold">Actions</div>
               {allItems
                 .filter((item) => item.type === "action")
                 .map((item) => {
@@ -299,9 +299,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     <button
                       key={item.id}
                       onClick={item.onSelect}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-sm text-left cursor-pointer transition-colors duration-150 ${
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-left cursor-pointer ${
                         isSelected
-                          ? "bg-neutral-800 text-white dark:bg-[#27272a] dark:text-white font-medium"
+                          ? "bg-accent-default text-accent-contrast [&_*]:!text-accent-contrast"
                           : "hover:bg-hover text-text-primary"
                       }`}
                     >
@@ -319,7 +319,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {/* Navigation */}
           {filteredNav.length > 0 && (
             <div className="border-t border-border-subtle pt-1 mt-1">
-              <div className="px-2 py-1 text-caption text-text-muted font-medium">Views & Navigation</div>
+              <div className="px-2.5 pt-1.5 pb-1 text-meta text-text-muted font-semibold">Views & Navigation</div>
               {allItems
                 .filter((item) => item.type === "navigation")
                 .map((item) => {
@@ -329,9 +329,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     <button
                       key={item.id}
                       onClick={item.onSelect}
-                      className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-sm text-left cursor-pointer transition-colors duration-150 ${
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left cursor-pointer ${
                         isSelected
-                          ? "bg-neutral-800 text-white dark:bg-[#27272a] dark:text-white font-medium"
+                          ? "bg-accent-default text-accent-contrast [&_*]:!text-accent-contrast"
                           : "hover:bg-hover text-text-primary"
                       }`}
                     >
@@ -346,9 +346,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {/* Symbols & Functions (From FTS5 Index) */}
           {symbols.length > 0 && (
             <div className="border-t border-border-subtle pt-1 mt-1" data-testid="command-palette-symbols">
-              <div className="px-2 py-1 text-caption text-text-muted font-medium flex items-center justify-between">
+              <div className="px-2.5 pt-1.5 pb-1 text-meta text-text-muted font-semibold flex items-center justify-between">
                 <span>Symbols & Definitions</span>
-                <span className="text-[11px] font-mono text-text-muted font-normal">{symbols.length} found</span>
+                <span className="text-meta text-text-muted font-normal">{symbols.length} found</span>
               </div>
               {allItems
                 .filter((item) => item.type === "symbol")
@@ -360,9 +360,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       key={item.id}
                       onClick={item.onSelect}
                       data-testid={`symbol-result-${item.label}`}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-sm text-left cursor-pointer transition-colors duration-150 ${
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-left cursor-pointer ${
                         isSelected
-                          ? "bg-neutral-800 text-white dark:bg-[#27272a] dark:text-white font-medium"
+                          ? "bg-accent-default text-accent-contrast [&_*]:!text-accent-contrast"
                           : "hover:bg-hover text-text-primary"
                       }`}
                     >
@@ -372,7 +372,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           {item.label}
                         </span>
                         {item.badge && (
-                          <Badge variant="neutral" size="sm" className="font-mono text-[10px]">
+                          <Badge variant="neutral" size="sm" className="font-mono text-caption">
                             {item.badge}
                           </Badge>
                         )}
@@ -389,7 +389,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {/* File Results */}
           {filteredFiles.length > 0 && (
             <div className="border-t border-border-subtle pt-1 mt-1">
-              <div className="px-2 py-1 text-caption text-text-muted font-medium">Matching Files</div>
+              <div className="px-2.5 pt-1.5 pb-1 text-meta text-text-muted font-semibold">Matching Files</div>
               {allItems
                 .filter((item) => item.type === "file")
                 .map((item) => {
@@ -399,9 +399,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     <button
                       key={item.id}
                       onClick={item.onSelect}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-sm text-left cursor-pointer transition-colors duration-150 ${
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-left cursor-pointer ${
                         isSelected
-                          ? "bg-neutral-800 text-white dark:bg-[#27272a] dark:text-white font-medium"
+                          ? "bg-accent-default text-accent-contrast [&_*]:!text-accent-contrast"
                           : "hover:bg-hover text-text-primary"
                       }`}
                     >

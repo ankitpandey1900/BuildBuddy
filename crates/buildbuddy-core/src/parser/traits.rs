@@ -1,3 +1,5 @@
+//! The interface every language adapter implements, and the limits each parse runs under.
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 

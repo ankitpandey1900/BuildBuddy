@@ -16,6 +16,8 @@ import {
   ChevronDown,
   ChevronRight,
   Package,
+  Copy,
+  Check,
 } from "lucide-react";
 
 import { getFileSymbols, getFileIntelligence } from "@/lib/tauri";
@@ -49,6 +51,19 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
   const [isOutlineOpen, setIsOutlineOpen] = useState(true);
   const [intel, setIntel] = useState<FileIntelligenceDto | null>(null);
   const [isIntelExpanded, setIsIntelExpanded] = useState(false);
+  const [copiedLocation, setCopiedLocation] = useState(false);
+
+  const handleCopyLocation = async () => {
+    if (!fileContent) return;
+    const loc = targetLine ? `${fileContent.relative_path}:${targetLine}` : fileContent.relative_path;
+    try {
+      await navigator.clipboard?.writeText(loc);
+      setCopiedLocation(true);
+      setTimeout(() => setCopiedLocation(false), 1500);
+    } catch {
+      // Clipboard may be restricted in headless test environments.
+    }
+  };
 
   // Load symbols and intelligence whenever selectedFile changes
   useEffect(() => {
@@ -241,6 +256,15 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
           <Button
             variant="plain"
             size="sm"
+            onClick={() => void handleCopyLocation()}
+            title={targetLine ? `Copy ${fileContent.relative_path}:${targetLine}` : `Copy ${fileContent.relative_path}`}
+            icon={copiedLocation ? <Check className="w-3.5 h-3.5 text-status-success-text" /> : <Copy className="w-3.5 h-3.5" />}
+          >
+            {copiedLocation ? "Copied" : "Copy path"}
+          </Button>
+          <Button
+            variant="plain"
+            size="sm"
             onClick={() => setIsOutlineOpen(!isOutlineOpen)}
             title={isOutlineOpen ? "Hide symbol outline" : "Show symbol outline"}
             icon={
@@ -262,7 +286,7 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 truncate min-w-0">
               {/* Role Badge */}
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-surface text-text-primary border border-border-subtle shrink-0">
+              <span className="px-1.5 py-0.5 rounded text-caption font-mono font-medium bg-surface text-text-primary border border-border-subtle shrink-0">
                 {intel.role}
               </span>
 
@@ -290,7 +314,7 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
             {/* Expand / Collapse Button */}
             <button
               onClick={() => setIsIntelExpanded(!isIntelExpanded)}
-              className="text-[11px] text-text-muted hover:text-text-primary flex items-center gap-1 shrink-0 font-mono"
+              className="text-caption text-text-muted hover:text-text-primary flex items-center gap-1 shrink-0 font-mono"
             >
               {isIntelExpanded ? (
                 <>Less <ChevronDown className="w-3 h-3" /></>
@@ -304,19 +328,19 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
           {isIntelExpanded && (
             <div className="mt-2 pt-2 border-t border-border-subtle/60 grid grid-cols-2 gap-3 text-xs">
               <div>
-                <div className="text-[10px] uppercase font-mono text-text-muted tracking-wider mb-1 flex items-center gap-1">
+                <div className="text-meta font-semibold text-text-muted mb-1 flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3 text-text-muted" />
                   <span>Dependent Files ({intel.direct_dependants.length})</span>
                 </div>
                 {intel.direct_dependants.length === 0 ? (
-                  <div className="text-text-muted italic text-[11px]">No internal files depend directly on this file.</div>
+                  <div className="text-text-muted italic text-caption">No internal files depend directly on this file.</div>
                 ) : (
                   <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-1">
                     {intel.direct_dependants.map((dep: string) => (
                       <button
                         key={dep}
                         onClick={() => onSelectFileByPath?.(dep)}
-                        className="px-1.5 py-0.5 rounded bg-surface hover:bg-hover border border-border-subtle font-mono text-[10px] text-accent hover:underline transition-colors truncate max-w-xs text-left"
+                        className="px-1.5 py-0.5 rounded bg-surface hover:bg-hover border border-border-subtle font-mono text-caption text-text-secondary hover:text-text-primary hover:border-border-strong transition-colors truncate max-w-xs text-left"
                         title={dep}
                       >
                         {dep}
@@ -327,18 +351,18 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
               </div>
 
               <div>
-                <div className="text-[10px] uppercase font-mono text-text-muted tracking-wider mb-1 flex items-center gap-1">
+                <div className="text-meta font-semibold text-text-muted mb-1 flex items-center gap-1">
                   <Package className="w-3 h-3 text-text-muted" />
                   <span>External Packages Used ({intel.external_packages_used.length})</span>
                 </div>
                 {intel.external_packages_used.length === 0 ? (
-                  <div className="text-text-muted italic text-[11px]">No external package imports detected.</div>
+                  <div className="text-text-muted italic text-caption">No external package imports detected.</div>
                 ) : (
                   <div className="flex flex-wrap gap-1">
                     {intel.external_packages_used.map((pkg: string) => (
                       <span
                         key={pkg}
-                        className="px-1.5 py-0.5 rounded bg-surface border border-border-subtle font-mono text-[10px] text-text-secondary"
+                        className="px-1.5 py-0.5 rounded bg-surface border border-border-subtle font-mono text-caption text-text-secondary"
                       >
                         {pkg}
                       </span>
@@ -378,11 +402,11 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
                   >
                     <div className="flex items-center gap-1.5 min-w-0 truncate">
                       {getKindBadge(sym.kind)}
-                      <span className="truncate text-text-primary font-mono group-hover:text-accent transition-colors">
+                      <span className="truncate text-text-primary font-mono group-hover:text-accent-text transition-colors">
                         {sym.name}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono text-text-muted flex-shrink-0">
+                    <span className="text-caption font-mono text-text-muted flex-shrink-0">
                       L{sym.start_line}
                     </span>
                   </button>

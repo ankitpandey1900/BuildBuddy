@@ -1,3 +1,6 @@
+//! High-level design document. Diagrams and tables here come only from detected routes, tables,
+//! packages and modules; protocols, ports and request flows are never assumed.
+
 use rusqlite::{params, Connection, Result};
 
 use crate::docs::model::{drop_secret_sentences, DocumentSection, DocumentType, GeneratedDocument};
@@ -59,11 +62,11 @@ impl HighLevelDesignGenerator {
         ));
         sort_order += 10;
 
-        // 5. Key Workflows & Operational Data Flows
+        // 5. HTTP entry routes (detected routes only; request lifecycles are not inferred)
         let (workflow_content, workflow_ev) = Self::generate_key_workflows(conn, project_id)?;
         sections.push(DocumentSection::new(
             "key_workflows",
-            "Key Workflows & Operational Data Flows",
+            "HTTP Entry Routes",
             sort_order,
             drop_secret_sentences(&workflow_content),
             workflow_ev,
@@ -111,11 +114,11 @@ impl HighLevelDesignGenerator {
 
         let primary_fw: String = conn
             .query_row(
-                "SELECT name FROM frameworks WHERE project_id = ?1 ORDER BY confidence DESC LIMIT 1",
+                "SELECT name FROM frameworks WHERE project_id = ?1 ORDER BY CASE confidence WHEN 'confirmed' THEN 0 WHEN 'static' THEN 1 WHEN 'inferred' THEN 2 ELSE 3 END, name ASC LIMIT 1",
                 params![project_id],
                 |r| r.get(0),
             )
-            .unwrap_or_else(|_| "Web Engine".to_string());
+            .unwrap_or_default();
 
         let external_deps: Vec<String> = {
             let mut stmt = conn.prepare(
@@ -133,25 +136,40 @@ impl HighLevelDesignGenerator {
             )
             .unwrap_or(0);
 
-        // System Context Flowchart (Matches Image 2)
-        text.push_str("#### 1.1 High-Level System Architecture & Protocol Flow\n\n");
+        let endpoint_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM api_endpoints WHERE project_id = ?1", params![project_id], |r| r.get(0))
+            .unwrap_or(0);
+
+        // Nodes and edges appear only for what the index contains. Protocols, ports and hosting are not inferred.
+        text.push_str("#### 1.1 System Context\n\n");
         text.push_str("```mermaid\n");
         text.push_str("flowchart LR\n");
-        text.push_str("    Client[\"Client / Web Browser\\n(Interactive UI)\"] -->|\"HTTPS / TLS 1.3\"| Engine[\"");
-        text.push_str(&project_name);
-        text.push_str(" Engine\\n(");
-        text.push_str(&primary_fw);
-        text.push_str(")\\nApp Router & API Handlers\"]\n");
-        text.push_str("    Engine -->|\"Runtime Pool (SQL / Port 5432)\"| DB[(\"Database Storage Cluster\\n(");
-        text.push_str(&format!("{} tables", db_table_count));
-        text.push_str(")\")]\n");
+        let app_label = if primary_fw.is_empty() {
+            mermaid_label(&project_name)
+        } else {
+            format!("{}\\n({})", mermaid_label(&project_name), mermaid_label(&primary_fw))
+        };
+        text.push_str(&format!("    App[\"{}\"]\n", app_label));
+        if endpoint_count > 0 {
+            text.push_str(&format!(
+                "    Clients[\"HTTP clients\"] -->|\"{} route{}\"| App\n",
+                endpoint_count,
+                if endpoint_count == 1 { "" } else { "s" }
+            ));
+        }
+        if db_table_count > 0 {
+            text.push_str(&format!(
+                "    App --- DB[(\"Declared schema\\n{} table{}\")]\n",
+                db_table_count,
+                if db_table_count == 1 { "" } else { "s" }
+            ));
+        }
         if !external_deps.is_empty() {
-            let sample_ext = external_deps.iter().take(2).cloned().collect::<Vec<_>>().join(", ");
-            text.push_str("    Engine <-->|\"OAuth 2.0 & Webhooks\"| Ext[\"External Ecosystem\\n(");
-            text.push_str(&sample_ext);
-            text.push_str(")\"]\n");
+            let sample = external_deps.iter().take(3).map(|d| mermaid_label(d)).collect::<Vec<_>>().join(", ");
+            text.push_str(&format!("    App -->|\"imports\"| Ext[\"Direct dependencies\\n{}\"]\n", sample));
         }
         text.push_str("```\n\n");
+        text.push_str("The diagram shows only elements found in the index: HTTP routes, declared tables and direct dependencies. Transport protocols, ports and hosting are not inferred.\n\n");
 
         if entry_points.is_empty() {
             text.push_str("No explicit application entry points were detected.\n");
@@ -176,90 +194,81 @@ impl HighLevelDesignGenerator {
 
     fn generate_architecture_overview(conn: &Connection, project_id: i64) -> Result<(String, Vec<String>)> {
         let mut evidence = Vec::new();
-        let project_name: String = conn
-            .query_row("SELECT name FROM projects WHERE id = ?1", params![project_id], |r| r.get(0))
-            .unwrap_or_else(|_| "Application".to_string());
 
         let mut text = String::from("### Architecture Style & Frameworks\n\n");
 
         let frameworks: Vec<(String, String, String, i64)> = {
             let mut stmt = conn.prepare(
-                "SELECT f.name, f.confidence, se.file_path, se.start_line
+                "SELECT f.name, f.confidence, COALESCE(se.file_path, ''), COALESCE(se.start_line, 0)
                  FROM frameworks f
-                 JOIN source_evidence se ON f.source_evidence_id = se.id
+                 LEFT JOIN source_evidence se ON f.source_evidence_id = se.id
                  WHERE f.project_id = ?1
-                 ORDER BY f.name ASC",
+                 ORDER BY CASE f.confidence WHEN 'confirmed' THEN 0 WHEN 'static' THEN 1 WHEN 'inferred' THEN 2 ELSE 3 END, f.name ASC",
             )?;
             let rows = stmt.query_map(params![project_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
             rows.collect::<Result<Vec<_>>>()?
         };
 
-        let primary_fw = frameworks.first().map(|f| f.0.clone()).unwrap_or_else(|| "Modular".to_string());
-
-        let endpoints: Vec<String> = {
-            let mut stmt = conn.prepare("SELECT route FROM api_endpoints WHERE project_id = ?1 ORDER BY route ASC LIMIT 3")?;
-            let rows = stmt.query_map(params![project_id], |r| r.get(0))?;
+        let modules: Vec<(String, String, i64)> = {
+            let mut stmt = conn.prepare(
+                "SELECT layer, name, file_count FROM modules WHERE project_id = ?1 ORDER BY layer ASC, file_count DESC, name ASC",
+            )?;
+            let rows = stmt.query_map(params![project_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
             rows.collect::<Result<Vec<_>>>().unwrap_or_default()
         };
 
-        let db_tables: Vec<String> = {
-            let mut stmt = conn.prepare("SELECT name FROM database_tables WHERE project_id = ?1 ORDER BY name ASC LIMIT 3")?;
-            let rows = stmt.query_map(params![project_id], |r| r.get(0))?;
-            rows.collect::<Result<Vec<_>>>().unwrap_or_default()
-        };
-
-        let external_deps: Vec<String> = {
-            let mut stmt = conn.prepare("SELECT package_name FROM manifest_dependencies WHERE project_id = ?1 AND dependency_type = 'direct' ORDER BY package_name ASC LIMIT 3")?;
-            let rows = stmt.query_map(params![project_id], |r| r.get(0))?;
-            rows.collect::<Result<Vec<_>>>().unwrap_or_default()
-        };
-
-        // Multi-tier layered architecture (Matches Image 3)
-        text.push_str("#### 2.1 Multi-Tier Layered Architecture\n\n");
-        text.push_str("```mermaid\n");
-        text.push_str("flowchart TD\n");
-        text.push_str("    subgraph Layer1 [\"1. Presentation & Client Layer\"]\n");
-        text.push_str("        User[\"Client Applications / Users\\n(Web, Mobile & CLI)\"]\n");
-        text.push_str("    end\n");
-        text.push_str(&format!("    subgraph Layer2 [\"2. {} Fullstack Engine ({})\"]\n", project_name, primary_fw));
-        if endpoints.is_empty() {
-            text.push_str("        Shell[\"Presentation Shell / SSR Hydration\"] --> Handlers[\"Domain API & Route Handlers\"]\n");
+        text.push_str("#### 2.1 Modules by Layer\n\n");
+        if modules.is_empty() {
+            text.push_str("No modules were grouped for this project.\n\n");
         } else {
-            let sample_ep = endpoints.join(", ");
-            text.push_str(&format!("        Shell[\"Presentation Shell / SSR Hydration\"] --> Handlers[\"Domain API & Route Handlers\\n({})\"]\n", sample_ep));
+            text.push_str("```mermaid\n");
+            text.push_str("flowchart TD\n");
+            let mut current_layer: Option<&str> = None;
+            let mut shown_in_layer = 0;
+            let mut hidden_in_layer = 0;
+            let mut node = 0;
+            for (layer, name, files) in &modules {
+                if current_layer != Some(layer.as_str()) {
+                    if current_layer.is_some() {
+                        if hidden_in_layer > 0 {
+                            node += 1;
+                            text.push_str(&format!("        M{}[\"+{} more\"]\n", node, hidden_in_layer));
+                        }
+                        text.push_str("    end\n");
+                    }
+                    text.push_str(&format!("    subgraph L_{} [\"{}\"]\n", layer, layer_title(layer)));
+                    current_layer = Some(layer.as_str());
+                    shown_in_layer = 0;
+                    hidden_in_layer = 0;
+                }
+                if shown_in_layer < 6 {
+                    node += 1;
+                    text.push_str(&format!("        M{}[\"{}\\n{} files\"]\n", node, mermaid_label(name), files));
+                    shown_in_layer += 1;
+                } else {
+                    hidden_in_layer += 1;
+                }
+            }
+            if hidden_in_layer > 0 {
+                node += 1;
+                text.push_str(&format!("        M{}[\"+{} more\"]\n", node, hidden_in_layer));
+            }
+            text.push_str("    end\n");
+            text.push_str("```\n\n");
+            text.push_str("Layers come from directory and import grouping. The diagram does not draw calls between layers; see the Dependencies view for import edges.\n\n");
         }
-        text.push_str("        Handlers --> ORM[\"Type-Safe ORM / Query Client\"]\n");
-        text.push_str("    end\n");
-        text.push_str("    subgraph Layer3 [\"3. Persistence & Database Layer\"]\n");
-        text.push_str("        Pooler[\"Connection Pooler / Gateway\"]\n");
-        if db_tables.is_empty() {
-            text.push_str("        DB[(\"Primary Database Cluster\\n(Tables, Audits, State)\")]\n");
-        } else {
-            let sample_tbl = db_tables.join(", ");
-            text.push_str(&format!("        DB[(\"Primary Database Cluster\\n({})\")]\n", sample_tbl));
-        }
-        text.push_str("        Pooler --> DB\n");
-        text.push_str("    end\n");
-        text.push_str("    subgraph Layer4 [\"4. External Ecosystem\"]\n");
-        if external_deps.is_empty() {
-            text.push_str("        ExtServ[\"Third-Party Services & Webhooks\"]\n");
-        } else {
-            let sample_ext = external_deps.join(", ");
-            text.push_str(&format!("        ExtServ[\"Third-Party Services & Webhooks\\n({})\"]\n", sample_ext));
-        }
-        text.push_str("    end\n");
-        text.push_str("    User -->|\"HTTPS / WSS\"| Shell\n");
-        text.push_str("    ORM -->|\"Direct / Pool Connection\"| Pooler\n");
-        text.push_str("    Handlers <-->|\"Events & OAuth\"| ExtServ\n");
-        text.push_str("```\n\n");
 
         if frameworks.is_empty() {
-            text.push_str("Standard modular architecture without primary framework signatures.\n");
+            text.push_str("No framework was detected from manifests or imports.\n");
         } else {
             text.push_str("Identified frameworks and application engines:\n\n");
             text.push_str("| Framework | Confidence | Evidence |\n");
             text.push_str("|---|---|---|\n");
             for (name, conf, fp, sl) in &frameworks {
+                if fp.is_empty() {
+                    text.push_str(&format!("| **{}** | {} | — |\n", name, conf));
+                    continue;
+                }
                 let norm = fp.replace('\\', "/");
                 text.push_str(&format!("| **{}** | {} | `{}:{}` |\n", name, conf, norm, sl));
                 evidence.push(format!("{}:{}-framework", norm, sl));
@@ -271,35 +280,47 @@ impl HighLevelDesignGenerator {
     }
 
     fn generate_key_workflows(conn: &Connection, project_id: i64) -> Result<(String, Vec<String>)> {
-        let evidence = Vec::new();
-        let mut text = String::from("### Key Workflows & Operational Data Flows\n\n");
+        let mut evidence = Vec::new();
+        let mut text = String::from("### HTTP Entry Routes\n\n");
 
-        let endpoint_count: i64 = conn
-            .query_row("SELECT COUNT(*) FROM api_endpoints WHERE project_id = ?1", params![project_id], |r| r.get(0))
-            .unwrap_or(0);
+        let routes: Vec<(String, String, Option<String>, String, i64)> = {
+            let mut stmt = conn.prepare(
+                "SELECT method, route, controller_name, file_path, start_line
+                 FROM api_endpoints WHERE project_id = ?1
+                 ORDER BY route ASC, method ASC",
+            )?;
+            let rows = stmt.query_map(params![project_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+            rows.collect::<Result<Vec<_>>>()?
+        };
 
-        text.push_str("#### 4.1 Primary Operational Request & Verification Flow\n\n");
-        text.push_str("```mermaid\n");
-        text.push_str("flowchart TD\n");
-        text.push_str("    Start([\"Client initiates action / request\"]) --> Step1[\"1. Enter payload details & dispatch request via HTTPS\"]\n");
-        text.push_str("    Step1 --> Step2[\"2. API Gateway validates schema, headers & authentication\"]\n");
-        text.push_str("    Step2 --> Dec1{\"Are credentials & inputs valid?\"}\n");
-        text.push_str("    Dec1 -- No --> Err400[\"Return 400 / 401 Unauthorized\\nPrompt client to correct details\"]\n");
-        text.push_str("    Dec1 -- Yes --> Step3[\"3. Execute domain service logic & query ORM engine\"]\n");
-        text.push_str("    Step3 --> Dec2{\"Target entity conflict or duplicate?\"}\n");
-        text.push_str("    Dec2 -- Duplicate --> Err409[\"Return 409 Conflict\\nLog rejected transaction\"]\n");
-        text.push_str("    Dec2 -- Unique / Valid --> Step4[\"4. Persist transaction in Database & emit audit event\"]\n");
-        text.push_str("    Step4 --> Dec3{\"Requires external verification / webhook?\"}\n");
-        text.push_str("    Dec3 -- Yes --> Step5[\"Dispatch webhook / async external notification\"]\n");
-        text.push_str("    Dec3 -- No --> Step6[\"Prepare response payload\"]\n");
-        text.push_str("    Step5 --> Step6\n");
-        text.push_str("    Step6 --> Done([\"Status: 200 OK / 201 Created\\nReturn success response to client\"])\n");
-        text.push_str("```\n\n");
+        if routes.is_empty() {
+            text.push_str("No HTTP routes were detected, so no request flows are documented.\n");
+            return Ok((text, evidence));
+        }
 
         text.push_str(&format!(
-            "This operational lifecycle governs inbound traffic across the {} indexed API routes and associated transaction handlers.\n",
-            endpoint_count
+            "{} route{} declared in source. Request handling beyond the handler (validation, authentication, persistence) is not inferred; open each handler to trace it.\n\n",
+            routes.len(),
+            if routes.len() == 1 { " is" } else { "s are" }
         ));
+        text.push_str("| Method | Route | Handler | Declared at |\n");
+        text.push_str("|---|---|---|---|\n");
+        const MAX_ROUTES: usize = 40;
+        for (method, route, controller, fp, line) in routes.iter().take(MAX_ROUTES) {
+            let norm = fp.replace('\\', "/");
+            text.push_str(&format!(
+                "| {} | `{}` | {} | `{}:{}` |\n",
+                method,
+                route,
+                controller.as_deref().map(|c| format!("`{}`", c)).unwrap_or_else(|| "—".to_string()),
+                norm,
+                line
+            ));
+            evidence.push(format!("{}:{}-route", norm, line));
+        }
+        if routes.len() > MAX_ROUTES {
+            text.push_str(&format!("\n{} more routes are listed in the API Documentation.\n", routes.len() - MAX_ROUTES));
+        }
 
         Ok((text, evidence))
     }
@@ -396,5 +417,53 @@ impl HighLevelDesignGenerator {
         }
 
         Ok((text, evidence))
+    }
+}
+
+/// Strips characters that break a quoted Mermaid label.
+fn mermaid_label(text: &str) -> String {
+    text.replace('"', "'").replace(['[', ']', '{', '}', '|'], " ")
+}
+
+fn layer_title(layer: &str) -> &'static str {
+    match layer {
+        "frontend" => "Frontend",
+        "backend" => "Backend",
+        "data" => "Data",
+        "shared" => "Shared",
+        "config" => "Configuration",
+        _ => "Unclassified",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::connection::open_in_memory;
+    use crate::store::migrations::run_migrations;
+
+    #[test]
+    fn design_doc_contains_only_detected_facts() {
+        let conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO projects (id, name, root_path) VALUES (1, 'Demo', '/demo');
+             INSERT INTO frameworks (project_id, name, confidence) VALUES (1, 'Zeta', 'unknown'), (1, 'React', 'confirmed');
+             INSERT INTO modules (project_id, name, root_directory, layer, file_count) VALUES
+                 (1, 'src::ui', 'src/ui', 'frontend', 12), (1, 'src::core', 'src/core', 'backend', 7);",
+        )
+        .unwrap();
+
+        let doc = HighLevelDesignGenerator::generate(&conn, 1).unwrap();
+        let all: String = doc.sections.iter().map(|s| s.content.as_str()).collect::<Vec<_>>().join("\n");
+
+        for invented in ["5432", "OAuth", "TLS 1.3", "401", "409", "Connection Pooler", "ORM", "SSR", "Webhook"] {
+            assert!(!all.contains(invented), "invented detail '{invented}' in:\n{all}");
+        }
+        // Certainty, not alphabetical order of the confidence string, picks the primary framework.
+        assert!(all.contains(r"Demo\n(React)"), "{all}");
+        assert!(all.contains("| **React** | confirmed | — |"), "{all}");
+        assert!(all.contains(r"src::ui\n12 files") && all.contains("Backend"), "{all}");
+        assert!(all.contains("No HTTP routes were detected"), "{all}");
     }
 }

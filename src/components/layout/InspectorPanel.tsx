@@ -1,22 +1,15 @@
+/**
+ * The right-hand panel. Shows symbol details (signature, callers, callees, metrics, evidence) or,
+ * for a file, the plain-language overview from FileOverview.
+ */
 import React, { useEffect, useState } from "react";
 import {
   ChevronRight,
   ChevronLeft,
-  Hash,
   Layers,
-  ShieldCheck,
   ExternalLink,
   Loader2,
   X,
-  Copy,
-  Check,
-  RefreshCw,
-  Globe,
-  Radio,
-  FileCode,
-  Package,
-  ArrowRight,
-  AlertTriangle,
 } from "lucide-react";
 import type {
   ClassDetailResponse,
@@ -29,9 +22,9 @@ import type {
 } from "@/types/ipc";
 import type { SelectedDiagramElement } from "@/types/diagram";
 import { Badge } from "@/components/ui/Badge";
-import { getHttpMethodBadgeClass } from "@/lib/httpMethod";
 import { getClassDetail, getSymbolDetail, getFileIntelligence } from "@/lib/tauri";
 import { toast } from "@/components/ui/Toast";
+import { FileOverview } from "./FileOverview";
 
 export interface InspectorPanelProps {
   isOpen: boolean;
@@ -67,8 +60,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   initialClassDetail,
   initialFileIntelligence,
 }) => {
-  const [copiedHash, setCopiedHash] = useState(false);
-  const [copiedPath, setCopiedPath] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [history, setHistory] = useState<number[]>([]);
   const [activeSymbolId, setActiveSymbolId] = useState<number | null>(
@@ -394,7 +385,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         activeSymbolRecord.start_line
                       )
                     }
-                    className="flex items-center gap-1 text-accent hover:underline flex-shrink-0 ml-1"
+                    className="flex items-center gap-1 text-text-secondary hover:text-text-primary hover:bg-hover px-1.5 py-0.5 rounded-sm transition-colors flex-shrink-0 ml-1"
                     title="Jump to source code"
                     data-testid="click-to-source-header"
                   >
@@ -591,7 +582,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       className="p-1.5 bg-canvas rounded border border-border-subtle flex items-center justify-between text-micro font-mono"
                     >
                       <div className="flex items-center gap-1.5 truncate">
-                        <span className="px-1.5 py-0.5 rounded-sm bg-status-warning-bg/40 text-status-warning-text font-medium text-[10px]">
+                        <span className="px-1.5 py-0.5 rounded-sm bg-status-warning-bg/40 text-status-warning-text font-medium text-caption">
                           {marker.category}
                         </span>
                         <span className="text-text-primary truncate" title={marker.pattern}>
@@ -635,14 +626,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
                 {symbolDetail?.snippet ? (
                   <div className="mt-1 flex flex-col gap-1">
-                    <span className="text-text-muted text-[11px] font-medium">Snippet:</span>
+                    <span className="text-text-muted text-caption font-medium">Snippet:</span>
                     <pre className="p-2 bg-surface rounded border border-border-subtle font-mono text-micro overflow-x-auto text-text-muted max-h-36 select-text whitespace-pre-wrap">
                       <code>{symbolDetail.snippet}</code>
                     </pre>
                   </div>
                 ) : (
                   <div className="mt-1">
-                    <span className="text-text-muted text-[11px] font-medium block">Snippet:</span>
+                    <span className="text-text-muted text-caption font-medium block">Snippet:</span>
                     <span className="text-text-secondary text-body">None detected</span>
                   </div>
                 )}
@@ -712,7 +703,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                                     inst.start_line
                                   )
                                 }
-                                className="text-accent hover:underline flex items-center gap-0.5 text-[10px]"
+                                className="text-text-muted hover:text-text-primary flex items-center gap-0.5 text-caption transition-colors"
                                 title="Jump to instantiation site"
                               >
                                 <ExternalLink className="w-2.5 h-2.5" />
@@ -759,12 +750,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                             <span className="text-text-primary truncate">{method.name}</span>
                             <div className="flex items-center gap-1">
                               {method.visibility && (
-                                <span className="text-[9px] px-1 py-0.2 rounded bg-subtle text-text-muted border border-border-subtle">
+                                <span className="text-[9px] px-1 py-px rounded bg-subtle text-text-muted border border-border-subtle">
                                   {method.visibility}
                                 </span>
                               )}
                               {method.is_static && (
-                                <span className="text-[9px] px-1 py-0.2 rounded bg-accent-subtle text-accent border border-accent/25">
+                                <span className="text-[9px] px-1 py-px rounded bg-accent-subtle text-accent-text border border-accent/25">
                                   static
                                 </span>
                               )}
@@ -792,7 +783,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                             </div>
                             <div className="flex items-center gap-1">
                               {prop.visibility && (
-                                <span className="text-[9px] px-1 py-0.2 rounded bg-subtle text-text-muted border border-border-subtle">
+                                <span className="text-[9px] px-1 py-px rounded bg-subtle text-text-muted border border-border-subtle">
                                   {prop.visibility}
                                 </span>
                               )}
@@ -809,352 +800,17 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             )}
           </>
         ) : selectedFile ? (
-          /* File Inspector Mode */
-          <div className="flex flex-col gap-3" data-testid="file-inspector-section">
-            {/* Header: File identity and actions */}
-            <div className="flex flex-col gap-1.5 pb-2.5 border-b border-border-subtle">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <FileCode className="w-4 h-4 text-accent flex-shrink-0" />
-                  <span className="font-semibold text-text-primary text-body truncate" title={selectedFile.file_name}>
-                    {selectedFile.file_name}
-                  </span>
-                </div>
-                {onNavigateToSource && (
-                  <button
-                    onClick={() => onNavigateToSource(selectedFile.relative_path, 1)}
-                    className="text-caption font-sans text-accent hover:underline flex items-center gap-1 flex-shrink-0"
-                    title="Open file in Explorer"
-                    data-testid="file-inspector-view-source"
-                  >
-                    <span>View Source</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center justify-between gap-1 text-micro font-mono text-text-muted bg-canvas px-2 py-1 rounded border border-border-subtle">
-                <span className="truncate" title={selectedFile.relative_path}>
-                  {selectedFile.relative_path}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(selectedFile.relative_path);
-                    setCopiedPath(true);
-                    setTimeout(() => setCopiedPath(false), 1500);
-                  }}
-                  className="p-0.5 rounded hover:bg-hover text-text-muted hover:text-text-primary transition-colors flex-shrink-0"
-                  title="Copy relative path"
-                >
-                  {copiedPath ? <Check className="w-3 h-3 text-status-success-text" /> : <Copy className="w-3 h-3" />}
-                </button>
-              </div>
-            </div>
-
-            {/* Quick Metrics Grid */}
-            <div className="grid grid-cols-4 gap-1.5 text-center font-mono text-micro">
-              <div className="bg-canvas p-1.5 rounded border border-border-subtle flex flex-col items-center">
-                <span className="text-text-muted text-[10px] font-sans">Lines</span>
-                <span className="text-text-primary font-medium text-caption">
-                  {selectedFile.line_count.toLocaleString()}
-                </span>
-              </div>
-              <div className="bg-canvas p-1.5 rounded border border-border-subtle flex flex-col items-center">
-                <span className="text-text-muted text-[10px] font-sans">Size</span>
-                <span className="text-text-primary font-medium text-caption truncate max-w-full">
-                  {formatBytes(selectedFile.size_bytes)}
-                </span>
-              </div>
-              <div className="bg-canvas p-1.5 rounded border border-border-subtle flex flex-col items-center">
-                <span className="text-text-muted text-[10px] font-sans">Type</span>
-                <span className="text-text-primary font-medium text-caption uppercase truncate max-w-full">
-                  {selectedFile.extension || "none"}
-                </span>
-              </div>
-              <div className="bg-canvas p-1.5 rounded border border-border-subtle flex flex-col items-center justify-center">
-                <span className="text-text-muted text-[10px] font-sans">Index</span>
-                <Badge
-                  variant={
-                    selectedFile.status === "parsed"
-                      ? "confirmed"
-                      : selectedFile.status === "error"
-                      ? "warning"
-                      : "neutral"
-                  }
-                  size="sm"
-                  className="mt-0.5"
-                >
-                  {selectedFile.status === "parsed"
-                    ? "Indexed"
-                    : selectedFile.status === "error"
-                    ? "Needs Re-scan"
-                    : selectedFile.status}
-                </Badge>
-              </div>
-            </div>
-
-            {/* File Parsing / Status Alert - Clean & Actionable (No Raw SQL Shock) */}
-            {selectedFile.status === "error" && (
-              <div className="p-2.5 rounded border border-status-warning-border bg-status-warning-bg/15 flex flex-col gap-2">
-                <div className="flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-status-warning-text flex-shrink-0 mt-0.5" />
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-caption font-semibold text-text-primary font-sans">
-                      Analysis Update Recommended
-                    </span>
-                    <span className="text-micro text-text-secondary leading-snug">
-                      Symbols or dependencies for this file are pending index sync. Re-scanning will index all routes and functions.
-                    </span>
-                  </div>
-                </div>
-
-                {onTriggerScan && (
-                  <button
-                    type="button"
-                    onClick={onTriggerScan}
-                    className="self-start flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface hover:bg-hover border border-border-default text-text-primary text-caption font-medium transition-colors shadow-subtle"
-                  >
-                    <RefreshCw className="w-3 h-3 text-accent" />
-                    <span>Re-scan Project</span>
-                  </button>
-                )}
-
-                {selectedFile.error_message && (
-                  <details className="text-[11px] font-mono text-text-muted cursor-pointer pt-1 border-t border-border-subtle/50">
-                    <summary className="hover:text-text-primary select-none">Technical diagnostics</summary>
-                    <pre className="mt-1 p-1.5 bg-canvas rounded border border-border-subtle text-status-danger-text overflow-x-auto whitespace-pre-wrap select-text text-[10px]">
-                      {selectedFile.error_message}
-                    </pre>
-                  </details>
-                )}
-              </div>
-            )}
-
-            {/* Architectural Role & Workflow Purpose */}
-            {fileIntel && (
-              <div className="p-2.5 bg-canvas rounded border border-border-default space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-caption font-semibold text-text-primary flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-accent" />
-                    <span>{fileIntel.role}</span>
-                  </span>
-                  <Badge
-                    variant={
-                      fileIntel.blast_radius_level === "critical"
-                        ? "danger"
-                        : fileIntel.blast_radius_level === "warning"
-                        ? "warning"
-                        : "neutral"
-                    }
-                    size="sm"
-                  >
-                    {fileIntel.blast_radius_level === "critical"
-                      ? "High Blast Radius"
-                      : fileIntel.blast_radius_level === "warning"
-                      ? "Medium Impact"
-                      : "Leaf Component"}
-                  </Badge>
-                </div>
-                <p className="text-caption text-text-secondary leading-relaxed font-sans">
-                  {fileIntel.explanation}
-                </p>
-              </div>
-            )}
-
-            {/* Declared API Endpoints (If API Route / Controller) */}
-            {fileIntel?.api_endpoints && fileIntel.api_endpoints.length > 0 && (
-              <div className="p-2.5 bg-canvas rounded border border-border-default space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-caption font-semibold text-text-primary flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-accent" />
-                    <span>Declared API Endpoints ({fileIntel.api_endpoints.length})</span>
-                  </span>
-                  <span className="text-[10px] text-text-muted font-mono">
-                    {fileIntel.api_endpoints[0].framework}
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  {fileIntel.api_endpoints.map((ep, idx) => {
-                    const method = ep.method.toUpperCase();
-
-                    return (
-                      <div
-                        key={`${ep.method}-${ep.route}-${idx}`}
-                        className="p-1.5 bg-surface rounded border border-border-subtle flex items-center justify-between gap-2 font-mono text-micro"
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span
-                            className={`px-1.5 py-0.5 rounded font-bold text-[10px] font-mono border shrink-0 ${getHttpMethodBadgeClass(
-                              method
-                            )}`}
-                          >
-                            {method}
-                          </span>
-                          <span className="font-semibold text-text-primary truncate" title={ep.route}>
-                            {ep.route}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Exported Symbols & Handlers */}
-            {fileIntel && fileIntel.exported_symbols.length > 0 && (
-              <div className="p-2.5 bg-canvas rounded border border-border-default space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-caption font-semibold text-text-primary flex items-center gap-1.5">
-                    <FileCode className="w-3.5 h-3.5 text-accent" />
-                    <span>Exported Symbols ({fileIntel.exported_symbols.length})</span>
-                  </span>
-                </div>
-                <div className="space-y-1 max-h-40 overflow-y-auto pr-1 font-mono text-micro">
-                  {fileIntel.exported_symbols.map((sym) => (
-                    <div
-                      key={`${sym.name}-${sym.line_number}`}
-                      className="p-1.5 bg-surface rounded border border-border-subtle flex items-center justify-between gap-1.5 text-text-secondary"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onNavigateToSource?.(selectedFile.relative_path, sym.line_number)}
-                        className="hover:underline text-text-primary font-medium truncate text-left"
-                        title={`Jump to line ${sym.line_number}`}
-                      >
-                        {sym.name}
-                      </button>
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        {sym.complexity != null && sym.complexity > 1 && (
-                          <span
-                            className="px-1 py-0.2 rounded bg-subtle text-text-muted text-[10px] border border-border-subtle"
-                            title={`Cyclomatic complexity: ${sym.complexity}`}
-                          >
-                            CC {sym.complexity}
-                          </span>
-                        )}
-                        <span className="text-text-muted text-[10px] uppercase font-sans">
-                          {sym.kind} · L{sym.line_number}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Internal Project Dependencies (What this file imports) */}
-            {fileIntel && fileIntel.internal_dependencies.length > 0 && (
-              <div className="p-2.5 bg-canvas rounded border border-border-default space-y-2">
-                <span className="text-caption font-semibold text-text-primary flex items-center gap-1.5">
-                  <ArrowRight className="w-3.5 h-3.5 text-accent" />
-                  <span>Imports Project Files ({fileIntel.internal_dependencies.length})</span>
-                </span>
-                <div className="space-y-1 max-h-36 overflow-y-auto pr-1 font-mono text-micro">
-                  {fileIntel.internal_dependencies.map((dep) => (
-                    <button
-                      key={dep}
-                      type="button"
-                      onClick={() => onNavigateToSource?.(dep, 1)}
-                      className="w-full text-left p-1 rounded bg-surface hover:bg-hover border border-border-subtle text-accent hover:underline truncate block"
-                      title={`Jump to ${dep}`}
-                    >
-                      {dep}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* External Packages Used */}
-            {fileIntel && fileIntel.external_packages_used.length > 0 && (
-              <div className="p-2.5 bg-canvas rounded border border-border-default space-y-2">
-                <span className="text-caption font-semibold text-text-primary flex items-center gap-1.5">
-                  <Package className="w-3.5 h-3.5 text-accent" />
-                  <span>External Packages ({fileIntel.external_packages_used.length})</span>
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {fileIntel.external_packages_used.map((pkg) => (
-                    <span
-                      key={pkg}
-                      className="px-1.5 py-0.5 rounded text-micro font-mono bg-elevated border border-border-subtle text-text-secondary"
-                    >
-                      {pkg}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Blast Radius & Direct Dependents */}
-            {fileIntel && (
-              <div className="p-2.5 bg-canvas rounded border border-border-default space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-caption font-semibold text-text-primary flex items-center gap-1.5">
-                    <Radio className="w-3.5 h-3.5 text-accent" />
-                    <span>Blast Radius ({fileIntel.direct_dependants_count} dependents)</span>
-                  </span>
-                </div>
-                <p className="text-micro text-text-muted font-sans leading-snug">
-                  {fileIntel.direct_dependants_count > 0
-                    ? "If you modify this file, the following files will be affected:"
-                    : "Leaf component: no other internal files directly import this file."}
-                </p>
-                {fileIntel.direct_dependants.length > 0 && (
-                  <div className="space-y-1 max-h-32 overflow-y-auto pr-1 font-mono text-micro">
-                    {fileIntel.direct_dependants.map((depPath) => (
-                      <button
-                        key={depPath}
-                        type="button"
-                        onClick={() => onNavigateToSource?.(depPath, 1)}
-                        className="w-full text-left p-1 rounded bg-surface hover:bg-hover border border-border-subtle text-accent hover:underline truncate block"
-                        title={`Jump to ${depPath}`}
-                      >
-                        → {depPath}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Content Hash (BLAKE3) - Clean, Compact Single-line Row */}
-            <div className="flex items-center justify-between gap-2 p-1.5 bg-canvas rounded border border-border-subtle text-micro font-mono text-text-muted">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Hash className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="truncate" title={selectedFile.content_hash}>
-                  BLAKE3: {selectedFile.content_hash ? `${selectedFile.content_hash.slice(0, 12)}...${selectedFile.content_hash.slice(-8)}` : "None"}
-                </span>
-              </div>
-              {selectedFile.content_hash && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(selectedFile.content_hash);
-                    setCopiedHash(true);
-                    setTimeout(() => setCopiedHash(false), 1500);
-                  }}
-                  className="p-1 rounded hover:bg-hover text-text-muted hover:text-text-primary transition-colors flex-shrink-0"
-                  title="Copy full BLAKE3 hash"
-                >
-                  {copiedHash ? <Check className="w-3 h-3 text-status-success-text" /> : <Copy className="w-3 h-3" />}
-                </button>
-              )}
-            </div>
-
-            {/* Provenance Badge */}
-            <div className="p-2 bg-accent/5 rounded border border-accent/20 flex items-center gap-2 text-micro text-text-secondary">
-              <ShieldCheck className="w-3.5 h-3.5 text-accent flex-shrink-0" />
-              <span className="font-sans leading-tight">
-                Provenance tracked: SQLite stores verified AST line ranges and static evidence.
-              </span>
-            </div>
-          </div>
+          <FileOverview
+            file={selectedFile}
+            intel={fileIntel}
+            onNavigateToSource={onNavigateToSource}
+            onTriggerScan={onTriggerScan}
+          />
         ) : (
           /* Empty Inspector */
           <div className="h-full flex flex-col items-center justify-center text-center text-text-muted gap-2 py-12" data-testid="inspector-empty-state">
             <Layers className="w-8 h-8 text-text-faint" />
-            <p className="text-caption">Select a symbol or file to view properties, callers, callees, and provenance evidence.</p>
+            <p className="text-body max-w-[16rem]">Select a file or symbol to see what it is, what it does and what depends on it.</p>
           </div>
         )}
       </div>
@@ -1194,7 +850,7 @@ const RelationshipRow: React.FC<RelationshipRowProps> = ({
         {symbolId ? (
           <button
             onClick={() => onNavigateSymbol(symbolId)}
-            className="text-text-primary hover:text-accent font-medium truncate underline underline-offset-2"
+            className="text-text-primary hover:text-accent-text font-medium truncate underline decoration-border-strong underline-offset-2 transition-colors"
             title={`Inspect symbol ${name}`}
             data-testid="inspect-symbol-link"
           >
@@ -1214,7 +870,7 @@ const RelationshipRow: React.FC<RelationshipRowProps> = ({
       {onNavigateToSource && (
         <button
           onClick={() => onNavigateToSource(filePath, call.start_line)}
-          className="text-accent hover:underline flex items-center gap-0.5 text-[10px] flex-shrink-0"
+          className="text-text-muted hover:text-text-primary flex items-center gap-0.5 text-caption flex-shrink-0 transition-colors"
           title="Jump to source location"
           data-testid="click-to-source-btn"
         >
@@ -1225,14 +881,6 @@ const RelationshipRow: React.FC<RelationshipRowProps> = ({
     </div>
   );
 };
-
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
 
 const DiagramNodeInspector: React.FC<{
   node: import("@/types/diagram").MermaidNodeRef;
@@ -1246,23 +894,23 @@ const DiagramNodeInspector: React.FC<{
           <span className="font-semibold text-text-primary text-sm truncate" title={node.label}>
             {node.label}
           </span>
-          <Badge variant="neutral" size="sm" className="text-[10px]">
+          <Badge variant="neutral" size="sm" className="text-caption">
             {node.kind}
           </Badge>
         </div>
-        <div className="text-[10px] text-text-muted truncate" title={node.id}>
+        <div className="text-caption text-text-muted truncate" title={node.id}>
           ID: {node.id}
         </div>
         {node.group && (
-          <div className="text-[10px] text-text-muted truncate">
+          <div className="text-caption text-text-muted truncate">
             Group: {node.group}
           </div>
         )}
       </div>
 
       {node.source_ref && (
-        <div className="flex flex-col gap-1 p-2 bg-canvas rounded border border-border-subtle text-[11px]">
-          <span className="text-[10px] text-text-muted font-medium">
+        <div className="flex flex-col gap-1 p-2 bg-canvas rounded border border-border-subtle text-caption">
+          <span className="text-caption text-text-muted font-medium">
             Source Reference
           </span>
           <div className="flex items-center justify-between text-text-secondary">
@@ -1273,7 +921,7 @@ const DiagramNodeInspector: React.FC<{
               <button
                 type="button"
                 onClick={() => onNavigateToSource(node.source_ref!.file_path, node.source_ref!.start_line)}
-                className="text-accent flex items-center gap-1 hover:underline text-[10px] flex-shrink-0"
+                className="text-text-secondary hover:text-text-primary flex items-center gap-1 text-caption flex-shrink-0 transition-colors"
               >
                 <ExternalLink className="w-3 h-3" />
                 <span>Open in Source Explorer</span>
@@ -1285,12 +933,12 @@ const DiagramNodeInspector: React.FC<{
 
       {connectedEdges && connectedEdges.length > 0 && (
         <div className="flex flex-col gap-1 pt-2 border-t border-border-subtle">
-          <span className="text-[10px] text-text-muted font-medium">
+          <span className="text-caption text-text-muted font-medium">
             Connected Links ({connectedEdges.length})
           </span>
           <div className="space-y-1 max-h-48 overflow-y-auto">
             {connectedEdges.map((e) => (
-              <div key={e.id} className="p-1.5 bg-subtle rounded border border-border-subtle text-[10px]">
+              <div key={e.id} className="p-1.5 bg-subtle rounded border border-border-subtle text-caption">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-text-primary">{e.relationship}</span>
                   <Badge variant={e.confidence === "confirmed" ? "confirmed" : e.confidence === "static" ? "static" : e.confidence === "inferred" ? "inferred" : "unknown"} size="sm">
@@ -1342,15 +990,15 @@ const DiagramEdgeInspector: React.FC<{
           </Badge>
         </div>
         {edge.label && (
-          <div className="text-[11px] text-text-secondary mt-0.5">
+          <div className="text-caption text-text-secondary mt-0.5">
             Label: <span className="text-text-primary font-medium">{edge.label}</span>
           </div>
         )}
       </div>
 
       {/* Endpoints */}
-      <div className="flex flex-col gap-1.5 p-2 bg-canvas rounded border border-border-subtle text-[11px]">
-        <span className="text-[10px] text-text-muted font-medium">
+      <div className="flex flex-col gap-1.5 p-2 bg-canvas rounded border border-border-subtle text-caption">
+        <span className="text-caption text-text-muted font-medium">
           Endpoints
         </span>
         <div className="text-text-secondary truncate">
@@ -1368,20 +1016,20 @@ const DiagramEdgeInspector: React.FC<{
       </div>
 
       {/* Provenance Evidence */}
-      <div className="flex flex-col gap-2 p-2 bg-subtle rounded border border-border-subtle text-[11px]">
+      <div className="flex flex-col gap-2 p-2 bg-subtle rounded border border-border-subtle text-caption">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-text-muted font-medium">
+          <span className="text-caption text-text-muted font-medium">
             Provenance Evidence
           </span>
           <span className="text-[9px] text-text-muted">ID #{edge.evidence_id}</span>
         </div>
 
-        <div className="text-[10px] break-all bg-canvas p-1.5 rounded border border-border-subtle text-text-muted font-mono" title={edge.evidence_key}>
+        <div className="text-caption break-all bg-canvas p-1.5 rounded border border-border-subtle text-text-muted font-mono" title={edge.evidence_key}>
           Key: {edge.evidence_key}
         </div>
 
         {sourceFilePath && sourceLineNumber !== null && (
-          <div className="flex items-center justify-between pt-1 text-[11px]">
+          <div className="flex items-center justify-between pt-1 text-caption">
             <span className="truncate text-text-secondary" title={sourceFilePath}>
               {sourceFilePath}:L{sourceLineNumber}
             </span>
@@ -1389,7 +1037,7 @@ const DiagramEdgeInspector: React.FC<{
               <button
                 type="button"
                 onClick={() => onNavigateToSource(sourceFilePath!, sourceLineNumber!)}
-                className="text-accent flex items-center gap-1 hover:underline text-[10px] flex-shrink-0"
+                className="text-text-secondary hover:text-text-primary flex items-center gap-1 text-caption flex-shrink-0 transition-colors"
               >
                 <ExternalLink className="w-3 h-3" />
                 <span>Jump to Source</span>

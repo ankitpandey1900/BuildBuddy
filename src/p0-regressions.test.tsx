@@ -164,12 +164,12 @@ describe("P0 Regression Tests", () => {
     );
 
     const hldItem = screen.getByText("High-Level Design").closest("button");
-    expect(hldItem?.className).not.toContain("bg-elevated");
+    expect(hldItem?.className).not.toContain("bg-active");
 
     rerender(
       <DocumentationView projectId={1} requestedDocType="hld" initialDocument={mockDoc} />
     );
-    expect(hldItem?.className).toContain("bg-elevated");
+    expect(hldItem?.className).toContain("bg-active");
   });
 
   it("serializes Mermaid SVG cleanly while skipping lucide icons and decodes base64 PNG data URLs in downloadFile", async () => {

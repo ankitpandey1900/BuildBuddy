@@ -1,3 +1,6 @@
+//! Groups files into modules by folder and import cohesion, and labels each with a layer
+//! (frontend, backend, data, shared, config).
+
 use std::collections::{HashMap, HashSet};
 use crate::arch::model::{LayerLabel, ModuleGroup};
 use crate::graph::model::ImportEdge;

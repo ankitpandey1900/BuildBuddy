@@ -37,6 +37,7 @@ const config: Config = {
           hover: "var(--accent-hover)",
           subtle: "var(--accent-subtle)",
           text: "var(--accent-text)",
+          contrast: "var(--accent-contrast)",
         },
         popover: {
           DEFAULT: "hsl(var(--popover))",
@@ -49,6 +50,7 @@ const config: Config = {
         // Workbench token aliases
         canvas: "var(--bg-canvas)",
         surface: "var(--bg-surface)",
+        sidebar: "var(--bg-sidebar)",
         subtle: "var(--bg-subtle, var(--bg-elevated))",
         elevated: "var(--bg-elevated)",
         hover: "var(--bg-hover)",
@@ -109,12 +111,13 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
-          '"Segoe UI Variable"',
-          '"SF Pro"',
           "-apple-system",
           "BlinkMacSystemFont",
-          "system-ui",
+          '"SF Pro Text"',
+          '"Inter Variable"',
+          '"Segoe UI Variable"',
           '"Segoe UI"',
+          "system-ui",
           "sans-serif",
         ],
         mono: [
@@ -127,21 +130,22 @@ const config: Config = {
         ],
       },
       fontSize: {
-        micro: ["11px", { lineHeight: "16px" }],
-        caption: ["11px", { lineHeight: "16px" }],
+        micro: ["11px", { lineHeight: "14px" }],
+        caption: ["11px", { lineHeight: "14px" }],
         meta: ["12px", { lineHeight: "16px" }],
         body: ["13px", { lineHeight: "18px" }],
         "body-md": ["13px", { lineHeight: "18px" }],
-        subheading: ["15px", { lineHeight: "22px" }],
-        heading: ["20px", { lineHeight: "26px" }],
-        title: ["20px", { lineHeight: "26px" }],
-        display: ["28px", { lineHeight: "34px" }],
+        subheading: ["15px", { lineHeight: "20px", letterSpacing: "-0.01em" }],
+        heading: ["20px", { lineHeight: "25px", letterSpacing: "-0.017em" }],
+        title: ["22px", { lineHeight: "28px", letterSpacing: "-0.02em" }],
+        display: ["28px", { lineHeight: "34px", letterSpacing: "-0.022em" }],
       },
       borderRadius: {
         none: "0px",
         sm: "6px",
-        md: "10px",
-        lg: "14px",
+        md: "8px",
+        lg: "12px",
+        xl: "14px",
       },
       boxShadow: {
         menu: "var(--shadow-menu)",
@@ -151,7 +155,7 @@ const config: Config = {
         DEFAULT: "150ms",
       },
       transitionTimingFunction: {
-        DEFAULT: "cubic-bezier(0, 0, 0.2, 1)",
+        DEFAULT: "cubic-bezier(0.25, 0.1, 0.25, 1)",
       },
     },
   },

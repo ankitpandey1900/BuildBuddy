@@ -1,3 +1,5 @@
+//! Architecture facts: which frameworks a project uses, where it starts, and how files group into modules.
+
 pub mod entry_points;
 pub mod frameworks;
 pub mod model;

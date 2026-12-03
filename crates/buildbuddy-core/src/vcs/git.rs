@@ -1,3 +1,5 @@
+//! Reads the branch and commit straight from `.git` files. Never runs the git command.
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};

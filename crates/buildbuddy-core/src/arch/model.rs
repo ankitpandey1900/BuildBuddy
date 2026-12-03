@@ -1,3 +1,5 @@
+//! Data types for frameworks, entry points, modules and the confidence labels they carry.
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

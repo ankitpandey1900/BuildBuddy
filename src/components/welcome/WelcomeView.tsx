@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useMemo } from "react";
 import {
   FolderOpen,
-  Clock,
   X,
   CheckCircle2,
 } from "lucide-react";
@@ -72,73 +71,57 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
   return (
     <div
       data-testid="welcome-screen"
-      className="flex-1 flex flex-col items-center justify-center p-6 md:p-10 overflow-y-auto bg-canvas text-text-primary select-none font-sans"
+      className="flex-1 flex items-center justify-center p-6 md:p-10 overflow-y-auto bg-canvas text-text-primary select-none font-sans"
     >
-      <div className="w-full max-w-xl flex flex-col space-y-6 my-auto">
-        {/* Header Branding */}
-        <div className="flex flex-col items-center text-center space-y-3">
-          <div className="w-24 h-24 flex items-center justify-center flex-shrink-0">
-            <img src="/app-icon.png" alt="BuildBuddy Logo" className="w-full h-full object-contain" />
-          </div>
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
-              BuildBuddy
-            </h1>
-            <p className="text-xs text-text-secondary max-w-md mx-auto leading-relaxed">
-              Understand what you've built. Know how it works. Take control of your codebase.
-            </p>
-          </div>
-        </div>
-
-        {/* Dropzone Hero */}
+      <div
+        className={`w-full my-auto bg-surface rounded-xl border border-border-subtle shadow-modal overflow-hidden grid ${
+          recentProjects.length > 0 ? "max-w-3xl md:grid-cols-[1fr_minmax(0,1fr)]" : "max-w-md"
+        }`}
+      >
         <div
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           data-testid="welcome-dropzone"
-          className={`w-full p-6 rounded-lg border border-dashed transition-colors duration-150 flex flex-col items-center justify-center text-center gap-3 ${
-            isDragOver
-              ? "border-border-strong bg-hover"
-              : "border-border-default bg-surface hover:border-border-strong"
+          className={`flex flex-col items-center text-center px-8 pt-12 pb-8 transition-colors ${
+            isDragOver ? "bg-accent-subtle" : ""
           }`}
         >
-          <div className="flex flex-col items-center gap-1">
-            <span className="text-sm font-medium text-text-primary">
-              {isDragOver ? "Drop directory to analyze" : "Open a repository"}
-            </span>
-            <span className="text-xs text-text-muted">
-              Drag and drop any project folder, or browse your local disk.
-            </span>
-          </div>
+          <img src="/app-icon.png" alt="BuildBuddy Logo" className="w-24 h-24 object-contain" />
+          <h1 className="mt-5 text-display font-semibold text-text-primary">BuildBuddy</h1>
+          <p className="mt-2 text-body text-text-secondary max-w-xs">
+            Understand what you've built. Know how it works. Take control of your codebase.
+          </p>
 
-          <div className="flex items-center gap-2 mt-1">
-            <Button
-              variant="primary"
-              size="md"
-              onClick={onOpenFolder}
-              data-testid="welcome-open-btn"
-              icon={<FolderOpen className="w-4 h-4" />}
-            >
-              Open Project Folder...
-            </Button>
-          </div>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={onOpenFolder}
+            data-testid="welcome-open-btn"
+            icon={<FolderOpen className="w-4 h-4" />}
+            className="mt-7 px-4"
+          >
+            Open Project Folder…
+          </Button>
+          <p className="mt-3 text-meta text-text-muted">
+            {isDragOver ? "Drop the folder to analyze it." : "Or drag a project folder here."}
+          </p>
+
+          <p className="mt-auto pt-10 flex items-center gap-1.5 text-meta text-text-muted">
+            <CheckCircle2 className="w-3.5 h-3.5 text-status-success-text" />
+            Analysis runs locally on this device. Files are only read, never changed.
+          </p>
         </div>
 
-        {/* Recent Workspaces */}
         {recentProjects.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-border-default">
-            <div className="flex items-center justify-between px-1">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
-                <Clock className="w-3.5 h-3.5 text-text-muted" />
-                <span>Recent Projects</span>
-                <span className="text-[11px] text-text-muted font-mono">({recentProjects.length})</span>
-              </div>
-
+          <div className="flex flex-col min-h-0 bg-canvas border-t md:border-t-0 md:border-l border-border-subtle">
+            <div className="flex items-center justify-between gap-3 px-4 pt-5 pb-2">
+              <h2 className="text-subheading font-semibold text-text-primary">Recent Projects</h2>
               {recentProjects.length > 2 && (
-                <div className="w-44">
+                <div className="w-40">
                   <SearchInput
                     size="sm"
-                    placeholder="Filter projects..."
+                    placeholder="Filter projects"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onClear={() => setSearchQuery("")}
@@ -150,29 +133,30 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
             {removeError && (
               <div
                 role="alert"
-                className="px-3 py-2 rounded-md border border-status-danger-border bg-status-danger-bg text-xs text-status-danger-text"
+                className="mx-3 mb-2 px-3 py-2 rounded-md bg-status-danger-bg text-meta text-status-danger-text"
               >
                 {removeError}
               </div>
             )}
 
-            <div className="rounded-md border border-border-default bg-surface divide-y divide-border-subtle max-h-56 overflow-y-auto">
+            <ul className="flex-1 overflow-y-auto px-2 pb-3 max-h-80 md:max-h-none">
               {filteredProjects.map((project) => (
-                <div
+                <li
                   key={project.id}
-                  className="flex items-center justify-between px-3 py-2 hover:bg-hover transition-colors group text-left"
+                  className="flex items-center rounded-md hover:bg-hover transition-colors group"
                 >
                   <button
                     type="button"
                     disabled={removingId !== null}
                     onClick={() => onReopenProject(project.root_path)}
-                    className="flex-1 flex flex-col items-start min-w-0 text-left focus:outline-none cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                    className="flex-1 flex items-center gap-3 min-w-0 px-2.5 py-2 text-left focus-ring rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                   >
-                    <span className="text-xs font-medium text-text-primary group-hover:text-text-primary transition-colors truncate w-full">
-                      {project.name}
-                    </span>
-                    <span className="text-[11px] text-text-muted font-mono truncate w-full">
-                      {project.root_path.replace(/^(\\\\\?\\|\/\/\?\/)/, "")}
+                    <FolderOpen className="w-5 h-5 shrink-0 text-accent-text" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body font-medium text-text-primary truncate">{project.name}</span>
+                      <span className="block text-meta text-text-muted truncate">
+                        {project.root_path.replace(/^(\\\?\|\/\/\?\/)/, "")}
+                      </span>
                     </span>
                   </button>
 
@@ -190,36 +174,24 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
                           setRemovingId((prev) => (prev === project.id ? null : prev));
                         });
                       }}
-                      className={`p-1.5 rounded text-text-muted hover:text-status-danger-text focus-visible:opacity-100 transition-opacity ml-2 flex-shrink-0 cursor-pointer disabled:cursor-wait ${
+                      className={`p-1.5 mr-1.5 rounded-md text-text-muted hover:text-status-danger-text hover:bg-hover focus-visible:opacity-100 transition-opacity flex-shrink-0 cursor-pointer disabled:cursor-wait ${
                         removingId === project.id
                           ? "opacity-100"
                           : "opacity-0 group-hover:opacity-100 disabled:opacity-30"
                       }`}
                     >
                       {removingId === project.id ? (
-                        <span className="text-[11px] font-mono">...</span>
+                        <span className="text-caption">...</span>
                       ) : (
                         <X className="w-3.5 h-3.5" />
                       )}
                     </button>
                   )}
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
-
-        {/* Minimal Offline Guarantee Footer */}
-        <div className="flex items-center justify-center gap-3 text-[11px] text-text-muted pt-2">
-          <div className="flex items-center gap-1 text-status-success-text">
-            <CheckCircle2 className="w-3 h-3" />
-            <span>Analysis runs locally on this device</span>
-          </div>
-          <span>•</span>
-          <span>Read-only inspection</span>
-          <span>•</span>
-          <span>Zero telemetry</span>
-        </div>
       </div>
     </div>
   );

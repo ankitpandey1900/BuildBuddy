@@ -48,6 +48,42 @@
       <p>Every release, newest first. Installers for each version are on the <a href="https://github.com/ankitpandey1900/BuildBuddy/releases">releases page</a>.</p>
     </div>
 
+    <article class="release" id="v1.1.0" aria-labelledby="v110">
+      <header>
+        <h2 id="v110">1.1.0</h2>
+        <time datetime="2026-12-03">3 December 2026</time>
+      </header>
+      <p>A redesign of every screen, a much deeper security pass, and automatic updates.</p>
+
+      <h3>Updates</h3>
+      <ul>
+        <li>BuildBuddy now updates itself: on launch it checks GitHub Releases and offers <strong>Install and restart</strong>. Updates are signed, and the app refuses anything that isn&rsquo;t.</li>
+      </ul>
+
+      <h3>Redesign</h3>
+      <ul>
+        <li>New look across the app with one accent color, plainer type and fewer boxes, in light and dark themes.</li>
+        <li>The file inspector explains a file in plain words: what it is, its own header comment, what it defines, what it does and who uses it.</li>
+        <li>Architecture diagrams stay readable: System Flow is four boxes instead of twenty, other diagrams keep the most connected nodes.</li>
+        <li>App zoom with Ctrl/Cmd + and &minus;, or the control in the status bar.</li>
+      </ul>
+
+      <h3>Security and code health</h3>
+      <ul>
+        <li>Offline dependency vulnerability check against an OSV advisory folder you choose.</li>
+        <li>21 provider token formats and hardcoded JWTs; <code>.env</code> files git would commit.</li>
+        <li>New rules for SQL built from strings, shell commands, unsafe deserialization, weak password hashing and predictable randomness. Every finding carries its CWE id and rule-specific fix advice.</li>
+        <li>SARIF export for GitHub code scanning; files no entry point reaches are reported.</li>
+      </ul>
+
+      <h3>Accuracy fixes</h3>
+      <ul>
+        <li>No more false &ldquo;unreachable statement&rdquo; findings on Python functions.</li>
+        <li>Code Intel uses your complexity threshold, adds a cognitive complexity score and matches calls by receiver.</li>
+        <li>Generated design documents no longer contain invented details, and sections are marked out of date when their source changes.</li>
+      </ul>
+    </article>
+
     <article class="release" id="v1.0.2" aria-labelledby="v102">
       <header>
         <h2 id="v102">1.0.2</h2>
@@ -128,7 +164,7 @@
 
   <footer class="site-footer">
     <div class="wrap footer-row">
-      <p>BuildBuddy 1.0.2 &middot; &copy; 2026 Ankit Pandey</p>
+      <p>BuildBuddy 1.1.0 &middot; &copy; 2026 Ankit Pandey</p>
       <ul class="nav">
         <li><a href="docs.html">Docs</a></li>
         <li><a href="faq.html">FAQ</a></li>

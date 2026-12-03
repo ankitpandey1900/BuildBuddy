@@ -1,3 +1,5 @@
+//! Creates and upgrades the schema. Every step is safe to run again on an existing database.
+
 use rusqlite::{Connection, Result};
 
 pub fn run_migrations(conn: &Connection) -> Result<()> {
@@ -535,6 +537,11 @@ pub fn run_migrations(conn: &Connection) -> Result<()> {
 
     // Snapshot of each completed run, used to show what changed since the previous analysis.
     conn.execute("ALTER TABLE analysis_runs ADD COLUMN snapshot_json TEXT", []).ok();
+    // Outcome of the offline dependency-vulnerability check for each run (VulnScanStatus as JSON).
+    conn.execute("ALTER TABLE analysis_runs ADD COLUMN vuln_scan_json TEXT", []).ok();
+    conn.execute("ALTER TABLE functions ADD COLUMN cognitive_complexity INTEGER", []).ok();
+    // Object a call is made on (`api` in `api.get()`, `this`, `self`); NULL for a bare `get()` call.
+    conn.execute("ALTER TABLE call_relationships ADD COLUMN receiver TEXT", []).ok();
 
     // Findings minus those the user dismissed in project settings. Generated reports read this;
     // the key must match getFindingTriageKey in src/lib/projectSettings.ts.

@@ -83,7 +83,7 @@ export const PipelineProgress: React.FC<PipelineProgressProps> = ({
   return (
     <div
       data-testid="pipeline-progress"
-      className={`bg-surface border-b border-border-default px-4 py-2 flex flex-col gap-2 select-none font-sans text-text-primary transition-all duration-150 ${className}`}
+      className={`bg-surface border-b border-border-subtle px-5 py-2 flex flex-col gap-1.5 select-none font-sans text-text-primary transition-all duration-150 ${className}`}
     >
       {/* Top row: Stage Indicators, Description, and Cancel Button */}
       <div className="flex items-center justify-between gap-4">
@@ -99,24 +99,24 @@ export const PipelineProgress: React.FC<PipelineProgressProps> = ({
               return (
                 <React.Fragment key={s.id}>
                   {index > 0 && (
-                    <ChevronRight className="w-3 h-3 text-text-muted" />
+                    <ChevronRight className="w-3 h-3 text-text-faint" />
                   )}
                   <div
                     data-testid={`pipeline-stage-${s.id}`}
-                    className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                    className={`flex items-center gap-1.5 text-meta transition-colors ${
                       isFailed
-                        ? "text-status-danger-text bg-status-danger-bg/40 font-semibold"
+                        ? "text-status-danger-text font-semibold"
                         : isActive
-                        ? "text-white bg-neutral-800 dark:bg-[#27272a] shadow-xs font-semibold"
+                        ? "text-text-primary font-semibold"
                         : isPast
                         ? "text-text-secondary"
                         : "text-text-muted"
                     }`}
                   >
                     {isActive ? (
-                      <Loader2 className="w-2.5 h-2.5 animate-spin text-status-success-text" />
+                      <Loader2 className="w-3 h-3 animate-spin text-accent-text" />
                     ) : isPast ? (
-                      <CheckCircle2 className="w-2.5 h-2.5 text-status-success-text" />
+                      <CheckCircle2 className="w-3 h-3 text-status-success-text" />
                     ) : null}
                     <span>{s.label}</span>
                   </div>
@@ -129,11 +129,11 @@ export const PipelineProgress: React.FC<PipelineProgressProps> = ({
 
           {/* Current Stage Summary & File Count */}
           <div className="min-w-0 flex items-center gap-2">
-            <span className="text-caption font-medium text-text-primary truncate">
+            <span className="text-meta text-text-secondary truncate">
               {getStageDescription()}
             </span>
             {percent !== null && (
-              <span className="text-caption text-text-muted flex-shrink-0 font-mono">
+              <span className="text-meta text-text-muted flex-shrink-0 tabular-nums">
                 {percent}%
               </span>
             )}
@@ -164,7 +164,7 @@ export const PipelineProgress: React.FC<PipelineProgressProps> = ({
 
       {/* Current File Being Processed */}
       {currentFile && stage !== "error" && (
-        <div className="text-micro font-mono text-text-muted truncate max-w-xl">
+        <div className="text-caption font-mono text-text-muted truncate max-w-xl">
           {currentFile}
         </div>
       )}
@@ -189,7 +189,7 @@ export const PipelineProgress: React.FC<PipelineProgressProps> = ({
               data-testid="pipeline-error-disclosure"
               className="mt-1 text-caption text-text-muted group"
             >
-              <summary className="cursor-pointer hover:text-text-primary transition-colors select-none font-medium text-[11px]">
+              <summary className="cursor-pointer hover:text-text-primary transition-colors select-none font-medium text-caption">
                 Show details
               </summary>
               <pre className="mt-1.5 p-2 bg-canvas border border-border-default rounded-sm text-micro font-mono text-status-danger-text whitespace-pre-wrap overflow-x-auto leading-relaxed">

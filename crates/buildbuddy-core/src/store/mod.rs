@@ -1,3 +1,5 @@
+//! SQLite schema, migrations and every query the app runs.
+
 pub mod arch;
 pub mod api;
 pub mod database;

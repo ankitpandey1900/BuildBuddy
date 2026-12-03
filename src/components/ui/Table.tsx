@@ -21,7 +21,7 @@ export const TableHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <thead
     ref={ref}
-    className={cn("bg-elevated/80 border-b border-border-default sticky top-0 z-10", className)}
+    className={cn("bg-surface border-b border-border-default sticky top-0 z-10", className)}
     {...props}
   />
 ));
@@ -61,7 +61,7 @@ export const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-8 px-3 text-left align-middle font-medium text-caption text-text-muted select-none whitespace-nowrap",
+      "h-9 px-4 text-left align-middle font-medium text-meta text-text-muted select-none whitespace-nowrap",
       className
     )}
     {...props}
@@ -75,7 +75,7 @@ export const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
-    className={cn("px-3 py-2 align-middle text-body text-text-primary whitespace-nowrap", className)}
+    className={cn("px-4 py-2.5 align-middle text-body text-text-primary whitespace-nowrap", className)}
     {...props}
   />
 ));

@@ -1,3 +1,5 @@
+//! Mermaid diagrams built from the index, and safe export to disk.
+
 pub mod export;
 pub mod mermaid;
 

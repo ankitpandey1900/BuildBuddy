@@ -511,27 +511,19 @@ describe("InspectorPanel Component", () => {
     expect(screen.getByText("initEngine")).toBeInTheDocument();
   });
 
-  it("renders file inspector with metrics grid, truncated hash, and provenance", () => {
-    render(
-      <InspectorPanel
-        isOpen={true}
-        onToggle={vi.fn()}
-        width={340}
-        selectedFile={mockFile}
-      />
-    );
+  it("shows the file identity and size without hashes or internal jargon", () => {
+    render(<InspectorPanel isOpen={true} onToggle={vi.fn()} width={340} selectedFile={mockFile} />);
 
     expect(screen.getByTestId("file-inspector-section")).toBeInTheDocument();
     expect(screen.getByText("parser.ts")).toBeInTheDocument();
     expect(screen.getByText("src/core/parser.ts")).toBeInTheDocument();
-    expect(screen.getByText("120")).toBeInTheDocument();
-    expect(screen.getByText("ts")).toBeInTheDocument();
-    expect(screen.getByText("Indexed")).toBeInTheDocument();
-    expect(screen.getByText(/BLAKE3:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Provenance tracked:/i)).toBeInTheDocument();
+    expect(screen.getByText(/120 lines · 4.0 KB/)).toBeInTheDocument();
+    expect(screen.getByText(/No analysis data for this file yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/BLAKE3/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Provenance tracked/i)).not.toBeInTheDocument();
   });
 
-  it("renders clean simplified error notification with Re-scan button and collapsible diagnostics when file has parse error", () => {
+  it("explains a file that could not be read, with a retry and the raw error tucked away", () => {
     const errorFile: FileRecord = {
       ...mockFile,
       id: 2,
@@ -540,32 +532,19 @@ describe("InspectorPanel Component", () => {
       status: "error",
       error_message: "CHECK constraint failed: evidence_type IN ('ast_node', 'manifest_entry')",
     };
-
     const onTriggerScan = vi.fn();
-
     render(
-      <InspectorPanel
-        isOpen={true}
-        onToggle={vi.fn()}
-        width={340}
-        selectedFile={errorFile}
-        onTriggerScan={onTriggerScan}
-      />
+      <InspectorPanel isOpen={true} onToggle={vi.fn()} width={340} selectedFile={errorFile} onTriggerScan={onTriggerScan} />
     );
 
-    expect(screen.getByText("Analysis Update Recommended")).toBeInTheDocument();
-    expect(screen.getByText(/Symbols or dependencies for this file are pending index sync/i)).toBeInTheDocument();
-
-    const rescanBtn = screen.getByRole("button", { name: /Re-scan Project/i });
-    expect(rescanBtn).toBeInTheDocument();
-    fireEvent.click(rescanBtn);
+    expect(screen.getByText("This file could not be fully read")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Analyze again/i }));
     expect(onTriggerScan).toHaveBeenCalledTimes(1);
-
-    expect(screen.getByText("Technical diagnostics")).toBeInTheDocument();
+    expect(screen.getByText("Error details")).toBeInTheDocument();
     expect(screen.getByText(/CHECK constraint failed/i)).toBeInTheDocument();
   });
 
-  it("renders rich file intelligence with architectural role, API endpoints, exported symbols, internal imports, and blast radius", () => {
+  it("describes what the file is, says, defines, does and depends on in plain language", () => {
     const routeFile: FileRecord = {
       ...mockFile,
       id: 3,
@@ -573,55 +552,55 @@ describe("InspectorPanel Component", () => {
       relative_path: "apps/api/src/app/api/academies/[id]/route.ts",
       status: "parsed",
     };
-
-    const mockFileIntel = {
-      file_path: "apps/api/src/app/api/academies/[id]/route.ts",
-      role: "API Gateway Route Handler",
-      explanation: "Exposes 1 HTTP endpoint(s) (GET /api/academies/[id]) for external consumers.",
+    const onNavigate = vi.fn();
+    const intel = {
+      file_path: routeFile.relative_path,
+      role: "TypeScript source file",
+      explanation: "Defines 1 function (GET). No other project file imports it. It uses 1 project file and the packages next/server and zod.",
+      self_description: "Academy detail endpoint for the admin dashboard.",
+      behaviours: ["Handles 1 HTTP route: GET /api/academies/[id]", "Queries or updates a database (in GET)"],
+      finding_counts: [{ category: "security", count: 1 }],
       blast_radius_level: "low" as const,
       direct_dependants_count: 0,
       direct_dependants: [],
       external_packages_used: ["next/server", "zod"],
       internal_dependencies: ["apps/api/src/lib/prisma.ts"],
       exported_symbols: [
-        {
-          name: "GET",
-          kind: "function",
-          line_number: 15,
-          is_exported: true,
-          complexity: 4,
-        },
+        { name: "GET", kind: "function", line_number: 15, is_exported: true, complexity: 12, doc: "Returns one academy by id.", parent_name: null },
+        { name: "helper", kind: "method", line_number: 40, is_exported: false, complexity: 1, doc: null, parent_name: "Thing" },
       ],
-      api_endpoints: [
-        {
-          method: "GET",
-          route: "/api/academies/[id]",
-          framework: "Next.js App Router",
-        },
-      ],
+      api_endpoints: [{ method: "GET", route: "/api/academies/[id]", framework: "Next.js App Router" }],
     };
-
     render(
       <InspectorPanel
         isOpen={true}
         onToggle={vi.fn()}
         width={340}
         selectedFile={routeFile}
-        initialFileIntelligence={mockFileIntel}
+        initialFileIntelligence={intel}
+        onNavigateToSource={onNavigate}
       />
     );
 
-    expect(screen.getByText("API Gateway Route Handler")).toBeInTheDocument();
-    expect(screen.getByText(/Exposes 1 HTTP endpoint/i)).toBeInTheDocument();
-    expect(screen.getByText("Declared API Endpoints (1)")).toBeInTheDocument();
-    expect(screen.getAllByText("GET").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("/api/academies/[id]")).toBeInTheDocument();
-    expect(screen.getByText("Exported Symbols (1)")).toBeInTheDocument();
-    expect(screen.getByText("CC 4")).toBeInTheDocument();
-    expect(screen.getByText("Imports Project Files (1)")).toBeInTheDocument();
+    expect(screen.getByText("TypeScript source file")).toBeInTheDocument();
+    expect(screen.getByText(/Defines 1 function \(GET\)/)).toBeInTheDocument();
+    expect(screen.getByText("In the file’s own words")).toBeInTheDocument();
+    expect(screen.getByText("Academy detail endpoint for the admin dashboard.")).toBeInTheDocument();
+    expect(screen.getByText("Handles 1 HTTP route: GET /api/academies/[id]")).toBeInTheDocument();
+    expect(screen.getByText(/1 open finding in this file: 1 security/)).toBeInTheDocument();
+
+    // Only top-level definitions are listed; methods are shown under their class.
+    expect(screen.getByText("What’s inside")).toBeInTheDocument();
+    expect(screen.getByText("Returns one academy by id.")).toBeInTheDocument();
+    expect(screen.getByText(/hard to follow \(12 decision points\)/)).toBeInTheDocument();
+    expect(screen.queryByText("helper")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("GET").closest("button")!);
+    expect(onNavigate).toHaveBeenCalledWith(routeFile.relative_path, 15);
+
     expect(screen.getByText("apps/api/src/lib/prisma.ts")).toBeInTheDocument();
-    expect(screen.getByText("External Packages (2)")).toBeInTheDocument();
-    expect(screen.getByText("next/server")).toBeInTheDocument();
-    expect(screen.getByText("zod")).toBeInTheDocument();
+    expect(screen.getByText("next/server, zod")).toBeInTheDocument();
+    for (const jargon of [/Blast Radius/i, /Leaf Component/i, /\bCC \d/, /API Gateway/i]) {
+      expect(screen.queryByText(jargon)).not.toBeInTheDocument();
+    }
   });
 });

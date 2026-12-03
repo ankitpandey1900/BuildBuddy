@@ -1,3 +1,5 @@
+//! Exports that nothing imports or calls from another file.
+
 use rusqlite::{params, Connection, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -182,12 +184,12 @@ impl UnusedExportDetector {
     }
 
     fn is_entrypoint_or_excluded(path: &str) -> bool {
+        if crate::scanner::ignore::is_test_or_fixture_path(path) {
+            return true;
+        }
         let lower = path.replace('\\', "/").to_ascii_lowercase();
         let file_name = lower.rsplit('/').next().unwrap_or(&lower);
-        lower.contains(".test.")
-            || lower.contains(".spec.")
-            || lower.contains("/__tests__/")
-            || lower.ends_with(".d.ts")
+        lower.ends_with(".d.ts")
             || file_name.starts_with("index.")
             || file_name.starts_with("route.")
             || file_name.starts_with("page.")
@@ -289,5 +291,30 @@ mod tests {
         let unused = UnusedExportDetector::detect(&conn, 1).unwrap();
         let names: Vec<&str> = unused.iter().map(|u| u.exported_name.as_str()).collect();
         assert_eq!(names, vec!["ButtonSize"]);
+    }
+
+    #[test]
+    fn skips_root_and_nested_fixtures_exports() {
+        let conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute("INSERT INTO projects (id, name, root_path) VALUES (1, 'app', '/app')", []).unwrap();
+        conn.execute(
+            "INSERT INTO files (id, project_id, relative_path, file_name, extension, size_bytes, content_hash, status) VALUES
+             (1, 1, 'fixtures/arch-fastapi/routes.py', 'routes.py', 'py', 100, 'h1', 'parsed'),
+             (2, 1, 'packages/fixtures/demo.ts', 'demo.ts', 'ts', 100, 'h2', 'parsed'),
+             (3, 1, 'src/fixtures_helper.ts', 'fixtures_helper.ts', 'ts', 100, 'h3', 'parsed')",
+            [],
+        ).unwrap();
+        conn.execute(
+            "INSERT INTO exports (project_id, file_id, exported_name, local_name, is_default, line_number) VALUES
+             (1, 1, 'router', 'router', 0, 1),
+             (1, 2, 'demoHelper', 'demoHelper', 0, 1),
+             (1, 3, 'realHelper', 'realHelper', 0, 1)",
+            [],
+        ).unwrap();
+
+        let unused = UnusedExportDetector::detect(&conn, 1).unwrap();
+        let names: Vec<&str> = unused.iter().map(|u| u.exported_name.as_str()).collect();
+        assert_eq!(names, vec!["realHelper"]);
     }
 }

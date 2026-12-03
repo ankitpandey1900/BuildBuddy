@@ -236,7 +236,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
             <button
               type="button"
               onClick={() => onLanguageFilterChange("all")}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-border-default text-[10px] font-mono text-text-primary hover:bg-hover cursor-pointer"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-border-default text-caption font-mono text-text-primary hover:bg-hover cursor-pointer"
               title="Clear language filter"
             >
               <span>.{languageFilter}</span>
@@ -247,7 +247,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
             <button
               type="button"
               onClick={() => onStatusFilterChange("all")}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-border-default text-[10px] font-mono text-text-primary hover:bg-hover cursor-pointer"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-border-default text-caption font-mono text-text-primary hover:bg-hover cursor-pointer"
               title="Clear status filter"
             >
               <span>{statusFilter}</span>
@@ -258,7 +258,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
             <button
               type="button"
               onClick={() => setShowHidden(false)}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-border-default text-[10px] font-mono text-text-primary hover:bg-hover cursor-pointer"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-border-default text-caption font-mono text-text-primary hover:bg-hover cursor-pointer"
               title="Hide dot and ignored folders"
             >
               <span>hidden</span>

@@ -1,119 +1,143 @@
 # BuildBuddy Design Tokens & Visual Specification
 
-**Status:** Approved Visual System  
-**Reference:** [AGENTS.md](../AGENTS.md)  
-**Visual Style:** Native Engineering Workbench (Linear restraint, macOS / Windows 11 system apps)
+**Status:** Approved Visual System
+**Reference:** [AGENTS.md](../AGENTS.md)
+**Visual Style:** macOS system appearance (System Settings, Xcode, Finder) applied to an engineering workbench
+
+Tokens live in `src/index.css` (CSS variables per theme) and `tailwind.config.ts` (scale, radii, fonts).
 
 ---
 
 ## 1. Core Principles
 
-1. **Native & Restrained:** Surfaces feel like first-class desktop system software (macOS & Windows 11). No AI themes, glowing borders, neon gradients, sparkles, or AI badges.
-2. **Soft Elevation on Floating Layers Only:** Menus, popovers, dropdowns, command palette, and inspector overlays use soft elevation shadows. Base views remain flat with 1px hairline separators.
-3. **Information Hierarchy:** Clean system typography, generous micro-spacing (4px grid), and muted semantic accents.
-4. **Dual Theme First-Class Support:** Light and dark themes maintain identical contrast ratios and semantic mappings (WCAG AA compliant). Dark mode is built from layered charcoal/slate surfaces, never pure black (`#000000`).
-5. **Monospace Discipline:** Monospace is reserved strictly for code snippets, file paths, line numbers, and hashes. Monospace is never used for general UI labels, buttons, or uppercase metadata.
+1. **Hierarchy through type, not boxes.** Pages open with a large title (`PageHeader`). Sections are a 15px semibold heading above a grouped inset list. No boxed header bars, no cards inside cards.
+2. **Grouped inset lists.** Content sits in white (light) or `#1F1F21` (dark) groups on a grey canvas, with inset hairline separators between rows. Rows are at least 44px tall and end in a chevron when they navigate.
+3. **One accent.** Graphite is the only accent: near-black in light mode, near-white in dark. It drives primary buttons, selection, links, focus ring and progress. Links carry a quiet underline because they share the label color. Status colors appear only where they carry meaning (severity, warnings).
+4. **Sentence case everywhere.** No all-caps labels, no tracked-out eyebrows. The only caps are acronyms and file formats (`GET`, `SVG`).
+5. **Monospace only for code.** File paths, routes, symbol names, hashes and source. Never for buttons, labels, counts or headings.
+6. **Floating layers only get shadows.** Menus, popovers, dialogs, the command palette and diagram HUDs. Base views stay flat.
+7. **No decoration.** No gradients, glows, sparkles or decorative animation (AGENTS.md).
 
 ---
 
-## 2. Typography System
+## 2. Typography
 
 ### 2.1 Font Stacks
-* **System UI Font:** `"Segoe UI Variable"`, `"SF Pro"`, `-apple-system`, `BlinkMacSystemFont`, `system-ui`, `"Segoe UI"`, `sans-serif`
-* **Code & Monospace Font:** `"SF Mono"`, `"Cascadia Code"`, `Consolas`, `Menlo`, `Monaco`, `monospace`
+* **UI:** `-apple-system`, `BlinkMacSystemFont`, `"SF Pro Text"`, `"Inter Variable"`, `"Segoe UI Variable"`, `"Segoe UI"`, `system-ui`, `sans-serif`
+  * macOS renders SF Pro. Windows and Linux render Inter (bundled offline via `@fontsource-variable/inter`, optical sizing on).
+* **Code:** `"SF Mono"`, `"Cascadia Code"`, `Consolas`, `Menlo`, `Monaco`, `monospace`
 
 ### 2.2 Type Scale
 
-| Scale | Size | Line Height | Weight | Typical Usage |
-|---|---|---|---|---|
-| **Micro / Caption** | 11px | 16px | 400 / 500 | Badges, keyboard shortcuts (`Kbd`), status indicators |
-| **Secondary / Meta**| 12px | 16px | 400 / 500 | Secondary descriptions, file metadata, helper text |
-| **Body (Base)**     | 13px | 18px | 400 / 500 | Primary interface text, table cells, form inputs, buttons |
-| **Subheading**      | 15px | 22px | 500 / 600 | Section titles, panel headers, modal headers |
-| **Heading**         | 20px | 26px | 600 | Screen headings, overview summaries |
-| **Display**         | 28px | 34px | 600 | Welcome view title, primary metrics |
+| Token | Size / Line | Tracking | Usage |
+|---|---|---|---|
+| `text-caption` / `text-micro` | 11 / 14 | 0 | Keyboard hints, smallest metadata |
+| `text-meta` | 12 / 16 | 0 | Secondary text, table headers, row subtitles |
+| `text-body` | 13 / 18 | -0.003em | Default UI text |
+| `text-subheading` | 15 / 20 | -0.01em | Section headings above grouped lists |
+| `text-heading` | 20 / 25 | -0.017em | Headline figures, document section titles |
+| `text-title` | 22 / 28 | -0.02em | Page titles (`PageHeader`) |
+| `text-display` | 28 / 34 | -0.022em | Overview project name, welcome window |
+
+Document body copy (Markdown) is 14 / 24 for reading comfort.
 
 ---
 
-## 3. Spacing Grid & Border Radii
+## 3. Spacing & Radii
 
-### 3.1 4px Spacing Grid
-* All padding, margins, and gaps are multiples of 4px: `4px` (1), `8px` (2), `12px` (3), `16px` (4), `20px` (5), `24px` (6), `32px` (8).
-
-### 3.2 Border Radii
-* **Small (`6px`):** Buttons, inputs, segmented controls, badges, chips, toolbar items.
-* **Medium (`10px`):** Cards, dialog containers, node cards, dropdown menus.
-* **Large (`14px`):** Command palette, floating modal dialogs, large containers.
+* 4px grid. Page gutters: 20px (narrow) / 32px. Gap between Overview sections: 36px.
+* **`rounded-sm` 6px:** buttons, inputs, segmented-control thumbs.
+* **`rounded-md` 8px:** list rows, segmented-control tracks, small panels.
+* **`rounded-lg` 12px:** grouped lists, menus, popovers, diagram HUDs.
+* **`rounded-xl` 14px:** dialogs, command palette, welcome window, document sheet.
 
 ---
 
-## 4. Color Palette & Surface Tokens
+## 4. Color Tokens
 
-### 4.1 Surface Tokens (3 Layered Levels)
+### 4.1 Surfaces
 
-| Token | CSS Variable | Dark Theme | Light Theme | Usage |
+| Token | CSS Variable | Dark | Light | Usage |
 |---|---|---|---|---|
-| **Canvas** | `--bg-canvas` | `#12151A` | `#F6F7F9` | Lowest base window background |
-| **Surface** | `--bg-surface` | `#181C23` | `#FFFFFF` | Primary application panels, cards, sidebar |
-| **Elevated** | `--bg-elevated` | `#222731` | `#F0F2F5` | Secondary containers, inputs, table headers |
-| **Hover** | `--bg-hover` | `rgba(255, 255, 255, 0.05)` | `rgba(0, 0, 0, 0.04)` | Hover on interactive rows, buttons |
-| **Active / Pressed** | `--bg-active` | `rgba(255, 255, 255, 0.09)` | `rgba(0, 0, 0, 0.07)` | Pressed buttons, active selection pills |
+| Canvas | `--bg-canvas` | `#161617` | `#F5F5F7` | Window background behind groups |
+| Surface | `--bg-surface` | `#1F1F21` | `#FFFFFF` | Grouped lists, tables, toolbar |
+| Elevated | `--bg-elevated` | `#2A2A2D` | `#EDEDF0` | Segmented-control tracks, inputs in dark, menus in dark |
+| Sidebar | `--bg-sidebar` | `#1B1B1D` | `#EEEEF0` | Navigation sidebar, status bar |
+| Hover | `--bg-hover` | `rgba(255,255,255,.06)` | `rgba(0,0,0,.045)` | Row and button hover |
+| Active | `--bg-active` | `rgba(255,255,255,.10)` | `rgba(0,0,0,.08)` | Selected sidebar row, pressed |
 
-### 4.2 Text Tokens
+### 4.2 Labels
 
-| Token | CSS Variable | Dark Theme | Light Theme | Usage |
-|---|---|---|---|---|
-| **Primary** | `--text-primary` | `#F0F3F6` | `#191C21` | Headings, primary text, active items |
-| **Secondary** | `--text-secondary` | `#BAC2CC` | `#4B535E` | Body text, labels, descriptions |
-| **Muted** | `--text-muted` | `#7D8794` | `#6E7783` | Metadata, line numbers, disabled items |
-| **Faint** | `--text-faint` | `#4C5562` | `#9AA2AD` | Inactive icons, subtle grid marks |
+| Token | Dark | Light | Usage |
+|---|---|---|---|
+| `--text-primary` | `#F5F5F7` | `#1D1D1F` | Titles, primary text |
+| `--text-secondary` | `#A1A1A6` | `#5E5E63` | Body copy, descriptions |
+| `--text-muted` | `#8E8E93` | `#6E6E73` | Metadata, table headers |
+| `--text-faint` | `#5C5C61` | `#AEAEB2` | Chevrons, placeholders for empty values |
 
-### 4.3 Borders & Hairlines
+### 4.3 Separators
 
-| Token | CSS Variable | Dark Theme | Light Theme | Usage |
-|---|---|---|---|---|
-| **Border Subtle** | `--border-subtle` | `rgba(255, 255, 255, 0.07)` | `rgba(0, 0, 0, 0.06)` | Table dividers, list dividers |
-| **Border Default**| `--border-default`| `rgba(255, 255, 255, 0.12)` | `rgba(0, 0, 0, 0.12)` | Panel boundaries, cards, controls |
-| **Border Strong** | `--border-strong` | `rgba(255, 255, 255, 0.22)` | `rgba(0, 0, 0, 0.22)` | Input active borders, hover states |
-| **Border Focus**  | `--border-focus`  | `#3B82F6` | `#2563EB` | 2px focus ring on `:focus-visible` only |
+| Token | Dark | Light |
+|---|---|---|
+| `--border-subtle` | `rgba(255,255,255,.07)` | `rgba(0,0,0,.06)` |
+| `--border-default` | `rgba(255,255,255,.11)` | `rgba(0,0,0,.10)` |
+| `--border-strong` | `rgba(255,255,255,.20)` | `rgba(0,0,0,.20)` |
+| `--border-focus` | `#AEAEB2` | `#6E6E73` |
 
-### 4.4 Accent Color (Single Primary)
+### 4.4 Accent (Graphite)
 
-| Token | CSS Variable | Dark Theme | Light Theme | Usage |
-|---|---|---|---|---|
-| **Accent Default**| `--accent-default`| `#3B82F6` | `#2563EB` | Primary buttons, active indicators |
-| **Accent Hover**  | `--accent-hover`  | `#60A5FA` | `#1D4ED8` | Primary button hover |
-| **Accent Subtle** | `--accent-subtle` | `rgba(59, 130, 246, 0.14)` | `rgba(37, 99, 235, 0.10)` | Selected sidebar pills, active tags |
-| **Accent Text**   | `--accent-text`   | `#60A5FA` | `#2563EB` | Active nav link text, highlights |
+| Token | Dark | Light |
+|---|---|---|
+| `--accent-default` | `#F5F5F7` | `#1D1D1F` |
+| `--accent-hover` | `#FFFFFF` | `#3A3A3C` |
+| `--accent-contrast` | `#1D1D1F` | `#FFFFFF` |
+| `--accent-subtle` | `rgba(255,255,255,.10)` | `rgba(0,0,0,.06)` |
+| `--accent-text` | `#F5F5F7` | `#1D1D1F` |
 
-### 4.5 Semantic Status Colors (Used Sparingly)
+Text and icons placed on an accent fill use `text-accent-contrast`, never `text-white`.
 
-| Semantic | Dark Tint (Bg) | Dark Foreground | Light Tint (Bg) | Light Foreground |
-|---|---|---|---|---|
-| **Success** | `rgba(34, 197, 94, 0.14)` | `#4ADE80` | `rgba(22, 163, 74, 0.10)` | `#16A34A` |
-| **Warning** | `rgba(234, 179, 8, 0.14)` | `#FACC15` | `rgba(202, 138, 4, 0.10)` | `#CA8A04` |
-| **Danger**  | `rgba(239, 68, 68, 0.14)` | `#F87171` | `rgba(220, 38, 38, 0.10)` | `#DC2626` |
-| **Info**    | `rgba(59, 130, 246, 0.14)` | `#60A5FA` | `rgba(37, 99, 235, 0.10)` | `#2563EB` |
+### 4.5 Status
 
-### 4.6 Desaturated Architecture Layer Tints
+| Semantic | Dark text | Light text |
+|---|---|---|
+| Success | `#30D158` | `#248A3D` |
+| Warning | `#FF9F0A` | `#B25000` |
+| Danger | `#FF453A` | `#D70015` |
+| Info | `#409CFF` | `#0066CC` |
 
-| Layer | Dark Accent | Dark Background | Light Accent | Light Background |
-|---|---|---|---|---|
-| **Frontend** | `#60A5FA` | `rgba(59, 130, 246, 0.12)` | `#2563EB` | `rgba(37, 99, 235, 0.08)` |
-| **Backend**  | `#34D399` | `rgba(16, 185, 129, 0.12)` | `#059669` | `rgba(5, 150, 105, 0.08)` |
-| **Data**     | `#FBBF24` | `rgba(245, 158, 11, 0.12)` | `#D97706` | `rgba(217, 119, 6, 0.08)` |
-| **Shared**   | `#A78BFA` | `rgba(139, 92, 246, 0.12)` | `#7C3AED` | `rgba(124, 58, 237, 0.08)` |
-| **Config**   | `#94A3B8` | `rgba(100, 116, 139, 0.12)`| `#475569` | `rgba(71, 85, 105, 0.08)` |
-| **External** | `#F472B6` | `rgba(236, 72, 153, 0.12)` | `#DB2777` | `rgba(219, 39, 119, 0.08)` |
+Each has a `-bg` tint (~10–14% alpha) and `-border` (~26–30% alpha).
+
+### 4.6 Architecture Layers & Chart Series
+
+| Layer | Dark | Light |
+|---|---|---|
+| Frontend | `#0A84FF` | `#0071E3` |
+| Backend | `#FF9F0A` | `#C96800` |
+| Data | `#30D158` | `#248A3D` |
+| Shared | `#BF5AF2` | `#8944AB` |
+| Config | `#8E8E93` | `#6E6E73` |
+| External | `#FF375F` | `#D30F45` |
+
+Language and layer bars use these in order; series beyond five fall back to Config grey.
+
+### 4.7 HTTP Methods
+
+Colored monospace text, no chip: GET success, POST accent, PUT/PATCH warning, DELETE danger (`src/lib/httpMethod.ts`).
 
 ---
 
-## 5. Focus & Interactive States
+## 5. Shared Components
 
-* **Focus Ring:** `2px solid var(--border-focus)` on `:focus-visible` only, with `outline-offset: 1px`. Regular mouse clicks produce no outline.
-* **Hover State:** Subtly lightens or darkens with `var(--bg-hover)`.
-* **Pressed State:** Feedback with `var(--bg-active)`.
-* **Motion:** `150ms ease-out` standard transition on opacity and color. Disabled under `@media (prefers-reduced-motion: reduce)`.
-* **Floating Shadows:** Soft multi-stop shadows for floating layers only:
-  * Dropdowns / Popovers: `0 8px 24px -4px rgba(0, 0, 0, 0.28), 0 2px 6px -1px rgba(0, 0, 0, 0.16)`
-  * Command Palette / Modals: `0 16px 40px -8px rgba(0, 0, 0, 0.38), 0 4px 12px -2px rgba(0, 0, 0, 0.2)`
+* **`PageHeader`** (`ui/PageHeader.tsx`): large title, optional count, one-sentence subtitle, actions on the right. Used by every top-level page.
+* **`StatFigures`** (`ui/StatFigures.tsx`): headline numbers on the canvas, no boxes. Clickable figures filter the page; the active one shows `bg-active`.
+* **`Section` / `Row`** (`overview/OverviewSections.tsx`): grouped inset list with section header, footer note and chevron rows.
+* **`SegmentedControl`**: grey track with a raised white thumb (lifted grey in dark).
+* **Menus:** rounded-lg, highlighted item in graphite with contrasting text.
+
+---
+
+## 6. Focus & Motion
+
+* **Focus ring:** `2px solid var(--border-focus)` on `:focus-visible`, `outline-offset: 2px`.
+* **Motion:** 150ms `cubic-bezier(0.25, 0.1, 0.25, 1)` on color and opacity. Disabled under `prefers-reduced-motion`.
+* **Floating shadows:** `--shadow-menu` and `--shadow-modal` include a 0.5px ring so floating layers read without a border.

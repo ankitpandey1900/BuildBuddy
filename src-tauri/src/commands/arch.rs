@@ -1,3 +1,5 @@
+//! Commands for the Overview screen.
+
 use tauri::State;
 
 use crate::core::arch::model::OverviewDataDto;

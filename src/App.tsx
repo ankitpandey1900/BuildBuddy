@@ -1,3 +1,7 @@
+/**
+ * Top-level screen routing. Holds the project and UI state hooks and picks which screen to show;
+ * screens are lazy-loaded so the first paint stays fast.
+ */
 import React, { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CommandPalette } from "@/components/palette/CommandPalette";
@@ -7,10 +11,12 @@ import { useProjectState } from "@/stores/projectStore";
 import { useUIState } from "@/stores/uiStore";
 import type { SelectedDiagramElement } from "@/types/diagram";
 import type { DocumentType } from "@/types/ipc";
+import { parseProjectSettings } from "@/lib/projectSettings";
 import { WorkbenchMotionConfig } from "@/components/ui/motion";
 import { WorkbenchTooltipProvider } from "@/components/ui/Tooltip";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Toaster } from "@/components/ui/Toast";
+import { UpdatePrompt } from "@/components/update/UpdatePrompt";
 
 const ExplorerView = React.lazy(() =>
   import("@/components/explorer/ExplorerView").then((m) => ({ default: m.ExplorerView }))
@@ -184,6 +190,7 @@ export const App: React.FC = () => {
             lastAnalysisRunId={project.lastAnalysisRunId}
             selectedSymbol={project.selectedSymbol}
             onSelectSymbol={project.setSelectedSymbol}
+            complexityThreshold={parseProjectSettings(project.currentProject?.settings_json).complexity_threshold}
             onNavigateToFileLine={(filePath, line) => {
               project.openFileAtLine(filePath, line);
               ui.setActiveView("explorer");
@@ -320,6 +327,7 @@ export const App: React.FC = () => {
         }}
       />
       <Toaster />
+      <UpdatePrompt />
       </WorkbenchTooltipProvider>
     </WorkbenchMotionConfig>
   );

@@ -1,3 +1,5 @@
+//! Database documentation: engines, tables and columns with their source lines.
+
 use rusqlite::{params, Connection, Result};
 
 use crate::docs::model::{drop_secret_sentences, DocumentSection, DocumentType, GeneratedDocument};

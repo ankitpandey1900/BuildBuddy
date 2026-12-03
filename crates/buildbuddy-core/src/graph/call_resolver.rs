@@ -1,3 +1,6 @@
+//! Links call sites to the functions they call, across files (through imports) and within a file
+//! (respecting the receiver, so `obj.run()` is not a call to a standalone `run`).
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use rusqlite::{params, Connection, Result};
 
@@ -97,18 +100,20 @@ impl CallResolver {
 
         // 3. Update callers_json for all functions across the project
         let mut get_functions = conn.prepare(
-            "SELECT f.id, f.file_id, f.symbol_id, f.name
+            "SELECT f.id, f.file_id, f.symbol_id, f.name, s.parent_name IS NOT NULL
              FROM functions f
+             LEFT JOIN symbols s ON s.id = f.symbol_id
              WHERE f.project_id = ?1",
         )?;
 
-        let functions_list: Vec<(i64, i64, Option<i64>, String)> = get_functions
+        let functions_list: Vec<(i64, i64, Option<i64>, String, bool)> = get_functions
             .query_map(params![project_id], |row| {
                 Ok((
                     row.get(0)?,
                     row.get(1)?,
                     row.get(2)?,
                     row.get(3)?,
+                    row.get(4)?,
                 ))
             })?
             .filter_map(|r| r.ok())
@@ -122,7 +127,11 @@ impl CallResolver {
                AND (
                  (?2 IS NOT NULL AND c.callee_symbol_id = ?2)
                  OR
-                 (c.file_id = ?3 AND c.callee_name = ?4)
+                 (c.file_id = ?3 AND c.callee_name = ?4 AND (
+                    -- `obj.run()` is not a call to a standalone `run`, and a method is reached via this/self.
+                    (?5 = 0 AND c.receiver IS NULL)
+                    OR (?5 = 1 AND c.receiver IN ('this', 'self'))
+                 ))
                )",
         )?;
 
@@ -130,12 +139,12 @@ impl CallResolver {
             "UPDATE functions SET callers_json = ?1 WHERE id = ?2",
         )?;
 
-        for (func_id, file_id, sym_id, name) in functions_list {
+        for (func_id, file_id, sym_id, name, is_method) in functions_list {
             if cancel_flag.load(Ordering::Relaxed) {
                 return Ok(updated);
             }
             let callers: Vec<String> = find_callers
-                .query_map(params![project_id, sym_id, file_id, name], |row| {
+                .query_map(params![project_id, sym_id, file_id, name, is_method as i64], |row| {
                     row.get::<_, Option<String>>(0)
                 })?
                 .filter_map(|r| r.ok().flatten())
@@ -153,61 +162,6 @@ impl CallResolver {
         Ok(updated)
     }
 
-    /// Re-resolves calls targeting a specific modified/re-parsed file.
-    pub fn re_resolve_calls_for_file(
-        conn: &Connection,
-        project_id: i64,
-        target_file_id: i64,
-    ) -> Result<usize> {
-        let mut updated = 0;
-
-        // Find incoming import_edges targeting this file
-        let mut stmt = conn.prepare(
-            "SELECT DISTINCT source_file_id FROM import_edges WHERE project_id = ?1 AND target_file_id = ?2",
-        )?;
-
-        let source_files: Vec<i64> = stmt
-            .query_map(params![project_id, target_file_id], |row| row.get(0))?
-            .filter_map(|r| r.ok())
-            .collect();
-
-        let mut find_target = conn.prepare(
-            "SELECT s.id
-             FROM symbols s
-             WHERE s.file_id = ?1 AND s.name = ?2
-             LIMIT 1",
-        )?;
-
-        let mut update_call = conn.prepare(
-            "UPDATE call_relationships SET callee_symbol_id = ?1 WHERE id = ?2",
-        )?;
-
-        for src_file_id in source_files {
-            let mut get_calls = conn.prepare(
-                "SELECT c.id, c.callee_name
-                 FROM call_relationships c
-                 WHERE c.project_id = ?1
-                   AND c.file_id = ?2
-                   AND c.resolution_status = 'confirmed'",
-            )?;
-
-            let calls: Vec<(i64, String)> = get_calls
-                .query_map(params![project_id, src_file_id], |row| {
-                    Ok((row.get(0)?, row.get(1)?))
-                })?
-                .filter_map(|r| r.ok())
-                .collect();
-
-            for (call_id, callee_name) in calls {
-                if let Ok(sym_id) = find_target.query_row(params![target_file_id, callee_name], |row| row.get::<_, i64>(0)) {
-                    update_call.execute(params![sym_id, call_id])?;
-                    updated += 1;
-                }
-            }
-        }
-
-        Ok(updated)
-    }
 }
 
 #[cfg(test)]
@@ -315,5 +269,65 @@ mod tests {
             .unwrap();
         let callers: Vec<String> = serde_json::from_str(&callers_json).unwrap();
         assert_eq!(callers, vec!["run".to_string()]);
+    }
+
+    #[test]
+    fn same_file_callers_respect_the_call_receiver() {
+        let conn = open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        let proj = create_or_get_project(&conn, "/test/recv", "recv").unwrap();
+        conn.execute(
+            "INSERT INTO files (project_id, relative_path, file_name, extension, size_bytes, content_hash, status)
+             VALUES (?1, 'src/a.ts', 'a.ts', 'ts', 10, 'h', 'parsed')",
+            params![proj.id],
+        )
+        .unwrap();
+        let file_id = conn.last_insert_rowid();
+        conn.execute(
+            "INSERT INTO source_evidence (project_id, file_path, start_line, end_line, start_column, end_column, snippet, confidence, evidence_type)
+             VALUES (?1, 'src/a.ts', 1, 1, 0, 0, 'x', 'static', 'ast_node')",
+            params![proj.id],
+        )
+        .unwrap();
+        let ev = conn.last_insert_rowid();
+        let symbol = |name: &str, stable: &str, parent: Option<&str>| -> i64 {
+            conn.execute(
+                "INSERT INTO symbols (project_id, file_id, stable_id, name, qualified_name, kind, parent_name, source_evidence_id)
+                 VALUES (?1, ?2, ?3, ?4, ?4, 'function', ?5, ?6)",
+                params![proj.id, file_id, stable, name, parent, ev],
+            )
+            .unwrap();
+            let id = conn.last_insert_rowid();
+            conn.execute(
+                "INSERT INTO functions (project_id, file_id, symbol_id, name) VALUES (?1, ?2, ?3, ?4)",
+                params![proj.id, file_id, id, name],
+            )
+            .unwrap();
+            id
+        };
+        let standalone = symbol("run", "s-run", None);
+        let method = symbol("run", "s-method-run", Some("Job"));
+        let bare_caller = symbol("main", "s-main", None);
+        let member_caller = symbol("useClient", "s-use", None);
+        let self_caller = symbol("start", "s-start", Some("Job"));
+        for (caller, receiver) in [(bare_caller, None::<&str>), (member_caller, Some("client")), (self_caller, Some("this"))] {
+            conn.execute(
+                "INSERT INTO call_relationships (project_id, file_id, caller_symbol_id, callee_name, resolution_status, source_evidence_id, receiver)
+                 VALUES (?1, ?2, ?3, 'run', 'inferred', ?4, ?5)",
+                params![proj.id, file_id, caller, ev, receiver],
+            )
+            .unwrap();
+        }
+
+        CallResolver::resolve_project_calls(&conn, proj.id).unwrap();
+        let callers_of = |sym: i64| -> Vec<String> {
+            let json: String = conn
+                .query_row("SELECT COALESCE(callers_json, '[]') FROM functions WHERE symbol_id = ?1", params![sym], |r| r.get(0))
+                .unwrap();
+            serde_json::from_str(&json).unwrap()
+        };
+        // `client.run()` belongs to neither: it calls a method on some other object.
+        assert_eq!(callers_of(standalone), vec!["main".to_string()]);
+        assert_eq!(callers_of(method), vec!["start".to_string()]);
     }
 }
