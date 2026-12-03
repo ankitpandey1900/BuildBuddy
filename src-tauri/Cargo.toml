@@ -1,6 +1,6 @@
 [package]
 name = "buildbuddy"
-version = "1.1.0"
+version = "1.0.3"
 description = "Local desktop tool for reading and mapping a codebase offline"
 edition = "2021"
 license = "MIT"

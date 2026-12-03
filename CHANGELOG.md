@@ -2,9 +2,9 @@
 
 Every release, newest first. The same notes are on the [website changelog](https://buildbuddy-website.vercel.app/changelog.html).
 
-Versions read **major.minor.fix**. A fix release (1.0.1) only repairs things. A feature release (1.1.0) adds features and resets the last number. A major release (2.0.0) is kept for changes that break saved projects or exports.
+Each release raises the last number by one (1.0.1, 1.0.2, 1.0.3). The label on each entry says whether it only fixes things or adds features. 2.0.0 is kept for a change that breaks saved projects or exports.
 
-## 1.1.0, feature release (3 December 2026)
+## 1.0.3, feature release (3 December 2026)
 
 A redesign of every screen, a much deeper security pass, and automatic updates.
 
