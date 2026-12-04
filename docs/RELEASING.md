@@ -41,9 +41,9 @@ If the key is ever lost or leaked: generate a new pair (`npx tauri signer genera
 
 First pick the number. Versions read `major.minor.fix`, counted from the last tag (`git tag`):
 
-| What changed since the last release | Next version after 1.0.3 |
+| What changed since the last release | Next version after 1.0.4 |
 |---|---|
-| Bug fixes, new features, screens, rules or exports | 1.0.4 (then 1.0.5, ...) |
+| Bug fixes, new features, screens, rules or exports | 1.0.5 (then 1.0.6, ...) |
 | Saved projects or export formats stop working with the old version | 2.0.0 |
 
 Don't skip numbers, and never reuse one that already has a tag (1.1.0 was tagged by mistake and removed; don't use it). The changelog entry says which kind it is ("fix release", "feature release").

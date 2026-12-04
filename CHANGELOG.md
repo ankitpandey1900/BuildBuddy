@@ -2,7 +2,11 @@
 
 Every release, newest first. The same notes are on the [website changelog](https://buildbuddy-website.vercel.app/changelog.html).
 
-Each release raises the last number by one (1.0.1, 1.0.2, 1.0.3). The label on each entry says whether it only fixes things or adds features. 2.0.0 is kept for a change that breaks saved projects or exports.
+Each release raises the last number by one (1.0.1, 1.0.2, 1.0.3, 1.0.4). The label on each entry says whether it only fixes things or adds features. 2.0.0 is kept for a change that breaks saved projects or exports.
+
+## 1.0.4, fix release (4 December 2026)
+
+- The macOS app, installer and Dock now show the BuildBuddy icon. Earlier Mac builds used an old placeholder icon.
 
 ## 1.0.3, feature release (3 December 2026)
 

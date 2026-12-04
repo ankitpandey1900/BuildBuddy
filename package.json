@@ -1,7 +1,7 @@
 {
     "name": "buildbuddy",
     "private": true,
-    "version": "1.0.3",
+    "version": "1.0.4",
     "description": "Local desktop tool for reading and mapping a codebase offline.",
     "license": "MIT",
     "author": "Ankit Pandey",
